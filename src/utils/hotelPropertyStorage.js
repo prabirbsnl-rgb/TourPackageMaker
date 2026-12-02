@@ -9,6 +9,7 @@ import {
   query,
   runTransaction,
   serverTimestamp,
+  where,
 } from "firebase/firestore";
 
 import { db } from "../firebase";
@@ -404,6 +405,33 @@ export async function deleteHotelProperty(
   const historyRef = doc(
     collection(db, HOTEL_PROPERTY_HISTORY_COLLECTION)
   );
+
+  // Firestore Web SDK transactions support document reads, not query reads.
+  // Check supplier relationships with getDocs before starting the delete transaction.
+  const supplierLinksQuery = query(
+    collection(db, "hotelSupplierPropertyLinks"),
+    where("propertyDocId", "==", firestoreId)
+  );
+
+  const supplierLinksSnapshot = await getDocs(supplierLinksQuery);
+
+  if (!supplierLinksSnapshot.empty) {
+    const linkedSupplierIds = [
+      ...new Set(
+        supplierLinksSnapshot.docs
+          .map((linkDoc) => linkDoc.data().supplierId)
+          .filter(Boolean)
+      ),
+    ];
+
+    const supplierDetails = linkedSupplierIds.length
+      ? ` Linked Supplier ID(s): ${linkedSupplierIds.join(", ")}.`
+      : "";
+
+    throw new Error(
+      `PROPERTY_HAS_LINKED_SUPPLIERS: This property is linked to ${supplierLinksSnapshot.size} Hotel Supplier relationship(s). Unlink it from the relevant Hotel Supplier record(s) before permanently deleting the property.${supplierDetails}`
+    );
+  }
 
   return runTransaction(db, async (transaction) => {
     const propertySnapshot = await transaction.get(propertyRef);

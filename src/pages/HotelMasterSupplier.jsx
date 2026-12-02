@@ -3,6 +3,7 @@
 
 
 import React, { useEffect, useState } from "react";
+import HotelSuppliers from "../components/hotels/HotelSuppliers";
 
 import { ACCOMMODATION_CATEGORIES } from "../utils/accommodationCategories";
 
@@ -26,6 +27,11 @@ import BoutiqueStayAccommodationForm from "../components/hotels/BoutiqueStayAcco
 import HostelAccommodationForm from "../components/hotels/HostelAccommodationForm";
 
 import OtherAccommodationForm from "../components/hotels/OtherAccommodationForm";
+import {
+  subscribeOtherAccommodationTemplates,
+  saveOtherAccommodationTemplate,
+  setOtherAccommodationTemplateActiveStatus,
+} from "../utils/otherAccommodationTemplateStorage";
 
 
 import {
@@ -529,7 +535,34 @@ export default function HotelMasterSupplier({
   onBackToWorkspace,
   isAdmin = false,
 }) {
+  const [otherAccommodationTemplates, setOtherAccommodationTemplates] = useState([]);
+  useEffect(() => {
+    const unsubscribe = subscribeOtherAccommodationTemplates(
+      (rows) => setOtherAccommodationTemplates(rows),
+      (error) => console.error("Unable to load Other Accommodation templates:", error)
+    );
+    return unsubscribe;
+  }, []);
+
+  const handleOtherAccommodationTemplatesChange = async (nextTemplates) => {
+    const next = Array.isArray(nextTemplates) ? nextTemplates : [];
+    const nextById = new Map(next.map((item) => [item.id, item]));
+
+    // Persist additions and edits. Missing items are soft-deactivated, never deleted.
+    for (const item of next) {
+      await saveOtherAccommodationTemplate(item, auth.currentUser?.email || auth.currentUser?.uid || "Unknown user");
+    }
+    for (const item of otherAccommodationTemplates) {
+      if (!nextById.has(item.id) && item.isActive !== false) {
+        await setOtherAccommodationTemplateActiveStatus(
+          item.id, false, auth.currentUser?.email || auth.currentUser?.uid || "Unknown user"
+        );
+      }
+    }
+  };
+
   const [activeSection, setActiveSection] = useState("home");
+  const [supplierReturnSupplierId, setSupplierReturnSupplierId] = useState("");
 
   const [hotelMasterView, setHotelMasterView] = useState("domestic-hotels");
 
@@ -2073,6 +2106,12 @@ if (saveWarnings.length > 0) {
 
     console.log("Hotel property photo update:", photoUpdateResult);
 
+    // After a successful Edit Property save, return to the same property's details.
+    if (isEditingHotelProperty) {
+      setIsEditingHotelProperty(false);
+      setHotelMasterPage("details-preview");
+    }
+
   } catch (error) {
     console.error("Hotel property save failed:", error);
 
@@ -2996,7 +3035,36 @@ padding: "7px 11px",
       fontWeight: 700,
     }}
   >
-    {hotelPropertySaveError}
+    <div
+      style={{
+        display: "flex",
+        alignItems: "flex-start",
+        justifyContent: "space-between",
+        gap: "12px",
+      }}
+    >
+      <div style={{ flex: 1, minWidth: 0 }}>
+        {hotelPropertySaveError}
+      </div>
+      <button
+        type="button"
+        onClick={() => setHotelPropertySaveError("")}
+        aria-label="Dismiss warning"
+        style={{
+          flexShrink: 0,
+          padding: "4px 12px",
+          border: "1px solid #FCA5A5",
+          borderRadius: "5px",
+          background: "#FFFFFF",
+          color: "#B91C1C",
+          fontSize: "12px",
+          fontWeight: 800,
+          cursor: "pointer",
+        }}
+      >
+        OK
+      </button>
+    </div>
   </div>
 )}
 
@@ -3100,7 +3168,7 @@ onClick={() => {
         background: selectedCategoryTheme?.light,
         color: selectedCategoryTheme?.primary,
         fontSize: "12px",
-        fontWeight: 750,
+        fontWeight: 700,
         cursor: "pointer",
       }}
     >
@@ -3980,7 +4048,14 @@ marginBottom: "7px",
       <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
         <button
           type="button"
-          onClick={() => setHotelMasterPage("listing")}
+          onClick={() => {
+            if (supplierReturnSupplierId) {
+              setHotelMasterPage("categories");
+              setActiveSection("hotel-suppliers");
+            } else {
+              setHotelMasterPage("listing");
+            }
+          }}
           style={{
             padding: "8px 13px",
             border: `1px solid ${selectedCategoryTheme?.border || "#DCE5ED"}`,
@@ -3992,7 +4067,7 @@ marginBottom: "7px",
             cursor: "pointer",
           }}
         >
-          ← BACK TO DIRECTORY
+          {supplierReturnSupplierId ? "← BACK TO SUPPLIER DETAILS" : "← BACK TO DIRECTORY"}
         </button>
 
         <button
@@ -4002,12 +4077,12 @@ marginBottom: "7px",
             padding: "8px 13px",
             border: "none",
             borderRadius: "6px",
-            background: selectedCategoryTheme?.primary || "#173B70",
+            background: "#082bf0",
             color: "#FFFFFF",
             fontSize: "11px",
             fontWeight: 800,
             cursor: "pointer",
-            opacity: 0.65,
+            opacity: 0.75,
           }}
         >
           EDIT PROPERTY
@@ -6538,6 +6613,8 @@ style={{
       }))
     }
     theme={selectedCategoryTheme}
+    templates={otherAccommodationTemplates.filter((template) => template.isActive !== false)}
+    onTemplatesChange={handleOtherAccommodationTemplatesChange}
   />
 ) : (
 
@@ -8053,7 +8130,17 @@ minWidth: "180px",
       onClick={() => {
   setHotelPropertySaveMessage("");
   setHotelPropertySaveError("");
-  setHotelMasterPage("listing");
+
+  if (isEditingHotelProperty && selectedHotelProperty?.id) {
+    // Discard unsaved form changes and return to the originating property details.
+    setHotelFormData(selectedHotelProperty);
+    setPendingHotelPhotoDeletions([]);
+    setIsEditingHotelProperty(false);
+    setHotelMasterPage("details-preview");
+  } else {
+    // Preserve the existing Cancel behaviour for a new property registration.
+    setHotelMasterPage("listing");
+  }
 }}
         style={{
           padding: "10px 18px",
@@ -8098,60 +8185,38 @@ minWidth: "180px",
   </div>
 
 
+) : activeSection === "hotel-suppliers" ? (
+  <div style={{ marginTop: "12px", padding: "10px", background: "#FFFFFF", border: "1px solid #E1E8F0", borderRadius: "12px" }}>
+    <HotelSuppliers
+      isAdmin={isAdmin}
+      accommodationTemplates={otherAccommodationTemplates}
+      restoreSupplierId={supplierReturnSupplierId}
+      onSupplierDetailsRestored={() => setSupplierReturnSupplierId("")}
+      onViewLinkedProperty={(property, supplierId) => {
+        const category = ACCOMMODATION_CATEGORIES.find(
+          (item) => item.id === property.categoryId
+        ) || ACCOMMODATION_CATEGORIES.find(
+          (item) => String(item.label || "").trim().toLowerCase() ===
+            String(property.categoryLabel || "").trim().toLowerCase()
+        );
+
+        if (!category) {
+          console.error("Unable to identify linked property's accommodation category:", property);
+          return;
+        }
+
+        setSupplierReturnSupplierId(supplierId || "");
+        setSelectedAccommodationCategory(category);
+        setSelectedHotelProperty(property);
+        setHotelMasterPage("details-preview");
+        setActiveSection("hotel-master");
+      }}
+    />
+  </div>
 ) : (
-
-  <div
-    style={{
-      marginTop: "25px",
-      padding: "25px",
-      background: "#FFFFFF",
-      border: "1px solid #E1E8F0",
-      borderRadius: "12px",
-    }}
-  >
-    <div
-      style={{
-        textAlign: "left",
-        borderLeft: "4px solid #0D9488",
-        paddingLeft: "14px",
-        marginBottom: "25px",
-      }}
-    >
-      <h2
-        style={{
-          color: "#17324D",
-          fontSize: "21px",
-          fontWeight: 800,
-          margin: 0,
-        }}
-      >
-        {activeItem?.title}
-      </h2>
-
-      <p
-        style={{
-          color: "#64748B",
-          fontSize: "13px",
-          margin: "6px 0 0",
-        }}
-      >
-        {activeItem?.description}
-      </p>
-    </div>
-
-    <div
-      style={{
-        marginTop: "25px",
-        padding: "20px",
-        background: "#F4F7FB",
-        borderRadius: "9px",
-        color: "#526579",
-        fontSize: "13px",
-        textAlign: "left",
-      }}
-    >
-      This section is ready for its functional implementation.
-    </div>
+  <div style={{ marginTop: "25px", padding: "25px", background: "#FFFFFF", border: "1px solid #E1E8F0", borderRadius: "12px" }}>
+    <h2 style={{ color: "#17324D", fontSize: "21px", fontWeight: 800, margin: 0 }}>{activeItem?.title}</h2>
+    <p style={{ color: "#64748B", fontSize: "13px", margin: "6px 0 0" }}>{activeItem?.description}</p>
   </div>
 )}
 
