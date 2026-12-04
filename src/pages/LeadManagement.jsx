@@ -4697,9 +4697,10 @@ const getFollowUpStatus = (dateValue) => {
     return (
         <div
             style={{
-                minHeight: "calc(100vh - 58px)",
-                background: "#f5f7fa",
-                padding: "24px 32px 40px",
+                minHeight: "calc(100vh - 62px)",
+                width: "100%",
+                background: "#f4f7fa",
+                padding: "20px 26px 32px",
                 boxSizing: "border-box"
             }}
         >
@@ -4712,7 +4713,7 @@ const getFollowUpStatus = (dateValue) => {
         alignItems: "center",
         justifyContent: "space-between",
         gap: "20px",
-        marginBottom: "20px",
+        marginBottom: "16px",
         flexWrap: "wrap"
     }}
 >
@@ -4724,23 +4725,6 @@ const getFollowUpStatus = (dateValue) => {
         }}
     >
 
-        <button
-            type="button"
-            onClick={onBackToWorkspace}
-            style={{
-                background: "#334155",
-                color: "#fff",
-                border: "none",
-                borderRadius: "8px",
-                padding: "9px 14px",
-                cursor: "pointer",
-                fontWeight: 600,
-                fontSize: "12px",
-                whiteSpace: "nowrap"
-            }}
-        >
-            ← Back
-        </button>
 
         <div>
 

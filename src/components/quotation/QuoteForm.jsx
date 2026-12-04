@@ -55,7 +55,8 @@ resetQuotation,
 setQuotationLink,
 quotationContext,
 availableLeads,
-loadingLeads
+loadingLeads,
+openItineraryLibraryRequest
 
 } = props;
 
@@ -148,6 +149,10 @@ useEffect(() => {
   const [hotelUsedOpen, setHotelUsedOpen] = useState(false);
 
   const [billingOpen, setBillingOpen] = useState(false);
+  const [inclusionsExpanded, setInclusionsExpanded] = useState(false);
+  const [exclusionsExpanded, setExclusionsExpanded] = useState(false);
+  const [cancellationExpanded, setCancellationExpanded] = useState(false);
+  const [itineraryExpanded, setItineraryExpanded] = useState(false);
 
 const [durationMode, setDurationMode] = useState("date");
 
@@ -165,12 +170,19 @@ const [expandedPolicyId, setExpandedPolicyId] =
     const [showItineraryTemplateLibrary, setShowItineraryTemplateLibrary] =
     useState(false);
 
+    useEffect(() => {
+        if (openItineraryLibraryRequest > 0) {
+            setShowItineraryTemplateLibrary(true);
+        }
+    }, [openItineraryLibraryRequest]);
+
+
     const [showPdfSectionAdder, setShowPdfSectionAdder] =
     useState(false);
 
    const [newPdfSectionName, setNewPdfSectionName] =
     useState("");
-   
+
     const [loadedTemplateItinerary, setLoadedTemplateItinerary] =
     useState(null);
 
@@ -566,7 +578,7 @@ function movePolicyDown(policyId) {
   });
 
 }
-  
+
 
   const destinationHotels =
   hotels?.[commonData?.destination] || {};
@@ -614,17 +626,84 @@ function movePolicyDown(policyId) {
 
   };
 
-  
-  
+
+
+
+
+// Duration summary follows the established quotation rule:
+// Nights is the source value; Days is always Nights + 1.
+// A value of 0 nights is valid and must display as 1 Day / 0 Nights.
+const summaryHasNights =
+  commonData?.totalNights !== "" &&
+  commonData?.totalNights !== null &&
+  commonData?.totalNights !== undefined &&
+  Number.isFinite(Number(commonData.totalNights));
+
+const summaryNights = summaryHasNights
+  ? Math.max(0, Number(commonData.totalNights))
+  : null;
+
+const summaryDays = summaryHasNights
+  ? summaryNights + 1
+  : null;
+
+const quoteSummary = {
+  destination: commonData?.destination || commonData?.customDestination || commonData?.city || "",
+  duration: summaryHasNights
+    ? `${summaryDays} Days / ${summaryNights} Nights`
+    : "Duration not set",
+  pax: `${Number(commonData?.adults ?? 0)} Adults · ${Number(commonData?.children ?? 0)} Children`,
+  itineraryDays: Array.isArray(itineraryData?.itinerary) ? itineraryData.itinerary.length : 0,
+  hotelRows: (commonData?.hotelUsed || []).filter(row =>
+    [row?.city, row?.hotelName, row?.room, row?.nights].some(value => String(value || "").trim())
+  ).length,
+  inclusions: (packageData?.inclusions || []).length,
+  exclusions: (packageData?.exclusions || []).length,
+  policies: (commonData?.cancellationRefundPolicy || []).length,
+  theme: commonData?.pdfTheme?.name || "Default",
+  currency: commonData?.currency || "INR",
+  currencySymbol: (commonData?.currency || "INR") === "USD" ? "$" : "₹",
+  adultCost: Number(commonData?.perAdultCost || 0),
+  childCost: Number(commonData?.perChildCost || 0)
+};
+
+const summaryMetric = (label, value) => (
+  <div style={{
+    minWidth: 0,
+    padding: "7px 10px",
+    borderRadius: "9px",
+    background: "rgba(255,255,255,0.58)",
+    border: "1px solid rgba(255,255,255,0.72)",
+    display: "flex",
+    flexDirection: "column",
+    gap: "3px",
+    boxSizing: "border-box"
+  }}>
+    <span style={{fontSize:"10px",fontWeight:650,color:"#64748b",letterSpacing:".25px"}}>{label}</span>
+    <span style={{fontSize:"12px",fontWeight:750,color:"#334155",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{value || "Not set"}</span>
+  </div>
+);
+
+const summaryRowStyle = {
+  display: "grid",
+  gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+  gap: "7px",
+  padding: "10px 12px 12px",
+  boxSizing: "border-box"
+};
 
 return (
 
     <div
         style={{
-    background: "#fff",
-    padding: "0 24px 16px",
-    borderRadius: "12px",
-    boxShadow: "0 2px 10px rgba(0,0,0,0.08)",
+    background: "linear-gradient(145deg, #f5fbf7 0%, #ffffff 42%, #f0f8f4 100%)",
+    padding: "0 0 16px",
+    width: "100%",
+    maxWidth: "100%",
+    margin: "0",
+    borderRadius: "16px",
+    border: "1px solid #dcece3",
+    boxShadow: "0 8px 24px rgba(16,61,49,0.075)",
     height: "calc(100vh - 110px)",
     boxSizing: "border-box",
     overflow: "hidden",
@@ -643,15 +722,21 @@ return (
     alignItems: "center",
     gap: "10px",
     width: "100%",
+    maxWidth: "100%",
+    marginLeft: "0",
+    marginRight: "0",
     flexWrap: "nowrap",
     minWidth: 0,
-    marginTop: "2px",
-    marginBottom: "4px",
-    paddingTop: "16px",
-    paddingBottom: "6px",
+    marginTop: "8px",
+    marginBottom: "14px",
+    padding: "14px 18px",
+    minHeight: "64px",
     boxSizing: "border-box",
     flexShrink: 0,
-    background: "#fff",
+    background: "linear-gradient(100deg, #075c4a 0%, #0d8065 30%, #9acdb7 62%, #e2f2e9 100%)",
+    border: "1px solid rgba(7,92,74,0.16)",
+    borderRadius: "16px",
+    boxShadow: "0 6px 18px rgba(7,92,74,0.12)",
     position: "relative",
     zIndex: 10
 }}
@@ -671,9 +756,10 @@ return (
                     margin: "0",
                     padding: "0 14px",
 
-                    background: "#ecfdf5",
-                    border: "1px solid #bbf7d0",
+                    background: "rgba(255,255,255,0.92)",
+                    border: "1px solid rgba(255,255,255,0.75)",
                     borderRadius: "999px",
+                    boxShadow: "0 2px 6px rgba(7,92,74,0.10)",
 
                     fontSize: "12px",
                     fontWeight: 800,
@@ -711,7 +797,10 @@ return (
                     margin: "0",
                     padding: "0 12px",
 
-                    borderRadius: "8px",
+                    borderRadius: "10px",
+                    border: "1px solid rgba(7,92,74,0.22)",
+                    background: "rgba(255,255,255,0.96)",
+                    boxShadow: "0 2px 5px rgba(7,92,74,0.06)",
 
                     display: "block",
                     flexShrink: 0
@@ -746,11 +835,11 @@ return (
                         margin: "0",
                         padding: "0 14px",
 
-                        background: "#f8fafc",
-                        color: "#334155",
+                        background: "linear-gradient(135deg, #ffffff 0%, #e9f6ef 100%)",
+                        color: "#075c4a",
 
-                        border: "1px solid #94a3b8",
-                        borderRadius: "8px",
+                        border: "1px solid rgba(7,92,74,0.28)",
+                        borderRadius: "10px",
 
                         cursor: "pointer",
 
@@ -766,7 +855,7 @@ return (
                         flexShrink: 0,
 
                         boxShadow:
-                            "0 1px 2px rgba(15, 23, 42, 0.05)"
+                            "0 3px 8px rgba(7,92,74,0.10)"
                     }}
                 >
                     📚 Itinerary Template Library
@@ -881,13 +970,20 @@ flexShrink: 1
 
 
         <div
+    className="oq-quote-section-grid"
     style={{
         flex: 1,
         minHeight: 0,
         overflowY: "auto",
         overflowX: "hidden",
-        paddingRight: "6px",
-        boxSizing: "border-box"
+        padding: "0 2px 18px",
+
+        width: "100%",
+        maxWidth: "100%",
+        boxSizing: "border-box",
+        display: "grid",
+        alignContent: "start",
+        gap: "12px"
     }}
 >
 
@@ -897,13 +993,22 @@ flexShrink: 1
 ========================================================= */}
 
 <div
+  className={`oq-section-card oq-card-pdf ${pdfThemeOpen ? "is-expanded" : ""}`}
   style={{
-    marginTop: "4px",
+    marginTop: "2px",
+  gridColumn: pdfThemeOpen ? "1 / -1" : "span 1",
+    width: "100%",
+    maxWidth: "100%",
+    minWidth: 0,
+    height: "auto",
+    alignSelf: "start",
+  minHeight: pdfThemeOpen ? "auto" : "132px",
   padding: "0",
-    border: "1px solid #cbd5e1",
-    borderRadius: "10px",
+    border: "1px solid #d8e6ef",
+    borderRadius: "14px",
     overflow: "hidden",
-    boxShadow: "0 2px 7px rgba(30, 41, 59, 0.05)",
+    background: "linear-gradient(180deg, #E7EAFE 0%, #F4F2FC 52%, #FFFFFF 100%)",
+    boxShadow: "0 5px 14px rgba(42, 83, 112, 0.075)",
     boxSizing: "border-box",
     width: "100%"
   }}
@@ -920,7 +1025,7 @@ flexShrink: 1
   minHeight: "36px",
   padding: "4px 10px 4px 20px",
   boxSizing: "border-box",
-  background: "#ffffff",
+  background: "transparent",
   display: "flex",
   alignItems: "center",
   justifyContent: "space-between",
@@ -929,7 +1034,7 @@ flexShrink: 1
   fontSize: "13px",
   fontWeight: 700,
   position: "relative",
-  
+
   marginBottom: pdfThemeOpen ? "6px" : "0px"
 }}
 >
@@ -1080,6 +1185,22 @@ flexShrink: 1
 
   </div>
 
+
+
+    {!pdfThemeOpen && (
+      <div style={{...summaryRowStyle, gridTemplateColumns:"1fr auto", alignItems:"center"}}>
+        <div style={{display:"flex",flexDirection:"column",gap:"4px",minWidth:0}}>
+          <span style={{fontSize:"11px",fontWeight:700,color:"#625c83"}}>Quotation PDF appearance</span>
+          <span style={{fontSize:"12px",color:"#6b6684"}}>Choose a visual theme for the customer-facing document</span>
+        </div>
+        <div style={{display:"flex",alignItems:"center",gap:"5px"}}>
+          {["#17334F","#5C3391","#0D8065","#D97706"].map((color,index)=>(
+            <span key={index} style={{width:"15px",height:"15px",borderRadius:"50%",background:color,border:"2px solid rgba(255,255,255,.9)",boxShadow:"0 1px 3px rgba(0,0,0,.14)"}} />
+          ))}
+          <span style={{fontSize:"11px",fontWeight:750,color:"#51468A",marginLeft:"4px"}}>{quoteSummary.theme}</span>
+        </div>
+      </div>
+    )}
 
     <div
     style={{
@@ -2190,15 +2311,23 @@ flexShrink: 1
 ========================================================= */}
 
 <div
+  className={`oq-section-card oq-card-summary ${tourSummaryOpen ? "is-expanded" : ""}`}
   style={{
-   marginTop: "4px",
-marginBottom: "4px",
+   marginTop: "0px",
+marginBottom: "0px",
+ gridColumn: tourSummaryOpen ? "1 / -1" : "span 1",
+    width: "100%",
+    maxWidth: "100%",
+    minWidth: 0,
+    height: "auto",
+    alignSelf: "start",
+ minHeight: tourSummaryOpen ? "auto" : "132px",
  padding: "0",
-background: "#f8fbff",
-border: "1px solid #bfdbfe",
-borderRadius: "10px",
+background: "linear-gradient(180deg, #DDF1E7 0%, #EAF6F0 48%, #FFFFFF 100%)",
+border: "1px solid #cfe6dc",
+borderRadius: "14px",
 overflow: "visible",
-    boxShadow: "0 2px 8px rgba(30, 64, 96, 0.06)",
+    boxShadow: "0 5px 15px rgba(16, 92, 74, 0.075)",
     boxSizing: "border-box",
     width: "100%"
   }}
@@ -2219,8 +2348,10 @@ overflow: "visible",
   boxSizing: "border-box",
   cursor: "pointer",
   userSelect: "none",
-  borderBottom: "1px solid #e8edf3",
-  marginBottom: tourSummaryOpen ? "6px" : "0px",
+  borderBottom: "1px solid #e2eee8",
+  background: "linear-gradient(90deg, rgba(220,242,231,0.72), rgba(255,255,255,0.65))",
+  borderRadius: "13px 13px 0 0",
+  marginBottom: tourSummaryOpen ? "8px" : "0px",
   position: "relative"
 }}
 >
@@ -2296,6 +2427,15 @@ overflow: "visible",
 
   </div>
 
+
+
+    {!tourSummaryOpen && (
+      <div style={summaryRowStyle}>
+        {summaryMetric("DESTINATION", quoteSummary.destination || "Not selected")}
+        {summaryMetric("TRIP DURATION", quoteSummary.duration)}
+        {summaryMetric("TRAVELLERS", quoteSummary.pax)}
+      </div>
+    )}
 
     <div
     style={{
@@ -2375,7 +2515,7 @@ overflow: "visible",
     }
 
 
-   
+
 
 
     console.log(
@@ -2969,8 +3109,8 @@ setDurationNightsInput(String(totalNights));
 </div>
 
 
-     
-  
+
+
 
    <div
   style={{
@@ -3017,7 +3157,21 @@ setDurationNightsInput(String(totalNights));
   min="0"
   value={durationNightsInput}
   onChange={(e) => {
-    setDurationNightsInput(e.target.value);
+    const nextNights = e.target.value;
+    setDurationNightsInput(nextNights);
+
+    // Clearing Nights immediately clears the active quotation duration
+    // so the summary cards never keep values from the previous input.
+    if (nextNights === "") {
+      setDurationDaysInput("");
+      setDurationMode("custom");
+      setCommonData(prev => ({
+        ...prev,
+        totalDays: "",
+        totalNights: "",
+        travelTo: ""
+      }));
+    }
   }}
   onBlur={() => {
     const nights = Number(durationNightsInput);
@@ -3289,7 +3443,7 @@ setDurationNightsInput(String(totalNights));
 
 
 {commonData?.quoteMode === "package" && (
-  <>
+  <div style={{ gridColumn: "1 / -1", minWidth: 0, display: "grid", gap: "10px" }}>
     <SightseeingSelector
       commonData={commonData}
       packageData={packageData}
@@ -3313,25 +3467,38 @@ setDurationNightsInput(String(totalNights));
       packageData={packageData}
       setPackageData={setPackageData}
     />
-  </>
+  </div>
 )}
 
 {commonData?.quoteMode === "itinerary" && (
   <>
     <div
-      style={{
-        height: "1px",
-        background: "#cbd5e1",
-       margin: "0 0 4px 0"
+      className={`oq-section-card oq-card-itinerary ${itineraryExpanded ? "is-expanded" : ""}`}
+  style={{
+        margin: "0",
+        gridColumn: itineraryExpanded ? "1 / -1" : "span 1",
+    width: "100%",
+    maxWidth: "100%",
+    minWidth: 0,
+    height: "auto",
+    alignSelf: "start",
+        minHeight: itineraryExpanded ? "auto" : "132px",
+        padding: "8px",
+        background: "linear-gradient(180deg, #D9F2EF 0%, #EAF7F5 52%, #FFFFFF 100%)",
+        border: "1px solid #cde9e4",
+        borderRadius: "14px",
+        boxShadow: "0 5px 14px rgba(20, 115, 110, 0.07)"
       }}
-    />
+    >
 
     <ItineraryBuilder
       commonData={commonData}
       packageData={packageData}
       itineraryData={itineraryData}
       setItineraryData={setItineraryData}
+      onExpandedChange={setItineraryExpanded}
     />
+    </div>
   </>
 )}
 
@@ -3363,7 +3530,7 @@ setDurationNightsInput(String(totalNights));
                 template.itineraryData
             );
 
-           
+
 
 setItineraryData(
             importedItinerary
@@ -3471,16 +3638,25 @@ importingTemplateRef.current = false;
 ===================================================== */}
 
 <div
+  className={`oq-section-card oq-card-hotel ${hotelUsedOpen ? "is-expanded" : ""}`}
   style={{
-   marginTop: "4px",
-marginBottom: "6px",
-    border: "1px solid #dbe3ea",
-    borderRadius: "10px",
-   padding: hotelUsedOpen ? "0 12px 10px" : "0",
-    background: "#f8fafc",
+   marginTop: "0px",
+marginBottom: "0px",
+    gridColumn: hotelUsedOpen ? "1 / -1" : "span 1",
+    width: "100%",
+    maxWidth: "100%",
+    minWidth: 0,
+    height: "auto",
+    alignSelf: "start",
+    minHeight: hotelUsedOpen ? "auto" : "132px",
+    border: "1px solid #d8e1ee",
+    borderRadius: "14px",
+   padding: hotelUsedOpen ? "0 12px 12px" : "0",
+    background: "linear-gradient(180deg, #E2E8F0 0%, #F0F3F7 52%, #FFFFFF 100%)",
+    boxShadow: "0 5px 14px rgba(54, 75, 112, 0.07)",
     overflow: "hidden",
     boxSizing: "border-box"
-    
+
   }}
 >
 
@@ -3498,18 +3674,6 @@ marginBottom: "6px",
   }}
 >
 
-  <span
-  style={{
-    position: "absolute",
-    left: "0px",
-    top: 0,
-    bottom: 0,
-    width: "3px",
-    background:
-      "linear-gradient(180deg, #64748b 0%, #334155 100%)"
-  }}
-/>
-
   {/* HOTEL USED HEADING */}
 
  <div
@@ -3526,7 +3690,7 @@ marginBottom: "6px",
 }}
 >
 
-  
+
 
  <div
   style={{
@@ -3934,6 +4098,15 @@ marginLeft: "6px",
 
 </div>
 
+
+{!hotelUsedOpen && (
+  <div style={summaryRowStyle}>
+    {summaryMetric("HOTEL ENTRIES", `${quoteSummary.hotelRows} added`)}
+    {summaryMetric("ACCOMMODATION", commonData?.hotelUsedEnabled ? "Included in quotation" : "Not enabled")}
+    {summaryMetric("DESTINATION", quoteSummary.destination || "Not selected")}
+  </div>
+)}
+
 <div
   style={{
     display: hotelUsedOpen ? "block" : "none"
@@ -4053,7 +4226,7 @@ marginLeft: "6px",
 
           <div>
 
-            
+
 
             <SightseeingRichTextEditor
 
@@ -4103,7 +4276,7 @@ active={
 
           <div>
 
-            
+
 
             <SightseeingRichTextEditor
 
@@ -4153,7 +4326,7 @@ active={
 
           <div>
 
-           
+
 
             <SightseeingRichTextEditor
 
@@ -4203,7 +4376,7 @@ active={
 
           <div>
 
-           
+
 
             <SightseeingRichTextEditor
 
@@ -4247,7 +4420,7 @@ active={
           </div>
 
 
-         
+
 
         </div>
 
@@ -4382,16 +4555,25 @@ active={
 ===================================================== */}
 
 <div
+  className={`oq-section-card oq-card-billing ${billingOpen ? "is-expanded" : ""}`}
   style={{
-    marginTop: "4px",
-marginBottom: "6px",
-    border: "1px solid #dbe3ea",
-    borderRadius: "10px",
-    padding: billingOpen ? "8px 12px" : "0",
-    background: "#f8fafc",
+    marginTop: "0px",
+marginBottom: "0px",
+    gridColumn: billingOpen ? "1 / -1" : "span 1",
+    width: "100%",
+    maxWidth: "100%",
+    minWidth: 0,
+    height: "auto",
+    alignSelf: "start",
+    minHeight: billingOpen ? "auto" : "132px",
+    border: "1px solid #f0dfc3",
+    borderRadius: "14px",
+    padding: billingOpen ? "10px 12px 12px" : "0",
+    background: "linear-gradient(180deg, #FCE8C8 0%, #FFF4E2 52%, #FFFFFF 100%)",
+    boxShadow: "0 5px 14px rgba(145, 99, 31, 0.075)",
     boxSizing: "border-box",
     overflow: "hidden"
-    
+
   }}
 >
 
@@ -4414,18 +4596,6 @@ marginBottom: "6px",
     userSelect: "none"
   }}
 >
-
-  <span
-  style={{
-    position: "absolute",
-    left: "0px",
-    top: 0,
-    bottom: 0,
-    width: "3px",
-    background:
-      "linear-gradient(180deg, #fbbf24 0%, #d97706 100%)"
-  }}
-/>
 
  <div
   style={{
@@ -4493,6 +4663,15 @@ marginBottom: "6px",
   />
 </span>
 </div>
+
+
+{!billingOpen && (
+  <div style={summaryRowStyle}>
+    {summaryMetric("CURRENCY", quoteSummary.currency)}
+    {summaryMetric("PER ADULT", `${quoteSummary.currencySymbol}${quoteSummary.adultCost.toLocaleString("en-IN")}`)}
+    {summaryMetric("PER CHILD", `${quoteSummary.currencySymbol}${quoteSummary.childCost.toLocaleString("en-IN")}`)}
+  </div>
+)}
 
 <div
   style={{
@@ -4893,67 +5072,70 @@ marginBottom: "6px",
 </div>
 </div>
 
+{/* =====================================================
+    INCLUSIONS — INDEPENDENT CARD
+===================================================== */}
 {(
   commonData?.quoteMode === "package" ||
   commonData?.quoteMode === "itinerary"
 ) && (
-  <>
-    {/* =====================================================
-    INCLUSIONS / EXCLUSIONS
-===================================================== */}
-
-<div
+  <div className={`oq-section-card oq-card-inclusions ${inclusionsExpanded ? "is-expanded" : ""}`}
   style={{
- marginTop: "8px",
- border: "1px solid #cbd5e1",
-borderRadius: "10px",
-  background: "#ffffff",
-  overflow: "hidden",
-  boxSizing: "border-box"
-}}
->
+    gridColumn: inclusionsExpanded ? "1 / -1" : "span 1",
+    width: "100%",
+    maxWidth: "100%",
+    minWidth: 0,
+    height: "auto",
+    alignSelf: "start",
+    minHeight: inclusionsExpanded ? "auto" : "132px",
+    minWidth: 0,
+    border: "1px solid #dfd0ed",
+    borderRadius: "14px",
+    overflow: "hidden",
+    background: "linear-gradient(180deg, #E8DDF5 0%, #F6F0FA 58%, #FFFFFF 100%)",
+    boxShadow: "0 5px 14px rgba(111,70,139,.075)"
+  }}>
 
-  <div
-    style={{
-      display: "grid",
-      gridTemplateColumns: "1fr 1fr"
-    }}
-  >
-
-    {/* INCLUSIONS */}
-
-    <div
-      style={{
-        minWidth: 0,
-        borderRight: "1px solid #d8d1dc"
-      }}
-    >
-      <InclusionSelector
-        commonData={commonData}
-        packageData={packageData}
-        setPackageData={setPackageData}
-      />
-    </div>
-
-
-    {/* EXCLUSIONS */}
-
-    <div
-      style={{
-        minWidth: 0
-      }}
-    >
-      <ExclusionSelector
-        commonData={commonData}
-        packageData={packageData}
-        setPackageData={setPackageData}
-      />
-    </div>
-
+    <InclusionSelector
+      commonData={commonData}
+      packageData={packageData}
+      setPackageData={setPackageData}
+      onExpandedChange={setInclusionsExpanded}
+    />
   </div>
+)}
 
-</div>
-  </>
+{/* =====================================================
+    EXCLUSIONS — INDEPENDENT CARD
+===================================================== */}
+{(
+  commonData?.quoteMode === "package" ||
+  commonData?.quoteMode === "itinerary"
+) && (
+  <div className={`oq-section-card oq-card-exclusions ${exclusionsExpanded ? "is-expanded" : ""}`}
+  style={{
+    gridColumn: exclusionsExpanded ? "1 / -1" : "span 1",
+    width: "100%",
+    maxWidth: "100%",
+    minWidth: 0,
+    height: "auto",
+    alignSelf: "start",
+    minHeight: exclusionsExpanded ? "auto" : "132px",
+    minWidth: 0,
+    border: "1px solid #f0cbd4",
+    borderRadius: "14px",
+    overflow: "hidden",
+    background: "linear-gradient(180deg, #F8DDE4 0%, #FDF0F3 58%, #FFFFFF 100%)",
+    boxShadow: "0 5px 14px rgba(170,70,95,.07)"
+  }}>
+
+    <ExclusionSelector
+      commonData={commonData}
+      packageData={packageData}
+      setPackageData={setPackageData}
+      onExpandedChange={setExclusionsExpanded}
+    />
+  </div>
 )}
 
 {/* =====================================================
@@ -4961,21 +5143,37 @@ borderRadius: "10px",
 ===================================================== */}
 
 <div
+  className={`oq-section-card oq-card-cancellation ${cancellationExpanded ? "is-expanded" : ""}`}
   style={{
-   marginTop: "8px"
+   marginTop: "0px",
+   marginBottom: "0px",
+   gridColumn: cancellationExpanded ? "1 / -1" : "span 1",
+    width: "100%",
+    maxWidth: "100%",
+    minWidth: 0,
+    height: "auto",
+    alignSelf: "start",
+   minHeight: cancellationExpanded ? "auto" : "132px",
+   padding: "0",
+   background: "linear-gradient(180deg, #DCE9FC 0%, #EFF4FC 55%, #FFFFFF 100%)",
+   border: "1px solid #d5e2f5",
+   borderRadius: "14px",
+   boxShadow: "0 5px 14px rgba(55, 93, 151, 0.075)"
   }}
 >
+
 
   <CancellationPolicyEditor
     commonData={commonData}
     setCommonData={setCommonData}
+    onExpandedChange={setCancellationExpanded}
   />
 
 </div>
 
 
 
-<hr style={{ margin: "20px 0" }} />
+
 
 
       </div>

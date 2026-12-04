@@ -1,7 +1,7 @@
 
 
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import PolicyCard from "./PolicyCard";
 
 
@@ -10,7 +10,8 @@ export default function CancellationPolicyEditor({
 
     commonData,
 
-    setCommonData
+    setCommonData,
+    onExpandedChange
 
 }) {
 
@@ -19,6 +20,10 @@ export default function CancellationPolicyEditor({
 
    const [editorExpanded, setEditorExpanded] =
     useState(false);
+
+   useEffect(() => {
+       onExpandedChange?.(editorExpanded);
+   }, [editorExpanded, onExpandedChange]);
 
     const [deletePolicyId, setDeletePolicyId] =
         useState(null);
@@ -184,7 +189,13 @@ export default function CancellationPolicyEditor({
 
         <div
             style={{
-                marginTop: "4px"
+                marginTop: "4px",
+                width: "100%",
+                maxWidth: "100%",
+                minWidth: 0,
+                height: "auto",
+                boxSizing: "border-box",
+                position: "relative"
             }}
         >
 
@@ -194,17 +205,13 @@ export default function CancellationPolicyEditor({
 
             <div
                 style={{
-                    background: "#FFFFFF",
-
-                    border:
-                        "1px solid #E5E7EB",
-
+                    background: "transparent",
+                    border: "0",
                     borderRadius: "10px",
-
-                    overflow: "hidden",
-
-                    boxShadow:
-                        "0 2px 8px rgba(15, 23, 42, 0.05)"
+                    overflow: "visible",
+                    boxShadow: "none",
+                    width: "100%",
+                    boxSizing: "border-box"
                 }}
             >
 
@@ -230,7 +237,8 @@ padding: "4px 10px 4px 20px",
     boxSizing: "border-box",
     cursor: "pointer",
     userSelect: "none",
-    borderBottom: "1px solid #E5E7EB",
+    borderBottom: "1px solid rgba(37,99,235,0.12)",
+    background: "transparent",
     position: "relative"
   }}
 >
@@ -344,8 +352,18 @@ padding: "4px 10px 4px 20px",
 
                     </span>
 
+
                 </div>
 
+                {!editorExpanded && (
+                    <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"10px",padding:"10px 14px 12px"}}>
+                        <div style={{display:"flex",flexDirection:"column",gap:"4px"}}>
+                            <span style={{fontSize:"11px",fontWeight:700,color:"#52709a"}}>Customer cancellation terms</span>
+                            <span style={{fontSize:"12px",color:"#687f9d"}}>Review refund conditions and cancellation timelines</span>
+                        </div>
+                        <span style={{fontSize:"22px",fontWeight:800,color:"#356db5",whiteSpace:"nowrap"}}>{(commonData?.cancellationRefundPolicy || []).length}<small style={{fontSize:"10px",fontWeight:650}}> policies</small></span>
+                    </div>
+                )}
 
                 {/* =================================================
                     POLICY CONTENT

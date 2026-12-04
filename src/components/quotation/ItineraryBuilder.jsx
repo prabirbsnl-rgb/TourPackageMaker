@@ -1,7 +1,7 @@
 
 
 
-  import { useState } from "react";
+  import { useState, useEffect } from "react";
 
 import hotels from "../../data/hotels.json";
 
@@ -19,7 +19,8 @@ export default function ItineraryBuilder({
   commonData,
   packageData,
   itineraryData,
-  setItineraryData
+  setItineraryData,
+  onExpandedChange
 }) {
 
   const [showTemplateLibrary, setShowTemplateLibrary] =
@@ -45,6 +46,10 @@ const [openTransferSelector, setOpenTransferSelector] =
 
 const [itineraryOpen, setItineraryOpen] = useState(false);
 
+
+useEffect(() => {
+  onExpandedChange?.(itineraryOpen);
+}, [itineraryOpen, onExpandedChange]);
 const [openDays, setOpenDays] = useState({});
 
 const [activeDayIndex, setActiveDayIndex] = useState(null);
@@ -153,7 +158,7 @@ const removeDay = (index) => {
   width: "100%",
   border: "1px solid #dbe3ea",
   borderRadius: "10px",
-  background: "#ffffff",
+  background: "transparent",
   boxSizing: "border-box",
   clipPath: "inset(0 round 10px)",
  padding: itineraryOpen ? "0 0 10px 0" : "0"
@@ -164,10 +169,10 @@ const removeDay = (index) => {
 
  data-itinerary-sticky-header
   style={{
-  position: "sticky",
-  top: 0,
-  zIndex: 30,
-  background: "#ffffff",
+  position: "relative",
+  top: "auto",
+  zIndex: 1,
+  background: "transparent",
   boxSizing: "border-box",
   boxShadow: "none",
   overflow: "hidden",
@@ -191,7 +196,7 @@ padding: "4px 10px 4px 20px",
   boxSizing: "border-box",
   marginBottom: "0",
  
-borderBottom: "1px solid #e8edf3",
+borderBottom: "1px solid rgba(13,148,136,0.14)",
   color: "#1e3a5f",
   fontSize: "14px",
   fontWeight: 750,
@@ -200,18 +205,6 @@ borderBottom: "1px solid #e8edf3",
   position: "relative"
 }}
 >
-
-  <span
-  style={{
-    position: "absolute",
-   left: "0px",
-    top: 0,
-    bottom: 0,
-   width: "3px",
-    background:
-      "linear-gradient(180deg, #2dd4bf 0%, #14b8a6 100%)"
-  }}
-/>
 
     <span
       style={{
@@ -260,6 +253,23 @@ borderBottom: "1px solid #e8edf3",
 </span>
 
   </div>
+
+  {!itineraryOpen && (
+    <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:"7px",padding:"10px 12px 12px",boxSizing:"border-box"}}>
+      <div style={{padding:"7px 10px",borderRadius:"9px",background:"rgba(255,255,255,.58)",border:"1px solid rgba(255,255,255,.72)"}}>
+        <div style={{fontSize:"10px",fontWeight:650,color:"#477d76"}}>ITINERARY DAYS</div>
+        <div style={{fontSize:"12px",fontWeight:750,color:"#334155"}}>{(itineraryData?.itinerary || []).length} {(itineraryData?.itinerary || []).length === 1 ? "day created" : "days created"}</div>
+      </div>
+      <div style={{padding:"7px 10px",borderRadius:"9px",background:"rgba(255,255,255,.58)",border:"1px solid rgba(255,255,255,.72)"}}>
+        <div style={{fontSize:"10px",fontWeight:650,color:"#477d76"}}>DESTINATION</div>
+        <div style={{fontSize:"12px",fontWeight:750,color:"#334155",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{commonData?.destination || commonData?.customDestination || "Not selected"}</div>
+      </div>
+      <div style={{padding:"7px 10px",borderRadius:"9px",background:"rgba(255,255,255,.58)",border:"1px solid rgba(255,255,255,.72)"}}>
+        <div style={{fontSize:"10px",fontWeight:650,color:"#477d76"}}>TRIP LENGTH</div>
+        <div style={{fontSize:"12px",fontWeight:750,color:"#334155"}}>{commonData?.totalNights !== "" && commonData?.totalNights !== null && commonData?.totalNights !== undefined && Number.isFinite(Number(commonData.totalNights)) ? `${Math.max(0, Number(commonData.totalNights)) + 1} days` : "Not set"}</div>
+      </div>
+    </div>
+  )}
 
 
 <div

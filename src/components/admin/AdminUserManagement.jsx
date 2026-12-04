@@ -119,32 +119,6 @@ export default function AdminUserManagement({ onBackToWorkspace }) {
     </div>
 
 
-    <div
-  style={{
-  position: "absolute",
-  right: "15px",
-  top: "50%",
-  transform: "translateY(-50%)",
-}}
->
-  <button
-    type="button"
-    onClick={onBackToWorkspace}
-    style={{
-      padding: "10px 18px",
-      borderRadius: "8px",
-      border: "1px solid #1E3A8A",
-      background: "#1E3A8A",
-      color: "#FFFFFF",
-      fontSize: "13px",
-      fontWeight: 600,
-      cursor: "pointer",
-    }}
-  >
-    ← Back to Workspace
-  </button>
-</div>
-
 </div>
 
 

@@ -1,0 +1,113 @@
+.orbitz-dashboard{display:flex;min-height:calc(100vh - 75px);background:#f3f6fa;color:#17324d;text-align:left;font-family:Inter,"Segoe UI",Arial,sans-serif}
+.orbitz-sidebar{width:264px;flex:0 0 264px;background:linear-gradient(180deg,#10283f 0%,#142f4b 100%);color:#e7f0f8;display:flex;flex-direction:column;padding:18px 13px 12px;box-sizing:border-box;min-height:calc(100vh - 75px);transition:width .2s,flex-basis .2s;box-shadow:5px 0 22px rgba(16,40,63,.08);z-index:2}
+.orbitz-dashboard.is-collapsed .orbitz-sidebar{width:76px;flex-basis:76px;padding-inline:10px}
+.orbitz-brand{display:flex;align-items:center;justify-content:center;padding:2px 3px 18px;border-bottom:1px solid rgba(211,231,247,.13);margin-bottom:15px;min-height:78px;box-sizing:border-box}
+.orbitz-brand img{display:block;width:100%;max-width:226px;height:auto;max-height:78px;object-fit:contain;background:#000;border-radius:2px;box-sizing:border-box}
+.orbitz-dashboard.is-collapsed .orbitz-brand{min-height:38px;padding:2px 0 12px}
+.orbitz-dashboard.is-collapsed .orbitz-brand img{width:54px;max-height:24px}
+.orbitz-side-home,.orbitz-nav-item,.orbitz-nav-heading,.orbitz-collapse{font:inherit;border:0;cursor:pointer}
+.orbitz-side-home{display:flex;align-items:center;gap:12px;width:100%;padding:11px 12px;border-radius:9px;background:transparent;color:#dceaf5;text-align:left;font-size:13px;font-weight:650;margin-bottom:12px}
+.orbitz-side-home span{width:19px;text-align:center;font-size:19px}.orbitz-side-home.active{background:linear-gradient(100deg,#176b91,#168b9a);color:#fff;box-shadow:0 5px 14px rgba(0,0,0,.15)}
+.orbitz-side-scroll{overflow:auto;flex:1;scrollbar-width:thin;scrollbar-color:#355570 transparent}.orbitz-nav-group{margin:8px 0 13px}.orbitz-nav-heading{display:flex;justify-content:space-between;align-items:center;width:100%;padding:6px 9px;color:#87a7c1;background:transparent;font-size:9px;font-weight:800;letter-spacing:1px;text-align:left}.orbitz-nav-item{display:flex;align-items:center;gap:10px;width:100%;min-height:34px;padding:7px 10px;border-radius:7px;color:#d2e1ed;background:transparent;text-align:left;font-size:11px;font-weight:550;margin:2px 0}.orbitz-nav-item:not(:disabled):hover{background:rgba(255,255,255,.1);color:#fff}.orbitz-nav-item:disabled{cursor:default;color:#7890a5;opacity:.72}.orbitz-nav-icon{width:18px;flex:0 0 18px;text-align:center;font-size:15px;color:#80c9d7}.orbitz-nav-item small{margin-left:auto;font-size:8px;letter-spacing:.5px;color:#d4b77b}.orbitz-backup-link{margin-top:10px;background:rgba(46,119,165,.18)}.orbitz-collapse{display:flex;align-items:center;gap:12px;margin-top:8px;padding:10px;color:#9eb7ca;background:transparent;text-align:left;font-size:11px;border-top:1px solid rgba(211,231,247,.13)}.orbitz-collapse span{font-size:20px;width:19px;text-align:center}
+.orbitz-dashboard-main{min-width:0;flex:1}.orbitz-dashboard-topline{height:53px;display:flex;align-items:center;justify-content:space-between;padding:0 27px;background:#fff;border-bottom:1px solid #e4ebf2;box-sizing:border-box}.orbitz-dashboard-topline strong{display:block;font-size:13px;color:#17324d}.orbitz-eyebrow{display:block;font-size:8px;letter-spacing:1.3px;color:#7790a6;margin-bottom:1px}.orbitz-topline-note{font-size:11px;color:#8497a8}
+.orbitz-dashboard-main>div:not(.orbitz-dashboard-topline){max-width:100%}
+@media(max-width:900px){.orbitz-sidebar{width:220px;flex-basis:220px}.orbitz-dashboard-topline{padding:0 16px}}
+@media(max-width:680px){.orbitz-sidebar{width:68px;flex-basis:68px;padding-inline:8px}.orbitz-brand{padding-inline:4px;min-height:38px}.orbitz-brand img{width:54px;max-height:24px}.orbitz-nav-heading,.orbitz-nav-item:not(.is-soon)>span:not(.orbitz-nav-icon),.orbitz-nav-item small,.orbitz-side-home:not(.orbitz-backup-link){font-size:0}.orbitz-nav-item{justify-content:center;padding:8px 4px}.orbitz-nav-icon{font-size:16px}.orbitz-dashboard-topline{height:48px}.orbitz-topline-note{display:none}}
+.orbitz-topline-actions{display:flex;align-items:center;gap:12px}.orbitz-topline-actions button{border:1px solid #dbe5ee;background:#fff;color:#31516d;border-radius:7px;padding:7px 10px;font-size:10px;font-weight:700;cursor:pointer}.orbitz-topline-actions .orbitz-logout{background:#c83c45;border-color:#c83c45;color:#fff}.orbitz-user-role{font-size:10px;color:#70859a;font-weight:650}
+
+/* Phase 3: full-width module workspace navigation */
+.orbitz-module-topbar{position:sticky;top:0;z-index:50;min-height:62px;width:100%;display:flex;align-items:center;gap:16px;padding:8px 22px;background:#101b2b;color:#edf5fb;border-bottom:1px solid rgba(255,255,255,.08);box-sizing:border-box;box-shadow:0 3px 14px rgba(16,27,43,.12)}
+.orbitz-module-brand{display:flex;align-items:center;justify-content:center;width:145px;flex:0 0 145px;height:42px;background:#000;border-radius:2px;overflow:hidden}
+.orbitz-module-brand img{display:block;width:100%;height:100%;object-fit:contain}
+.orbitz-back-dashboard,.orbitz-module-admin,.orbitz-module-logout{border:1px solid rgba(209,226,240,.25);border-radius:8px;padding:9px 12px;font:600 12px/1.2 Inter,"Segoe UI",Arial,sans-serif;cursor:pointer;white-space:nowrap}
+.orbitz-back-dashboard{background:#173d5b;color:#fff;border-color:#285a7e}
+.orbitz-back-dashboard:hover{background:#205779}
+.orbitz-switch-module{display:flex;align-items:center;gap:8px;color:#a9c1d4;font:600 11px Inter,"Segoe UI",Arial,sans-serif;white-space:nowrap}
+.orbitz-switch-module select{max-width:210px;background:#1b3047;color:#f4f8fb;border:1px solid #3a5874;border-radius:7px;padding:9px 28px 9px 10px;font:600 11px Inter,"Segoe UI",Arial,sans-serif;cursor:pointer}
+.orbitz-switch-module option{background:#fff;color:#17324d}
+.orbitz-module-topbar-spacer{flex:1;min-width:8px}
+.orbitz-module-user{color:#c1d2df;font:600 11px Inter,"Segoe UI",Arial,sans-serif;white-space:nowrap}
+.orbitz-module-admin{background:transparent;color:#dceaf4}
+.orbitz-module-logout{background:#c83c45;border-color:#c83c45;color:#fff}
+.orbitz-module-admin:hover{background:rgba(255,255,255,.08)}
+.orbitz-module-logout:hover{background:#ad3039}
+@media(max-width:850px){.orbitz-module-topbar{gap:9px;padding:8px 12px;flex-wrap:wrap}.orbitz-module-brand{width:112px;flex-basis:112px;height:34px}.orbitz-switch-module{order:5;width:100%;justify-content:flex-start}.orbitz-switch-module select{max-width:none;flex:1}.orbitz-module-topbar-spacer{display:none}}
+@media(max-width:520px){.orbitz-module-user{display:none}.orbitz-back-dashboard{font-size:10px;padding:8px}.orbitz-module-admin,.orbitz-module-logout{font-size:10px;padding:8px}}
+
+/* Dashboard control: the Dashboard row itself toggles sidebar width. */
+.orbitz-side-home.active{position:relative;min-height:48px;padding-right:34px}
+.orbitz-dashboard-home-icon{flex:0 0 19px}
+.orbitz-dashboard-home-label{flex:1;white-space:nowrap}
+.orbitz-dashboard-toggle-icon{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:18px!important;height:18px;display:flex;align-items:center;justify-content:center;border-radius:5px;background:rgba(255,255,255,.13);font-size:18px!important;line-height:1;color:#fff}
+.orbitz-side-home.active:hover .orbitz-dashboard-toggle-icon{background:rgba(255,255,255,.24)}
+.orbitz-dashboard.is-collapsed .orbitz-side-home.active{justify-content:center;padding:11px 8px 11px 8px}
+.orbitz-dashboard.is-collapsed .orbitz-dashboard-toggle-icon{right:3px;width:15px!important;height:15px;font-size:15px!important;background:transparent}
+.orbitz-side-home.active:focus-visible{outline:2px solid #8bd9e8;outline-offset:2px}
+
+
+/* Login-gated office dashboard account controls */
+.orbitz-sidebar-account{margin-top:auto;padding-top:12px;border-top:1px solid rgba(211,231,247,.15);display:flex;flex-direction:column;gap:8px}
+.orbitz-sidebar-account button{display:flex;align-items:center;gap:11px;width:100%;min-height:40px;padding:9px 12px;border:1px solid transparent;border-radius:9px;color:#e8f2f9;font:650 12px Inter,"Segoe UI",Arial,sans-serif;text-align:left;cursor:pointer;box-sizing:border-box}
+.orbitz-sidebar-user-management{background:rgba(255,255,255,.08)}
+.orbitz-sidebar-user-management:hover{background:rgba(255,255,255,.15)}
+.orbitz-sidebar-logout{background:#d93442!important;border-color:#e34b56!important;border-radius:999px!important;justify-content:center!important;box-shadow:0 4px 12px rgba(217,52,66,.22)}
+.orbitz-sidebar-logout:hover{background:#bd2634!important}
+.orbitz-sidebar-login{background:linear-gradient(100deg,#1384a0,#147b91)!important;justify-content:center!important;border-radius:999px!important}
+.orbitz-sidebar-account button>span:first-child{width:19px;flex:0 0 19px;text-align:center;font-size:17px}
+.orbitz-dashboard.is-collapsed .orbitz-sidebar-account button{justify-content:center;padding:9px 5px}
+.orbitz-dashboard.is-collapsed .orbitz-sidebar-account button>span:first-child{width:auto;flex:0 0 auto}
+.orbitz-login-overlay{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(8,20,35,.72);backdrop-filter:blur(5px)}
+.orbitz-login-overlay>div{max-height:calc(100vh - 40px);overflow:auto;border-radius:16px;background:rgba(255,255,255,.94);box-shadow:0 22px 70px rgba(0,0,0,.32)}
+.orbitz-login-overlay-close{position:absolute;top:24px;right:28px;z-index:2;width:40px;height:40px;border:1px solid rgba(255,255,255,.45);border-radius:50%;background:rgba(16,35,55,.72);color:#fff;font-size:26px;line-height:1;cursor:pointer}
+.orbitz-login-overlay>div[style]{background-image:none!important}
+.orbitz-login-overlay>div>div{background:rgba(255,255,255,.82)!important;border-radius:16px}
+@media(max-width:680px){.orbitz-sidebar-account button{justify-content:center;padding:9px 5px}.orbitz-sidebar-account button>span:not(:first-child){display:none}}
+
+/* Account controls follow the module list in normal document flow. */
+.orbitz-sidebar{align-self:stretch}
+.orbitz-side-scroll{flex:0 0 auto;overflow:visible;min-height:0}
+.orbitz-sidebar-account{margin-top:12px;flex:0 0 auto}
+
+
+/* Individual navigation cards — retain the existing navy dashboard palette. */
+.orbitz-nav-item{
+  min-height:38px;
+  margin:5px 0;
+  padding:8px 10px;
+  border:1px solid rgba(190,215,235,.13);
+  border-radius:8px;
+  background:rgba(255,255,255,.045);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.035),0 1px 3px rgba(0,0,0,.08);
+  transition:background .16s ease,border-color .16s ease,box-shadow .16s ease;
+}
+.orbitz-nav-item:not(:disabled):hover{
+  background:rgba(255,255,255,.105);
+  border-color:rgba(157,207,224,.27);
+  color:#fff;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 3px 8px rgba(0,0,0,.12);
+}
+.orbitz-nav-item:disabled{
+  background:rgba(255,255,255,.028);
+  border-color:rgba(190,215,235,.075);
+  color:#7890a5;
+  opacity:1;
+}
+.orbitz-nav-item:focus-visible{
+  outline:2px solid #80c9d7;
+  outline-offset:2px;
+}
+.orbitz-dashboard.is-collapsed .orbitz-nav-item{
+  justify-content:center;
+  padding-inline:5px;
+}
+
+/* Section headings and expand/collapse symbols stay Lifebuoy red. */
+.orbitz-nav-heading,
+.orbitz-nav-heading > span {
+  color: #F04452 !important;
+}
+
+/* Navigation icons turn red only when the sidebar is collapsed. */
+.orbitz-dashboard.is-collapsed .orbitz-nav-icon {
+  color: #F04452 !important;
+}

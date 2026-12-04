@@ -2390,21 +2390,6 @@ useEffect(() => {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={onBackToWorkspace}
-          style={{
-            padding: "10px 17px",
-            borderRadius: "8px",
-            border: "1px solid rgba(255,255,255,0.55)",
-            background: "rgba(255,255,255,0.13)",
-            color: "#fff",
-            fontWeight: 700,
-            cursor: "pointer",
-          }}
-        >
-          ← BACK TO WORKSPACE
-        </button>
       </div>
 
 

@@ -1,6 +1,6 @@
 
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 import SightseeingRichTextEditor from "../SightseeingRichTextEditor";
 
@@ -12,7 +12,8 @@ import SightseeingRichTextEditor from "../SightseeingRichTextEditor";
 export default function InclusionSelector({
   commonData,
   packageData,
-  setPackageData
+  setPackageData,
+  onExpandedChange
 }) {
 
   const [customInclusion, setCustomInclusion] =
@@ -20,6 +21,10 @@ export default function InclusionSelector({
 
   const [showInclusions, setShowInclusions] =
     useState(false);
+
+  useEffect(() => {
+    onExpandedChange?.(showInclusions);
+  }, [showInclusions, onExpandedChange]);
 
   const inclusionOptions = [
     "Accommodation",
@@ -41,7 +46,7 @@ export default function InclusionSelector({
     packageData?.inclusionMode || "chips";
 
   return (
-  <div style={{ marginTop: "0px" }}>
+  <div style={{ marginTop: "0px", width: "100%", maxWidth: "100%", minWidth: 0, boxSizing: "border-box", position: "relative" }}>
 
       <div
         onClick={() =>
@@ -52,7 +57,7 @@ export default function InclusionSelector({
   minHeight: "36px",
   padding: "4px 10px 4px 20px",
   boxSizing: "border-box",
-  background: "#faf8fb",
+  background: "transparent",
   display: "flex",
   alignItems: "center",
   justifyContent: "space-between",
@@ -77,7 +82,7 @@ export default function InclusionSelector({
   }}
 />
         <span>
-          📄 Inclusions Selected (
+          ✅ Inclusions Selected (
           {(packageData.inclusions || []).length}
           )
         </span>
@@ -125,7 +130,18 @@ export default function InclusionSelector({
   />
 </span>
 </span>
+
       </div>
+
+      {!showInclusions && (
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"10px",padding:"10px 14px 12px"}}>
+          <div style={{display:"flex",flexDirection:"column",gap:"4px"}}>
+            <span style={{fontSize:"11px",fontWeight:700,color:"#76538b"}}>Services included in the package</span>
+            <span style={{fontSize:"12px",color:"#78658a"}}>{(packageData?.inclusions || []).length ? "Selected services are ready for the quotation" : "Choose the services and benefits included for your travellers"}</span>
+          </div>
+          <span style={{fontSize:"22px",fontWeight:800,color:"#8054a6",whiteSpace:"nowrap"}}>{(packageData?.inclusions || []).length}<small style={{fontSize:"10px",fontWeight:650}}> selected</small></span>
+        </div>
+      )}
 
       {showInclusions && (
 

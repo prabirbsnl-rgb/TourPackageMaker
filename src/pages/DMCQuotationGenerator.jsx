@@ -11,8 +11,6 @@ pdfjs.GlobalWorkerOptions.workerSrc =
     ).toString();
 
 import QuoteForm from "../components/quotation/QuoteForm";
-import QuotePreview from "../components/quotation/QuotePreview";
-
 import { defaultCancellationPolicies } from "../data/defaultCancellationPolicies";
 
 import { itineraryTemplates } from "../data/itineraryTemplates";
@@ -272,6 +270,12 @@ export default function DMCQuotationGenerator({
     quotationContext
 }) {
 
+    const [quotationSidebarCollapsed, setQuotationSidebarCollapsed] =
+        useState(false);
+    const [openItineraryLibraryRequest, setOpenItineraryLibraryRequest] =
+        useState(0);
+
+
 
     console.log(
     "DMC QUOTATION CONTEXT =",
@@ -375,12 +379,6 @@ export default function DMCQuotationGenerator({
     const workingCopyLoaded = useRef(false);
 
     const [drafts, setDrafts] = useState(getAllDrafts());
-
-    const [showPreview, setShowPreview] =
-    useState(false);
-
-    const [previewMinimized, setPreviewMinimized] =
-    useState(false);
 
     const [quotationSaveState, setQuotationSaveState] =
     useState("new");
@@ -3709,7 +3707,324 @@ useEffect(() => {
 
 return (
 
+    <div className="orbitz-quotation-shell">
+      <style>{`
+        .orbitz-quotation-shell{display:flex;height:100vh;min-height:100vh;width:100%;background:linear-gradient(135deg,#dcefe8 0%,#edf6f1 48%,#e4f0eb 100%);color:#173d48;overflow:hidden}
+        .orbitz-quotation-sidebar{width:292px;flex:0 0 292px;min-height:100vh;height:100vh;background:linear-gradient(180deg,#071f1a 0%,#0a3328 48%,#07513b 100%);border-right:1px solid #0b5a43;padding:18px 14px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px;transition:width .22s ease,flex-basis .22s ease;overflow-y:auto;overflow-x:hidden;color:#f1fff8;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+        .orbitz-quotation-sidebar.is-collapsed{width:76px;flex-basis:76px;padding:18px 10px}
+        .orbitz-quotation-brand{background:linear-gradient(135deg,rgba(16,185,129,.22),rgba(6,78,59,.32));border:1px solid rgba(110,231,183,.22);color:#fff;border-radius:13px;padding:15px 14px;margin-bottom:4px;text-align:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.07)}
+        .orbitz-quotation-brand small{display:block;color:#a7f3d0;font-size:11px;margin-top:5px;letter-spacing:.3px}
+        .orbitz-quotation-nav-label{font-size:10px;font-weight:800;letter-spacing:1.15px;color:#86efc1;padding:8px 8px 4px}
+        .orbitz-quotation-action{width:100%;min-height:48px;border:1px solid rgba(167,243,208,.18);background:rgba(255,255,255,.075);border-radius:10px;color:#f0fdf4;display:flex;align-items:center;gap:11px;padding:9px 12px;text-align:left;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.12);transition:background .15s,border-color .15s,transform .15s,box-shadow .15s;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+        .orbitz-quotation-action:hover{background:rgba(16,185,129,.24);border-color:rgba(110,231,183,.62);transform:translateY(-1px);box-shadow:0 5px 14px rgba(0,0,0,.18)}
+        .orbitz-quotation-action:focus-visible,.orbitz-quotation-collapse:focus-visible{outline:2px solid #6ee7b7;outline-offset:2px}
+        .orbitz-quotation-action .oq-icon{width:24px;min-width:24px;text-align:center;font-size:19px;color:#6ee7b7}
+        .orbitz-quotation-sidebar.is-collapsed .orbitz-quotation-action{justify-content:center;padding:10px 5px}
+        .orbitz-quotation-sidebar.is-collapsed .oq-label,.orbitz-quotation-sidebar.is-collapsed .orbitz-quotation-nav-label,.orbitz-quotation-sidebar.is-collapsed .oq-brand-copy{display:none}
+        .orbitz-quotation-sidebar.is-collapsed .orbitz-quotation-brand{padding:14px 4px;text-align:center}
+        .orbitz-quotation-main{flex:1;min-width:0;max-width:100%;height:100vh;padding:20px 22px 28px;box-sizing:border-box;overflow:auto;background:radial-gradient(ellipse at top right,rgba(16,185,129,.10),transparent 38%),linear-gradient(145deg,#e5f2ec 0%,#f0f7f3 54%,#e6f1eb 100%)}
+        .oq-quote-section-grid>hr{grid-column:1/-1}@media(max-width:760px){}
+        .orbitz-quotation-content-surface{width:100%;min-height:calc(100% - 2px);box-sizing:border-box;background:rgba(255,255,255,.82);border:1px solid rgba(16,105,79,.13);border-radius:20px;padding:18px;box-shadow:0 12px 34px rgba(16,61,49,.09),0 2px 7px rgba(16,61,49,.045);backdrop-filter:blur(8px)}
+        .orbitz-quotation-content-surface button{transition:box-shadow .16s ease,border-color .16s ease,background-color .16s ease}
+        .orbitz-quotation-content-surface input:not([type="checkbox"]):not([type="radio"]),.orbitz-quotation-content-surface select,.orbitz-quotation-content-surface textarea{border-radius:9px}
+        .orbitz-quotation-content-surface input:focus,.orbitz-quotation-content-surface select:focus,.orbitz-quotation-content-surface textarea:focus{outline:2px solid rgba(16,145,104,.18);outline-offset:1px;border-color:#15966d!important}
+        .orbitz-quotation-content-surface hr{border:0;border-top:1px solid #dcebe3;margin:18px 0}
+        .oq-premium-status-strip{background:linear-gradient(100deg,#075C4A 0%,#087F68 34%,#75BDA0 58%,#E5F3EC 100%)!important;border:1px solid #c7e5d6!important;border-radius:13px!important;box-shadow:0 4px 14px rgba(16,95,67,.07);padding:10px 16px!important}
+        .oq-premium-status-strip>div:first-child{color:#ffffff!important;letter-spacing:.35px}
+
+        @media(max-width:1100px){.orbitz-quotation-main{padding:14px}.orbitz-quotation-content-surface{padding:14px;border-radius:15px}}
+
+        .orbitz-quotation-collapse{border:1px solid rgba(167,243,208,.32);background:rgba(255,255,255,.10);color:#ecfdf5;border-radius:9px;min-height:38px;font-weight:700;cursor:pointer;transition:background .15s,border-color .15s;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+        .orbitz-quotation-collapse:hover{background:rgba(16,185,129,.22);border-color:#6ee7b7}
+        @media(max-width:900px){.orbitz-quotation-shell{display:block;height:auto;min-height:100vh;overflow:visible}.orbitz-quotation-sidebar{width:100%;height:auto;min-height:0;flex-basis:auto;border-right:0;border-bottom:1px solid #0b5a43;padding:10px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.orbitz-quotation-sidebar.is-collapsed{width:100%;height:auto;min-height:0;flex-basis:auto;grid-template-columns:repeat(3,minmax(0,1fr))}.orbitz-quotation-brand{grid-column:1/-1;margin:0}.orbitz-quotation-collapse{grid-column:1/-1}.orbitz-quotation-nav-label{grid-column:1/-1}.orbitz-quotation-action{min-height:48px;font-size:11px;padding:8px 6px;justify-content:center;flex-direction:column;gap:3px}.orbitz-quotation-sidebar.is-collapsed .orbitz-quotation-action{flex-direction:column}.orbitz-quotation-sidebar.is-collapsed .oq-label{display:block}.orbitz-quotation-main{height:auto;overflow:visible;padding:12px}.orbitz-quotation-content-surface{padding:12px;border-radius:14px;min-height:0}}
+.oq-quote-section-grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-auto-flow:row;
+  grid-auto-rows:auto;
+  gap:18px;
+  width:100%;
+  align-items:stretch;
+  justify-items:stretch;
+  padding:2px 2px 20px;
+}
+.oq-quote-section-grid > *{
+  min-width:0;
+  max-width:100%;
+  width:100%;
+  height:auto;
+  box-sizing:border-box;
+  align-self:stretch;
+  justify-self:stretch;
+}
+.oq-section-card{
+  position:relative;
+  min-width:0;
+  isolation:isolate;
+  overflow:hidden !important;
+  border-radius:16px !important;
+  transition:box-shadow .18s ease,border-color .18s ease;
+}
+.oq-section-card::before{
+  content:"";
+  position:absolute;
+  z-index:5;
+  left:0;
+  top:0;
+  bottom:0;
+  width:5px;
+  border-radius:16px 0 0 16px;
+  transition:width .18s ease,filter .18s ease;
+  pointer-events:none;
+}
+.oq-section-card.is-expanded::before{width:8px;filter:saturate(1.12)}
+.oq-card-pdf::before{background:linear-gradient(180deg,#A78BFA 0%,#7C3AED 100%)}
+.oq-card-summary::before{background:linear-gradient(180deg,#60A5FA 0%,#2563EB 100%)}
+.oq-card-itinerary::before{background:linear-gradient(180deg,#2DD4BF 0%,#0D9488 100%)}
+.oq-card-hotel::before{background:linear-gradient(180deg,#94A3B8 0%,#475569 100%)}
+.oq-card-billing::before{background:linear-gradient(180deg,#FBBF24 0%,#D97706 100%)}
+.oq-card-inclusions::before{background:linear-gradient(180deg,#C084FC 0%,#7C3AED 100%)}
+.oq-card-exclusions::before{background:linear-gradient(180deg,#FB7185 0%,#E11D48 100%)}
+.oq-card-cancellation::before{background:linear-gradient(180deg,#60A5FA 0%,#2563EB 100%)}
+.oq-section-card.is-expanded{
+  box-shadow:0 9px 24px rgba(24,54,75,.12) !important;
+}
+.oq-section-card > :first-child{min-width:0}
+@media(max-width:760px){
+  .oq-quote-section-grid{grid-template-columns:1fr;gap:14px}
+}
+
+
+/* V9: expanded accordion cards must contribute their full content height to grid tracks. */
+.oq-quote-section-grid{
+  grid-auto-rows:max-content !important;
+  align-items:start !important;
+  align-content:start !important;
+  grid-auto-flow:row !important;
+}
+.oq-quote-section-grid > .oq-section-card{
+  display:flow-root !important;
+  position:relative !important;
+  height:max-content !important;
+  min-height:132px;
+  align-self:start !important;
+  grid-row:auto !important;
+}
+.oq-quote-section-grid > .oq-section-card.is-expanded{
+  grid-column:1 / -1 !important;
+  height:max-content !important;
+  min-height:max-content !important;
+  overflow:visible !important;
+}
+.oq-quote-section-grid > .oq-section-card:not(.is-expanded){
+  height:132px !important;
+  overflow:hidden !important;
+}
+.oq-quote-section-grid > .oq-section-card.is-expanded > *{
+  position:relative;
+}
+
+
+/* V19: retain each section's slim theme-coloured bottom accent while collapsed. */
+.oq-section-card{
+  box-sizing:border-box !important;
+  border-bottom-width:2px !important;
+}
+.oq-card-pdf{border-bottom-color:#7c3aed !important}
+.oq-card-summary{border-bottom-color:#2563eb !important}
+.oq-card-itinerary{border-bottom-color:#0f9f9a !important}
+.oq-card-hotel{border-bottom-color:#475569 !important}
+.oq-card-billing{border-bottom-color:#d97706 !important}
+.oq-card-inclusions{border-bottom-color:#7c3aed !important}
+.oq-card-exclusions{border-bottom-color:#e11d48 !important}
+.oq-card-cancellation{border-bottom-color:#2563eb !important}
+
+/* V12: darker bottom edge only while a section card is expanded. */
+.oq-section-card.is-expanded{
+  border-bottom-width:2px !important;
+}
+.oq-card-pdf.is-expanded{
+  box-shadow:0 5px 14px rgba(42,83,112,.075), inset 0 -2px 0 #8b5cf6 !important;
+}
+.oq-card-summary.is-expanded{
+  box-shadow:0 5px 15px rgba(16,92,74,.075), inset 0 -2px 0 #2563eb !important;
+}
+.oq-card-itinerary.is-expanded{
+  box-shadow:0 5px 14px rgba(13,148,136,.075), inset 0 -2px 0 #0f9f9a !important;
+}
+.oq-card-hotel.is-expanded{
+  box-shadow:0 5px 14px rgba(71,85,105,.075), inset 0 -2px 0 #475569 !important;
+}
+.oq-card-billing.is-expanded{
+  box-shadow:0 5px 14px rgba(217,119,6,.075), inset 0 -2px 0 #d97706 !important;
+}
+.oq-card-inclusions.is-expanded{
+  box-shadow:0 5px 14px rgba(111,70,139,.075), inset 0 -2px 0 #7c3aed !important;
+}
+.oq-card-exclusions.is-expanded{
+  box-shadow:0 5px 14px rgba(170,70,95,.07), inset 0 -2px 0 #e11d48 !important;
+}
+.oq-card-cancellation.is-expanded{
+  box-shadow:0 5px 14px rgba(5,50,110,.075), inset 0 -2px 0 #2563eb !important;
+}
+
+
+/* V13: draw the expanded-card bottom accent on the outer card itself,
+   so it always spans the complete card width regardless of inner content width. */
+.oq-section-card.is-expanded{
+  position:relative !important;
+  isolation:isolate;
+  padding-bottom:3px !important;
+}
+.oq-section-card.is-expanded::after{
+  content:"";
+  position:absolute;
+  left:0;
+  right:0;
+  bottom:0;
+  height:3px;
+  border-radius:0 0 14px 14px;
+  pointer-events:none;
+  z-index:20;
+}
+.oq-card-pdf.is-expanded::after{background:#7c3aed}
+.oq-card-summary.is-expanded::after{background:#2563eb}
+.oq-card-itinerary.is-expanded::after{background:#0f9f9a}
+.oq-card-hotel.is-expanded::after{background:#475569}
+.oq-card-billing.is-expanded::after{background:#d97706}
+.oq-card-inclusions.is-expanded::after{background:#7c3aed}
+.oq-card-exclusions.is-expanded::after{background:#e11d48}
+.oq-card-cancellation.is-expanded::after{background:#2563eb}
+
+
+/* V14: keep expanded content clear of the bottom accent and join the border cleanly to both corners. */
+.oq-section-card.is-expanded{
+  padding-bottom:14px !important;
+}
+.oq-section-card.is-expanded::before{
+  bottom:4px !important;
+}
+.oq-section-card.is-expanded::after{
+  left:1px !important;
+  right:1px !important;
+  bottom:1px !important;
+  height:3px !important;
+  border-radius:0 0 12px 12px !important;
+}
+
+
+/* V15: use the card's real rounded bottom border so the accent joins both corners cleanly. */
+.oq-section-card.is-expanded{
+  box-sizing:border-box !important;
+  border-bottom-width:3px !important;
+  padding-bottom:14px !important;
+}
+.oq-section-card.is-expanded::before{
+  bottom:0 !important;
+  border-bottom-left-radius:14px !important;
+}
+.oq-section-card.is-expanded::after{
+  content:none !important;
+  display:none !important;
+}
+.oq-card-pdf.is-expanded{
+  border-bottom-color:#7c3aed !important;
+  box-shadow:0 5px 14px rgba(42,83,112,.075) !important;
+}
+.oq-card-summary.is-expanded{
+  border-bottom-color:#2563eb !important;
+  box-shadow:0 5px 15px rgba(16,92,74,.075) !important;
+}
+.oq-card-itinerary.is-expanded{
+  border-bottom-color:#0f9f9a !important;
+  box-shadow:0 5px 14px rgba(13,148,136,.075) !important;
+}
+.oq-card-hotel.is-expanded{
+  border-bottom-color:#475569 !important;
+  box-shadow:0 5px 14px rgba(71,85,105,.075) !important;
+}
+.oq-card-billing.is-expanded{
+  border-bottom-color:#d97706 !important;
+  box-shadow:0 5px 14px rgba(217,119,6,.075) !important;
+}
+.oq-card-inclusions.is-expanded{
+  border-bottom-color:#7c3aed !important;
+  box-shadow:0 5px 14px rgba(111,70,139,.075) !important;
+}
+.oq-card-exclusions.is-expanded{
+  border-bottom-color:#e11d48 !important;
+  box-shadow:0 5px 14px rgba(170,70,95,.07) !important;
+}
+.oq-card-cancellation.is-expanded{
+  border-bottom-color:#2563eb !important;
+  box-shadow:0 5px 14px rgba(5,50,110,.075) !important;
+}
+
+      `}
+      </style>
+      <aside className={`orbitz-quotation-sidebar${quotationSidebarCollapsed ? " is-collapsed" : ""}`}>
+        <div className="orbitz-quotation-brand">
+          <div style={{fontSize:16,fontWeight:900,letterSpacing:".6px"}}>ORBITZ <span className="oq-brand-copy">HOLIDAYS</span></div>
+          <small className="oq-brand-copy">Quotation management workspace</small>
+        </div>
+        <button
+          type="button"
+          className="orbitz-quotation-collapse"
+          aria-label={quotationSidebarCollapsed ? "Expand Dashboard" : "Collapse Dashboard"}
+          aria-expanded={!quotationSidebarCollapsed}
+          onPointerDown={(event) => {
+            // Toggle on pointer-down, before the sidebar width transition can
+            // move neighbouring controls under the pointer. Do not rely on the
+            // later click event, whose target can change during the transition.
+            event.preventDefault();
+            event.stopPropagation();
+            setQuotationSidebarCollapsed((current) => !current);
+          }}
+          onClick={(event) => {
+            // Pointer users have already toggled on pointer-down. Suppress the
+            // follow-up synthetic click so it cannot activate another action.
+            event.preventDefault();
+            event.stopPropagation();
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              event.stopPropagation();
+              setQuotationSidebarCollapsed((current) => !current);
+            }
+          }}
+        >
+          {quotationSidebarCollapsed ? "»" : "«  Collapse Dashboard"}
+        </button>
+        <div className="orbitz-quotation-nav-label">QUOTATION ACTIONS</div>
+        <button type="button" className="orbitz-quotation-action" title="New Quotation" onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          if (isDraftModified && !window.confirm("You have unsaved changes. Start a new quotation anyway?")) return;
+          resetQuotation();
+        }}>
+          <span className="oq-icon">＋</span><span className="oq-label">New Quotation</span>
+        </button>
+        <button type="button" className="orbitz-quotation-action" title="PDF Preview" onClick={handlePdfPreview}>
+          <span className="oq-icon">◉</span><span className="oq-label">PDF Preview</span>
+        </button>
+        <button type="button" className="orbitz-quotation-action" title="Save Quotation" onClick={() => setShowSaveDestinationModal(true)}>
+          <span className="oq-icon">▣</span><span className="oq-label">Save Quotation</span>
+        </button>
+        <button type="button" className="orbitz-quotation-action" title="Draft Library" onClick={handleOpenDraftLibrary}>
+          <span className="oq-icon">▤</span><span className="oq-label">Draft Library</span>
+        </button>
+        <button type="button" className="orbitz-quotation-action" title="Tax Invoice Library" onClick={() => setShowTaxInvoiceLibrary(true)}>
+          <span className="oq-icon">▧</span><span className="oq-label">Tax Invoice Library</span>
+        </button>
+        <button type="button" className="orbitz-quotation-action" title="Itinerary Template Library" onClick={() => { setCommonData(prev => ({...prev, quoteMode:"itinerary"})); setOpenItineraryLibraryRequest(v => v + 1); }}>
+          <span className="oq-icon">▦</span><span className="oq-label">Itinerary Template Library</span>
+        </button>
+      </aside>
+      <main className="orbitz-quotation-main">
+
     <>
+      <div className="orbitz-quotation-content-surface">
 
         {editingDraft && (
 
@@ -3963,10 +4278,7 @@ if (currentDraft) {
 
 <div
     style={{
-        display: "flex",
-        alignItems: "center",
-        gap: "10px",
-        flexWrap: "wrap"
+        display: "none"
     }}
 >
 
@@ -3974,39 +4286,6 @@ if (currentDraft) {
     {/* PREVIEW TOOLS */}
     {/* ========================= */}
 
-    
-
-
-        <button
-        type="button"
-        onClick={onBackToWorkspace}
-        style={{
-            background: "#334155",
-            color: "#fff",
-            border: "none",
-            padding: "10px 18px",
-            borderRadius: "8px",
-            cursor: "pointer",
-            fontWeight: 600
-        }}
-    >
-        ← Orbitz Operation Workspace
-    </button>
-
-    <button
-        onClick={() => setShowPreview(true)}
-        style={{
-            background: "#2563eb",
-            color: "#fff",
-            border: "none",
-            padding: "10px 18px",
-            borderRadius: "8px",
-            cursor: "pointer",
-            fontWeight: 600
-        }}
-    >
-        👁 Live Preview
-    </button>
 
     <button
         onClick={handlePdfPreview}
@@ -4093,34 +4372,7 @@ if (currentDraft) {
     🧾 Tax Invoice Library
 </button>
 
-<button
-    type="button"
-    onClick={() => {
-
-        if (isDraftModified) {
-
-            const proceed = window.confirm(
-                "You have unsaved changes. Start a new quotation anyway?"
-            );
-
-            if (!proceed) return;
-        }
-
-        resetQuotation();
-
-    }}
-    style={{
-        background: "#374151",
-        color: "#fff",
-        border: "none",
-        padding: "10px 18px",
-        borderRadius: "8px",
-        cursor: "pointer",
-        fontWeight: 600
-    }}
->
-    🆕 New Quotation
-</button>
+{/* New Quotation is available in the persistent sidebar. */}
 
 
 
@@ -4134,16 +4386,18 @@ if (currentDraft) {
 {/* ===================================================== */}
 
 <div
+    className="oq-premium-status-strip"
     style={{
         width: "100%",
         boxSizing: "border-box",
         marginTop: "10px",
         marginBottom: "0px",
-        padding: "8px 16px",
-
-        background: "#f8fafc",
-        border: "1px solid #cbd5e1",
-        borderRadius: "8px",
+        padding: "12px 18px",
+        minHeight: "58px",
+        background: "linear-gradient(100deg, #075c4a 0%, #0d8065 34%, #75bda0 58%, #dff1e8 82%, rgba(223,241,232,0.42) 100%)",
+        border: "1px solid rgba(7,92,74,0.18)",
+        borderRadius: "14px",
+        boxShadow: "0 7px 18px rgba(7,92,74,0.10)",
 
         display: "flex",
         alignItems: "center",
@@ -4159,7 +4413,8 @@ if (currentDraft) {
         style={{
             fontSize: "13px",
             fontWeight: 800,
-            color: "#1f2937",
+            color: "#ffffff",
+            letterSpacing: "0.35px",
             whiteSpace: "nowrap",
             flexShrink: 0
         }}
@@ -4177,8 +4432,9 @@ if (currentDraft) {
             gap: "24px",
             flexWrap: "wrap",
             fontSize: "13px",
-            fontWeight: 700,
-            flexShrink: 0
+            fontWeight: 750,
+            flexShrink: 0,
+            textShadow: "0 1px 0 rgba(255,255,255,0.12)"
         }}
     >
 
@@ -4448,191 +4704,9 @@ loadingLeads={
     loadingLeads
 }
 
+openItineraryLibraryRequest={openItineraryLibraryRequest}
+
 />
-
-    {showPreview && (
-
-    <div
-       style={{
-    position: "fixed",
-
-    left: previewMinimized ? "auto" : "50%",
-    top: previewMinimized ? "auto" : "50%",
-
-    right: previewMinimized ? "20px" : "auto",
-    bottom: previewMinimized ? "20px" : "auto",
-
-    transform: previewMinimized
-        ? "none"
-        : "translate(-50%, -50%)",
-
-    width: previewMinimized
-        ? "260px"
-        : "920px",
-
-    maxWidth: "96vw",
-
-    height: previewMinimized
-        ? "48px"
-        : "90vh",
-
-    background: "#f3f4f6",
-
-    border: "1px solid #d1d5db",
-
-    borderRadius: "16px",
-
-    boxShadow: "0 24px 80px rgba(0,0,0,.30)",
-
-    zIndex: 3000,
-
-    overflow: "hidden",
-
-    display: "flex",
-
-    flexDirection: "column",
-
-    transition: "all .25s ease"
-}}
-    >
-
-        {/* Header */}
-
-        <div
-            style={{
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "center",
-
-    padding: "12px 16px",
-
-    background: "#1d4ed8",
-
-    color: "#fff",
-
-    fontWeight: 700,
-
-    minHeight: "48px",
-
-    boxSizing: "border-box",
-
-    flexShrink: 0,
-
-    borderBottom: "1px solid rgba(255,255,255,.18)"
-}}
-        >
-
-            <span
-    style={{
-        display: "flex",
-        alignItems: "center",
-        gap: "8px"
-    }}
->
-    <span>👁</span>
-
-    <span>Live Preview</span>
-
-    <span
-        style={{
-            fontSize: "11px",
-            fontWeight: 500,
-            opacity: 0.8,
-            marginLeft: "4px"
-        }}
-    >
-        • React View
-    </span>
-</span>
-
-            <div
-    style={{
-        display: "flex",
-        gap: "10px"
-    }}
->
-
-    <button
-        onClick={() =>
-            setPreviewMinimized(
-                !previewMinimized
-            )
-        }
-        style={{
-            background: "transparent",
-            border: "none",
-            color: "#fff",
-            cursor: "pointer",
-            fontSize: "18px"
-        }}
-    >
-        {previewMinimized ? "▢" : "🗕"}
-    </button>
-
-    <button
-        onClick={() =>
-            setShowPreview(false)
-        }
-        style={{
-            background: "transparent",
-            border: "none",
-            color: "#fff",
-            cursor: "pointer",
-            fontSize: "18px"
-        }}
-    >
-        ✕
-    </button>
-
-</div>
-
-        </div>
-
-        {!previewMinimized && (
-
-    <div
-       style={{
-    flex: 1,
-
-    overflow: "auto",
-
-    padding: "24px",
-
-    display: "flex",
-
-    justifyContent: "center",
-
-    alignItems: "flex-start",
-
-    background: "#eef2f7"
-}}
-    >
-
-        <div
-    style={{
-        width: "100%",
-        maxWidth: "920px"
-    }}
->
-
-        <QuotePreview
-            commonData={commonData}
-            packageData={packageData}
-            itineraryData={itineraryData}
-            onGeneratePdf={handleGeneratePdf}
-            handleSaveDraft={handleSaveDraft}
-            handleOpenLastDraft={handleOpenLastDraft}
-            handleOpenDraftLibrary={handleOpenDraftLibrary}
-            isDraftModified={isDraftModified}
-        />
-
-    </div>
-</div>
-)}
-
-    </div>
-
-)}
 
   <DraftLibrary
     open={showDraftLibrary}
@@ -6797,7 +6871,11 @@ saveDestinationChoice === "both" ? (
     </div>
 )}
 
+      </div>
  </>
+
+      </main>
+    </div>
 
 );
   

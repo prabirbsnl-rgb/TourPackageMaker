@@ -1,6 +1,6 @@
 
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 import SightseeingRichTextEditor from "../SightseeingRichTextEditor";
 
@@ -12,7 +12,8 @@ import SightseeingRichTextEditor from "../SightseeingRichTextEditor";
 export default function ExclusionSelector({
   commonData,
   packageData,
-  setPackageData
+  setPackageData,
+  onExpandedChange
 }) {
   
 
@@ -21,6 +22,10 @@ export default function ExclusionSelector({
 
   const [showExclusions, setShowExclusions] =
     useState(false);
+
+  useEffect(() => {
+    onExpandedChange?.(showExclusions);
+  }, [showExclusions, onExpandedChange]);
 
   const exclusionOptions = [
     "Airfare",
@@ -42,7 +47,7 @@ export default function ExclusionSelector({
   packageData?.exclusionMode || "chips";
 
   return (
-    <div style={{ marginTop: "0px" }}>
+    <div style={{ marginTop: "0px", width: "100%", maxWidth: "100%", minWidth: 0, boxSizing: "border-box", position: "relative" }}>
 
       {/* =========================
           EXCLUSION HEADER
@@ -57,7 +62,7 @@ export default function ExclusionSelector({
   minHeight: "36px",
   padding: "4px 10px 4px 20px",
   boxSizing: "border-box",
-  background: "#fff8fa",
+  background: "transparent",
   display: "flex",
   alignItems: "center",
   justifyContent: "space-between",
@@ -129,7 +134,18 @@ export default function ExclusionSelector({
   />
 </span>
 </span>
+
       </div>
+
+      {!showExclusions && (
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"10px",padding:"10px 14px 12px"}}>
+          <div style={{display:"flex",flexDirection:"column",gap:"4px"}}>
+            <span style={{fontSize:"11px",fontWeight:700,color:"#b44d67"}}>Items not included in the package</span>
+            <span style={{fontSize:"12px",color:"#9a6575"}}>{(packageData?.exclusions || []).length ? "Exclusions have been selected" : "Clarify expenses and services outside the package"}</span>
+          </div>
+          <span style={{fontSize:"22px",fontWeight:800,color:"#d44868",whiteSpace:"nowrap"}}>{(packageData?.exclusions || []).length}<small style={{fontSize:"10px",fontWeight:650}}> selected</small></span>
+        </div>
+      )}
 
       {showExclusions && (
 

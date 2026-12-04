@@ -1129,9 +1129,7 @@ rowOdd: {
         </div>
       ) : supplierView === "directory" ? (
         <div style={styles.header}>
-          <button type="button" style={styles.backButton} onClick={onBackToWorkspace}>
-            ← BACK TO WORKSPACE
-          </button>
+
           <h1 style={styles.title}>DMC / SUPPLIER MASTER</h1>
           <p style={styles.subtitle}>Manage supplier profiles, destination partners and service networks</p>
         </div>

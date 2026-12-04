@@ -31,15 +31,18 @@ import Login from "./Login";
 import TourPackageMaker from "./TourPackageMaker";
 import DMCQuotationGenerator from "./pages/DMCQuotationGenerator";
 
-import OperationWorkspace from "./pages/OperationWorkspace";
+import OrbitzDashboard from "./pages/OrbitzDashboard";
 import LeadManagement from "./pages/LeadManagement";
 import ClientAgencyMaster from "./pages/ClientAgencyMaster";
 
 import SupplierMaster from "./pages/SupplierMaster";
 import HotelMasterSupplier from "./pages/HotelMasterSupplier";
-import BackupRecoveryCenter from "./components/BackupRecoveryCenter";
 
- 
+
+
+
+
+
 
 import ServiceBooking from "./components/services/ServiceBooking";
 
@@ -57,6 +60,7 @@ export default function App() {
   const [user, setUser] = useState(null);
 const [userProfile, setUserProfile] = useState(null);
 const [loading, setLoading] = useState(true);
+const [showLogin, setShowLogin] = useState(false);
 const [quotationContext, setQuotationContext] =
   useState(null);
 
@@ -95,7 +99,7 @@ const [quotationContext, setQuotationContext] =
     const [proposalLeadIds, setProposalLeadIds] = useState({});
 
 
-    
+
 const handleUpdateProposalDelivery = async (
     item,
     deliveryStatus,
@@ -295,6 +299,10 @@ setProposalLibrary(proposals);
 
 const LOGIN_ENABLED = true;
 
+
+
+
+
 useEffect(() => {
 
   const unsubscribe =
@@ -318,6 +326,9 @@ useEffect(() => {
             );
 
           setUserProfile(profile);
+
+
+          console.log("USER ROLE:", profile?.role);
 
           console.log(
             "🔥 ORBITZ USER PROFILE:",
@@ -348,10 +359,6 @@ if (loading) {
 
 
 
-if (LOGIN_ENABLED && !user) {
-  return <Login onLogin={() => {}} />;
-}
-
 if (
   LOGIN_ENABLED &&
   user &&
@@ -362,7 +369,7 @@ if (
 ) {
 
 
- 
+
 
 
   return (
@@ -448,253 +455,84 @@ if (
             boxSizing: "border-box"
         }}
     >
-     <div
-  style={{
-    position: "relative",
-    display: "flex",
-    alignItems: "center",
-    padding: "10px 16px",
-    background: "#111827",
-    minHeight: "58px",
-    boxSizing: "border-box",
-  }}
->
-
-  {/* ORBITZ LOGO */}
-<div
-  style={{
-    display: "flex",
-    alignItems: "center",
-    flexShrink: 0,
-    marginRight: "42px",
-  }}
->
-  <img
-    src="/logoq.png"
-    alt="Orbitz Holidays"
-    style={{
-      height: "55px",
-      width: "auto",
-      objectFit: "contain",
-      display: "block",
-    }}
-  />
-</div>
-
-  {/* APPLICATION NAVIGATION */}
-  <div
-    style={{
-      display: "flex",
-      alignItems: "center",
-      gap: "26px",
-      height: "100%",
-    }}
-  >
-    {/* Tour Package Maker */}
-    <button
-      type="button"
-      onClick={() => setPage("tour")}
-      style={{
-        position: "relative",
-        background: "transparent",
-        color: page === "tour"
-          ? "#FFFFFF"
-          : "#CBD5E1",
-        border: "none",
-        padding: "12px 2px 11px",
-        cursor: "pointer",
-        fontWeight: page === "tour" ? 700 : 600,
-        fontSize: "14px",
-      }}
-    >
-      Tour Package Maker
-
-      {page === "tour" && (
-        <span
-          style={{
-            position: "absolute",
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: "3px",
-            borderRadius: "999px",
-            background: "#3B82F6",
-          }}
-        />
-      )}
-    </button>
-
-    {/* NAVIGATION SEPARATOR */}
-<div
-  style={{
-    width: "2px",
-    height: "24px",
-    background: "#64748B",
-    flexShrink: 0,
-    margin: "0 4px",
-    borderRadius: "999px",
-  }}
-/>
-
-    {/* Orbitz Quotation */}
-    <button
-      type="button"
-      onClick={() => setPage("dmc")}
-      style={{
-        position: "relative",
-        background: "transparent",
-        color: page === "dmc"
-          ? "#FFFFFF"
-          : "#CBD5E1",
-        border: "none",
-        padding: "12px 2px 11px",
-        cursor: "pointer",
-        fontWeight: page === "dmc" ? 700 : 600,
-        fontSize: "14px",
-      }}
-    >
-      Orbitz Quotation
-
-      {page === "dmc" && (
-        <span
-          style={{
-            position: "absolute",
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: "3px",
-            borderRadius: "999px",
-            background: "#14B8A6",
-          }}
-        />
-      )}
-    </button>
-  </div>
-
-  {/* ADMIN AREA */}
-  {userProfile?.role === "admin" && (
-    <div
-  style={{
-    position: "absolute",
-    left: "72%",
-    transform: "translateX(-50%)",
-
-    display: "flex",
-    alignItems: "center",
-  }}
->
-      <button
-        type="button"
-        onClick={() => setPage("admin")}
-        style={{
-  position: "relative",
-
-  display: "flex",
-  alignItems: "center",
-  gap: "7px",
-
-  background: "transparent",
-  color: page === "admin"
-    ? "#FFFFFF"
-    : "#CBD5E1",
-
-  border: "none",
-
-  padding: "12px 2px 11px",
-
-  cursor: "pointer",
-
-  fontWeight: page === "admin"
-    ? 700
-    : 600,
-
-  fontSize: "14px",
-}}
-      >
-        {/* White User Icon */}
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M20 21a8 8 0 0 0-16 0" />
-          <circle cx="12" cy="7" r="4" />
-        </svg>
-
-        User Management
-
-        {page === "admin" && (
-  <span
-    style={{
-      position: "absolute",
-      left: 0,
-      right: 0,
-      bottom: 0,
-      height: "3px",
-      borderRadius: "999px",
-      background: "#8B5CF6",
-    }}
-  />
-)}
-      </button>
-
-      
-
+     {user && userProfile?.status === "active" && page !== "workspace" && (
+  <header className="orbitz-module-topbar">
+    <div className="orbitz-module-brand">
+      <img src="/logoq.png" alt="Orbitz Holidays" />
     </div>
-  )}
-
-  {/* PUSH LOGOUT TO RIGHT */}
-  <div
-    style={{
-      marginLeft: "auto",
-    }}
-  >
     <button
       type="button"
-      onClick={() => signOut(auth)}
-      style={{
-        background: "#DC2626",
-        color: "#fff",
-        border: "none",
-        padding: "9px 18px",
-        borderRadius: "10px",
-        cursor: "pointer",
-        fontWeight: 600,
-        fontSize: "14px",
-      }}
+      className="orbitz-back-dashboard"
+      onClick={() => setPage("workspace")}
     >
+      <span aria-hidden="true">←</span> Back to Dashboard
+    </button>
+    <label className="orbitz-switch-module">
+      <span>Switch Module</span>
+      <select
+        aria-label="Switch Module"
+        defaultValue=""
+        onChange={(event) => {
+          const nextPage = event.target.value;
+          if (nextPage) setPage(nextPage);
+        }}
+      >
+        <option value="" disabled>Choose a module…</option>
+
+        <option value="dmc">Quotation Workspace</option>
+        <option value="leads">Lead Management</option>
+        <option value="clients">Client Master</option>
+        <option value="services">Services Module</option>
+        <option value="proposal-library">Proposal Library</option>
+        <option value="supplier-master">DMC / Supplier Master</option>
+        <option value="hotel-master-supplier">Hotel Master &amp; Supplier</option>
+        {userProfile?.role === "admin" && (
+          <option value="admin">User Management</option>
+        )}
+      </select>
+    </label>
+    <div className="orbitz-module-topbar-spacer" />
+    <span className="orbitz-module-user">
+      {userProfile?.displayName || userProfile?.username || (userProfile?.role === "admin" ? "Admin" : "Staff")}
+    </span>
+    {userProfile?.role === "admin" && (
+      <button type="button" className="orbitz-module-admin" onClick={() => setPage("admin")}>
+        User Management
+      </button>
+    )}
+    <button type="button" className="orbitz-module-logout" onClick={() => signOut(auth)}>
       Logout
     </button>
-  </div>
-</div>
+  </header>
+)}
 
 
 {page === "workspace" ? (
-  <OperationWorkspace
-    onOpenQuotation={() => setPage("dmc")}
-    onOpenLeadManagement={() => setPage("leads")}
-    onOpenClientAgencyMaster={() => setPage("clients")}
-    onOpenServicesModule={() => setPage("services")}
-    onOpenProposalLibrary={() => setPage("proposal-library")}
-    onOpenBackupRecovery={
-      import.meta.env.DEV && userProfile?.role === "admin"
-        ? () => setPage("backup-recovery")
-        : undefined
-    }
-
-    onOpenSupplierMaster={() => setPage("supplier-master")}
-
-    onOpenHotelMasterSupplier={() => setPage("hotel-master-supplier")}
-
+  <>
+  <OrbitzDashboard
+    userProfile={userProfile}
+    isAuthenticated={Boolean(user && userProfile?.status === "active")}
+    onLogin={() => setShowLogin(true)}
+    onLogout={() => signOut(auth)}
+    onOpenAdmin={userProfile?.role === "admin" ? () => setPage("admin") : undefined}
+    onOpenQuotation={() => user ? setPage("dmc") : setShowLogin(true)}
+    onOpenTourPackageMaker={() => user ? setPage("tour") : setShowLogin(true)}
+    onOpenLeadManagement={() => user ? setPage("leads") : setShowLogin(true)}
+    onOpenClientAgencyMaster={() => user ? setPage("clients") : setShowLogin(true)}
+    onOpenServicesModule={() => user ? setPage("services") : setShowLogin(true)}
+    onOpenProposalLibrary={() => user ? setPage("proposal-library") : setShowLogin(true)}
+    onOpenSupplierMaster={() => user ? setPage("supplier-master") : setShowLogin(true)}
+    onOpenHotelMasterSupplier={() => user ? setPage("hotel-master-supplier") : setShowLogin(true)}
   />
+  {showLogin && !user && (
+    <div className="orbitz-login-overlay" role="dialog" aria-modal="true" aria-label="Orbitz staff login">
+      <button className="orbitz-login-overlay-close" type="button" onClick={() => setShowLogin(false)} aria-label="Close login">×</button>
+      <Login onLogin={() => setShowLogin(false)} onClose={() => setShowLogin(false)} />
+    </div>
+  )}
+  </>
 
-  
+
 ) : page === "leads" ? (
     <LeadManagement
         userProfile={userProfile}
@@ -751,7 +589,7 @@ if (
     userProfile?.role === "admin"
   }
 />
-  
+
 
 
 ) : page === "clients" ? (
@@ -781,7 +619,7 @@ if (
     >
 
 
-      
+
         <div style={{ display: "none" }}>
             <LeadManagement
                 userProfile={userProfile}
@@ -820,24 +658,6 @@ if (
         flex: "0 0 auto",
     }}
 >
-    <button
-        type="button"
-        onClick={() => setPage("workspace")}
-        style={{
-            border: "1px solid #cbd5e1",
-            background: "#b0f52f",
-            color: "#334155",
-            borderRadius: "7px",
-            padding: "7px 11px",
-            fontSize: "11px",
-            fontWeight: 700,
-            cursor: "pointer",
-            whiteSpace: "nowrap",
-        }}
-    >
-        ← Workspace
-    </button>
-
     <div>
 
         <h1
@@ -862,7 +682,7 @@ if (
         </div>
 
 
-        
+
 
     </div>
     </div>
@@ -902,7 +722,7 @@ onChange={(e) => setProposalSearch(e.target.value)}
             flex: "0 0 auto",
         }}
     >
-        
+
 <button
     type="button"
     onClick={() => setProposalLibraryFilter("all")}
@@ -1148,7 +968,7 @@ if (
                 {proposalLeadNames[item.leadId] || "—"}
             </div>
 
-           
+
 {/* Type / Lead ID */}
 <div
     style={{
@@ -1181,7 +1001,7 @@ if (
 
 
 
-           
+
 
 
 {/* Delivery Status */}
@@ -1202,7 +1022,7 @@ if (
         <button
             type="button"
             title="Click to change delivery status"
-            
+
 onClick={() => {
     const nextStatus =
         (item.deliveryStatus || "Not Sent") === "Sent"
@@ -1267,7 +1087,7 @@ onClick={() => {
             {item.deliveryStatus || "Not Sent"}
         </button>
 
-        
+
     </div>
 
     {/* Delivery channel capsule */}
@@ -1410,7 +1230,7 @@ onClick={() => {
                 {item.createdByUsername || "—"}
             </div>
 
-           
+
 {/* Actions */}
 <div
     style={{
@@ -1541,7 +1361,7 @@ fontSize: "11px",
 </div>
 
         </div>
-   
+
     ))}
 
     {/* Reuse Proposal Dialog */}
@@ -1691,24 +1511,6 @@ fontSize: "11px",
         marginBottom: "24px"
     }}
 >
-    <button
-        type="button"
-        onClick={() => setPage("workspace")}
-        style={{
-            border: "1px solid #cbd5e1",
-            background: "#b0f52f",
-            color: "#334155",
-            borderRadius: "8px",
-            padding: "9px 15px",
-            fontSize: "12px",
-            fontWeight: 700,
-            cursor: "pointer",
-            whiteSpace: "nowrap"
-        }}
-    >
-        ← Workspace
-    </button>
-
     {servicesView !== "home" && (
     <button
         type="button"
@@ -1753,7 +1555,7 @@ fontSize: "11px",
 
 </div>
 
-       
+
 
 {servicesView === "home" ? (
     <div
@@ -1767,7 +1569,7 @@ fontSize: "11px",
             width: "100%",
         }}
     >
-       
+
 {/* SERVICES HOME */}
 <button
     type="button"
@@ -1888,7 +1690,7 @@ fontSize: "11px",
             }}>→</span>
         </div>
 
-       
+
 <div
     style={{
         marginTop: "15px",
@@ -1950,7 +1752,7 @@ fontSize: "11px",
 </button>
 
 
-       
+
 {/* SERVICE TRANSACTIONS */}
 <button
     type="button"
@@ -2104,7 +1906,7 @@ fontSize: "11px",
 </button>
 
 
-        
+
 {/* MANAGE SERVICES — ADMIN ONLY */}
 {userProfile?.role === "admin" && (
     <button
@@ -2229,7 +2031,7 @@ fontSize: "11px",
         marginBottom: "16px",
     }}
 >
-       
+
 
 
         {servicesView === "new" && selectedService && (
@@ -2361,7 +2163,7 @@ onViewSavedBooking={() => setServicesView("transactions")}
                         marginTop: "18px",
                     }}
                 >
-                   
+
 {activeServices.map(service => {
     const serviceName = (service.serviceName || "").toLowerCase();
 
@@ -2524,16 +2326,8 @@ onViewSavedBooking={() => setServicesView("transactions")}
 
 
 
-) : page === "backup-recovery" &&
-
-  import.meta.env.DEV &&
-  userProfile?.role === "admin" ? (
-  <BackupRecoveryCenter
-    onBack={() => setPage("workspace")}
-  />
-
 ) : page === "tour" ? (
-  
+
   <TourPackageMaker />
 ) : page === "admin" &&
   userProfile?.role === "admin" ? (

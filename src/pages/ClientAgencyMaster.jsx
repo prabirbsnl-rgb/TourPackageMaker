@@ -680,10 +680,11 @@ async function handleCreateLeadFromClient() {
         <div
             style={{
                 minHeight:
-                    "calc(100vh - 58px)",
-                background: "#f5f7fa",
+                    "calc(100vh - 62px)",
+                width: "100%",
+                background: "#f4f7fa",
                 padding:
-                    "28px 32px 40px",
+                    "20px 26px 32px",
                 boxSizing: "border-box"
             }}
         >
@@ -698,9 +699,9 @@ async function handleCreateLeadFromClient() {
         justifyContent: "space-between",
         flexWrap: "wrap",
         gap: "14px",
-        padding: "16px 20px",
-        marginBottom: "20px",
-        minHeight: "82px",
+        padding: "14px 20px",
+        marginBottom: "16px",
+        minHeight: "78px",
         background: "linear-gradient(105deg, #a9d9d2 0%, #cce8e2 45%, #eff8f5 100%)",
         border: "1px solid #b9ddd4",
         borderRadius: "12px",
@@ -745,22 +746,7 @@ async function handleCreateLeadFromClient() {
             flexWrap: "wrap",
         }}
     >
-        <button
-            type="button"
-            onClick={onBackToWorkspace}
-            style={{
-                background: "linear-gradient(135deg, #e4edf8, #d2e2f4)",
-                color: "#23466f",
-                border: "1px solid #b5cce8",
-                borderRadius: "8px",
-                padding: "9px 15px",
-                cursor: "pointer",
-                fontWeight: 800,
-                fontSize: "11px",
-            }}
-        >
-            ← Back to Workspace
-        </button>
+
 
         <button
             type="button"
