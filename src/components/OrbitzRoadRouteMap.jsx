@@ -57,19 +57,12 @@ export default function OrbitzRoadRouteMap({ origin, destination, height = 300 }
       if (cancelled) return;
       diagnostic("map load event", {
         styleLoaded: map.isStyleLoaded(),
+        styleInstalled: !!map.getStyle(),
         styleLayerCount: map.getStyle()?.layers?.length || 0
       });
-      for (const layer of map.getStyle().layers || []) {
-        if (layer.type !== "symbol" || !layer.layout?.["text-field"]) continue;
-        const existingText = layer.layout["text-field"];
-        try {
-          map.setLayoutProperty(layer.id, "text-field", [
-            "coalesce", ["get", "name_en"], ["get", "name:en"], existingText
-          ]);
-        } catch (_) {
-          // Retain provider expression for incompatible layers.
-        }
-      }
+      // Keep the provider's original style expressions intact. Rewriting every
+      // symbol layer's text-field can force worker-side style re-evaluation and
+      // is unnecessary for drawing the road route.
 
       // Always show both endpoints, even if road routing is unavailable.
       originMarker = new Marker({ color: "#1769aa" })
@@ -112,20 +105,11 @@ export default function OrbitzRoadRouteMap({ origin, destination, height = 300 }
         if (!Array.isArray(geometry.coordinates) || geometry.coordinates.length < 2) {
           throw new Error("The routing service returned incomplete road geometry.");
         }
-        if (!map.isStyleLoaded()) {
-          await new Promise((resolve, reject) => {
-            const onStyleLoad = () => { cleanup(); resolve(); };
-            const onMapError = event => {
-              if (event?.error) { cleanup(); reject(event.error); }
-            };
-            const cleanup = () => {
-              map.off("style.load", onStyleLoad);
-              map.off("error", onMapError);
-            };
-            map.once("style.load", onStyleLoad);
-            map.on("error", onMapError);
-          });
-        }
+        // The map's `load` event above confirms the style has been installed.
+        // `isStyleLoaded()` can remain false while tiles are still loading; it
+        // is not a reason to wait for another `style.load` event (which may
+        // already have fired). Add the route source/layers now and let MapLibre
+        // render them as the pending tiles settle.
         if (cancelled) return;
 
         const routeFeature = {
@@ -160,6 +144,8 @@ export default function OrbitzRoadRouteMap({ origin, destination, height = 300 }
         map.setLayoutProperty("orbitz-road-route-casing", "visibility", "visible");
         map.setLayoutProperty("orbitz-road-route-line", "visibility", "visible");
         diagnostic("route source/layers added", {
+          styleInstalled: !!map.getStyle(),
+          styleLoaded: map.isStyleLoaded(),
           sourceExists: !!map.getSource("orbitz-road-route"),
           casingLayer: map.getLayer("orbitz-road-route-casing") || null,
           routeLayer: map.getLayer("orbitz-road-route-line") || null,
