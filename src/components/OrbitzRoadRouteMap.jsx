@@ -41,8 +41,24 @@ export default function OrbitzRoadRouteMap({ origin, destination, height = 300 }
     mapRef.current = map;
     map.addControl(new NavigationControl({ showCompass: true }), "top-right");
 
+    // Temporary production diagnostics. All messages use one searchable prefix.
+    const diagnostic = (...args) => console.info("[OrbitzRoadRouteDiag]", ...args);
+    const handleMapError = event => {
+      const message = event?.error?.message || event?.error || event;
+      console.error("[OrbitzRoadRouteDiag] MapLibre error:", message, event?.error?.stack || "");
+    };
+    map.on("error", handleMapError);
+    diagnostic("map created", {
+      origin: [fromLon, fromLat], destination: [toLon, toLat],
+      styleUrl: OPENFREEMAP_STYLE
+    });
+
     map.once("load", async () => {
       if (cancelled) return;
+      diagnostic("map load event", {
+        styleLoaded: map.isStyleLoaded(),
+        styleLayerCount: map.getStyle()?.layers?.length || 0
+      });
       for (const layer of map.getStyle().layers || []) {
         if (layer.type !== "symbol" || !layer.layout?.["text-field"]) continue;
         const existingText = layer.layout["text-field"];
@@ -70,13 +86,21 @@ export default function OrbitzRoadRouteMap({ origin, destination, height = 300 }
 
       try {
         const coords = `${fromLon},${fromLat};${toLon},${toLat}`;
-        const response = await fetch(
-          `${OSRM_ROUTE_URL}/${coords}?overview=full&geometries=geojson&steps=false`,
-          { headers: { Accept: "application/json" } }
-        );
+        const requestUrl = `${OSRM_ROUTE_URL}/${coords}?overview=full&geometries=geojson&steps=false`;
+        diagnostic("requesting OSRM route", requestUrl);
+        const response = await fetch(requestUrl, { headers: { Accept: "application/json" } });
+        diagnostic("OSRM response", { status: response.status, ok: response.ok });
         if (!response.ok) throw new Error("The public road-routing service is temporarily unavailable.");
         const data = await response.json();
         const geometry = data.routes?.[0]?.geometry;
+        diagnostic("OSRM payload", {
+          code: data.code,
+          routeCount: data.routes?.length || 0,
+          geometryType: geometry?.type,
+          coordinateCount: geometry?.coordinates?.length || 0,
+          firstCoordinate: geometry?.coordinates?.[0],
+          lastCoordinate: geometry?.coordinates?.[geometry.coordinates.length - 1]
+        });
         if (cancelled) return;
         if (data.code !== "Ok" || !geometry?.coordinates?.length) {
           throw new Error("No road route is available between these locations.");
@@ -135,6 +159,12 @@ export default function OrbitzRoadRouteMap({ origin, destination, height = 300 }
         }
         map.setLayoutProperty("orbitz-road-route-casing", "visibility", "visible");
         map.setLayoutProperty("orbitz-road-route-line", "visibility", "visible");
+        diagnostic("route source/layers added", {
+          sourceExists: !!map.getSource("orbitz-road-route"),
+          casingLayer: map.getLayer("orbitz-road-route-casing") || null,
+          routeLayer: map.getLayer("orbitz-road-route-line") || null,
+          styleLoaded: map.isStyleLoaded()
+        });
 
         const roadBounds = geometry.coordinates.reduce(
           (bounds, coordinate) => bounds.extend(coordinate),
@@ -145,11 +175,27 @@ export default function OrbitzRoadRouteMap({ origin, destination, height = 300 }
         map.fitBounds(roadBounds, { padding: 48, maxZoom: 11, duration: 450 });
         map.triggerRepaint();
         setRouteStatus("ready");
+        diagnostic("route marked ready", {
+          sourceExists: !!map.getSource("orbitz-road-route"),
+          casingLayerExists: !!map.getLayer("orbitz-road-route-casing"),
+          routeLayerExists: !!map.getLayer("orbitz-road-route-line"),
+          bounds: roadBounds.toArray()
+        });
+        map.once("idle", () => diagnostic("map idle after route", {
+          sourceExists: !!map.getSource("orbitz-road-route"),
+          routeLayerExists: !!map.getLayer("orbitz-road-route-line"),
+          renderedRouteFeatures: map.queryRenderedFeatures({ layers: ["orbitz-road-route-line"] }).length
+        }));
       } catch (error) {
         if (!cancelled) {
           setRouteStatus("unavailable");
           setRouteMessage(error?.message || "Road route could not be calculated.");
-          console.warn("Orbitz road route unavailable:", error);
+          console.error("[OrbitzRoadRouteDiag] Route setup failed:", error?.message, error?.stack || error, {
+            styleLoaded: map?.isStyleLoaded?.(),
+            sourceExists: !!map?.getSource?.("orbitz-road-route"),
+            casingLayerExists: !!map?.getLayer?.("orbitz-road-route-casing"),
+            routeLayerExists: !!map?.getLayer?.("orbitz-road-route-line")
+          });
         }
       }
       window.setTimeout(() => map?.resize(), 120);
@@ -168,6 +214,7 @@ export default function OrbitzRoadRouteMap({ origin, destination, height = 300 }
       observer?.disconnect();
       originMarker?.remove();
       destinationMarker?.remove();
+      map?.off("error", handleMapError);
       map?.remove();
       mapRef.current = null;
     };
