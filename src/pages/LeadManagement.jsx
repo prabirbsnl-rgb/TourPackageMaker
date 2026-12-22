@@ -3523,12 +3523,14 @@ const [destinationFilter, setDestinationFilter] =
         setRefreshingDestinationInformation(true);
         try {
             const destinationQuery = String(lead.destination).trim();
+            const isKashmirDestination = /^kashmir$/i.test(destinationQuery);
             const params = new URLSearchParams({
                 format: "jsonv2",
-                q: destinationQuery,
-                limit: "8",
+                q: isKashmirDestination ? "Kashmir, Jammu and Kashmir, India" : destinationQuery,
+                limit: "10",
                 addressdetails: "1",
-                namedetails: "1"
+                namedetails: "1",
+                ...(isKashmirDestination ? { countrycodes: "in" } : {})
             });
             const geoResponse = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`, {
                 headers: { Accept: "application/json" }
@@ -3540,13 +3542,22 @@ const [destinationFilter, setDestinationFilter] =
             }
 
             const normalizedQuery = destinationQuery.toLowerCase();
-            const bestPlace = geoResults.find(item =>
-                String(item.type || "").toLowerCase() === "country" ||
-                String(item.class || "").toLowerCase() === "boundary" &&
-                String(item.type || "").toLowerCase() === "administrative"
-            ) || geoResults.find(item =>
-                String(item.display_name || "").toLowerCase().split(",").some(part => part.trim() === normalizedQuery)
-            ) || geoResults[0];
+            const bestPlace = isKashmirDestination
+                ? (geoResults.find(item => {
+                    const address = item.address || {};
+                    const stateText = `${address.state || ""} ${address.state_district || ""} ${address.region || ""}`.toLowerCase();
+                    const displayText = String(item.display_name || "").toLowerCase();
+                    return String(address.country_code || "").toLowerCase() === "in" &&
+                        (stateText.includes("jammu") || stateText.includes("kashmir") || displayText.includes("kashmir"));
+                }))
+                : (geoResults.find(item =>
+                    String(item.type || "").toLowerCase() === "country" ||
+                    String(item.class || "").toLowerCase() === "boundary" &&
+                    String(item.type || "").toLowerCase() === "administrative"
+                ) || geoResults.find(item =>
+                    String(item.display_name || "").toLowerCase().split(",").some(part => part.trim() === normalizedQuery)
+                ) || geoResults[0]);
+            if (!bestPlace) throw new Error(`No reliable Indian location was found for "${destinationQuery}". Your previous snapshot has been preserved.`);
 
             const selectedDestination = {
                 name: bestPlace.name || bestPlace.display_name?.split(",")[0] || destinationQuery,
@@ -3556,7 +3567,7 @@ const [destinationFilter, setDestinationFilter] =
                 address: {
                     country: bestPlace.address?.country || "",
                     countryCode: bestPlace.address?.country_code || "",
-                    state: bestPlace.address?.state || "",
+                    state: bestPlace.address?.state || bestPlace.address?.state_district || bestPlace.address?.region || "",
                     city: bestPlace.address?.city || bestPlace.address?.town || bestPlace.address?.municipality || "",
                     suburb: bestPlace.address?.suburb || ""
                 }
@@ -7703,7 +7714,11 @@ alignItems: "center"
                                 const selectedPlaceKey = normalizeDestination(place.name || place.displayName);
                                 const leadDestinationChanged = !!leadDestinationKey && !!snapshotDestinationKey &&
                                     leadDestinationKey !== snapshotDestinationKey && leadDestinationKey !== selectedPlaceKey;
-                                const isStale = leadDestinationChanged;
+                                const savedRegionText = `${place.address?.state || ""} ${place.address?.state_district || ""} ${place.address?.region || ""}`.toLowerCase();
+                                const isKashmirSnapshotMismatch = leadDestinationKey === "kashmir" &&
+                                    !(String(place.address?.countryCode || place.address?.country_code || "").toLowerCase() === "in" &&
+                                      (savedRegionText.includes("jammu") || savedRegionText.includes("kashmir")));
+                                const isStale = leadDestinationChanged || isKashmirSnapshotMismatch;
                                 const lat = Number(place.lat), lon = Number(place.lon);
                                 const hasCoordinates = Number.isFinite(lat) && Number.isFinite(lon);
                                 const route = snapshot.route;
@@ -7722,10 +7737,10 @@ alignItems: "center"
                                                 <span style={{ fontSize: 9, fontWeight: 850, borderRadius: 20, padding: "4px 8px", color: isStale ? "#ffe2a8" : "#b9f5e8", background: isStale ? "rgba(153,91,22,.34)" : "rgba(12,112,91,.32)", border: `1px solid ${isStale ? "rgba(245,190,95,.5)" : "rgba(117,210,202,.35)"}` }}>{isStale ? "OUTDATED · DESTINATION CHANGED" : "SAVED ENQUIRY SNAPSHOT"}</span>
                                             </div>
                                         </div>
-                                        {isStale && <p style={{ margin: "0 0 9px", color: "#ffe2a8", fontSize: 10, lineHeight: 1.45 }}>The Lead destination is now <strong>{selectedLead.destination || "not specified"}</strong>, but this saved Explorer snapshot was captured for <strong>{snapshot.destinationQuery || place.name}</strong>. The saved map and route are retained as historical context and are not presented as current.</p>}
+                                        {isStale && <p style={{ margin: "0 0 9px", color: "#ffe2a8", fontSize: 10, lineHeight: 1.45 }}>{isKashmirSnapshotMismatch ? <>The saved map location does not match Kashmir in Jammu and Kashmir, India. Refresh destination information to correct the region and map coordinates.</> : <>The Lead destination is now <strong>{selectedLead.destination || "not specified"}</strong>, but this saved Explorer snapshot was captured for <strong>{snapshot.destinationQuery || place.name}</strong>. The saved map and route are retained as historical context and are not presented as current.</>}</p>}
                                         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 8 }}>
                                             <div style={{ padding: "9px 10px", borderRadius: 8, background: "rgba(255,255,255,.09)" }}><small style={{ display: "block", color: "#a9d8dc", fontSize: 8, letterSpacing: ".45px", marginBottom: 3 }}>SELECTED PLACE</small><strong style={{ fontSize: 11 }}>{place.name || place.displayName || "—"}</strong></div>
-                                            <div style={{ padding: "9px 10px", borderRadius: 8, background: "rgba(255,255,255,.09)" }}><small style={{ display: "block", color: "#a9d8dc", fontSize: 8, letterSpacing: ".45px", marginBottom: 3 }}>COUNTRY / REGION</small><strong style={{ fontSize: 11 }}>{[place.address?.state, place.address?.country].filter(Boolean).join(", ") || "Not available"}</strong></div>
+                                            <div style={{ padding: "9px 10px", borderRadius: 8, background: "rgba(255,255,255,.09)" }}><small style={{ display: "block", color: "#a9d8dc", fontSize: 8, letterSpacing: ".45px", marginBottom: 3 }}>COUNTRY / REGION</small><strong style={{ fontSize: 11 }}>{[place.address?.state || place.address?.state_district || place.address?.region, place.address?.country].filter(Boolean).join(", ") || "Not available"}</strong></div>
                                             <div style={{ padding: "9px 10px", borderRadius: 8, background: "rgba(255,255,255,.09)" }}><small style={{ display: "block", color: "#a9d8dc", fontSize: 8, letterSpacing: ".45px", marginBottom: 3 }}>COORDINATES</small><strong style={{ fontSize: 11 }}>{hasCoordinates ? `${lat.toFixed(4)}, ${lon.toFixed(4)}` : "Not available"}</strong></div>
                                             <div style={{ padding: "9px 10px", borderRadius: 8, background: "rgba(255,255,255,.09)" }}><small style={{ display: "block", color: "#a9d8dc", fontSize: 8, letterSpacing: ".45px", marginBottom: 3 }}>TIME ZONE</small><strong style={{ fontSize: 11 }}><OrbitzTimeZoneInfo latitude={lat} longitude={lon} /></strong></div>
                                         </div>

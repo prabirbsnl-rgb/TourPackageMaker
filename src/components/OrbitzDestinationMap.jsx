@@ -15,20 +15,21 @@ export default function OrbitzDestinationMap({
   const containerRef = useRef(null);
   const mapRef = useRef(null);
 
+  const lat = Number(latitude);
+  const lon = Number(longitude);
+
   useEffect(() => {
-    const lat = Number(latitude);
-    const lon = Number(longitude);
     if (!containerRef.current || !Number.isFinite(lat) || !Number.isFinite(lon)) return undefined;
+    let destinationMarker = null;
 
     const map = new Map({
       container: containerRef.current,
       style: OPENFREEMAP_STYLE,
       center: [lon, lat],
-      zoom: 10,
+      zoom: 8,
       minZoom: 2,
       maxZoom: 18,
       attributionControl: true,
-      // Enable standard desktop map navigation: drag to pan and wheel to zoom.
       cooperativeGestures: false,
       dragPan: true,
       scrollZoom: true
@@ -36,13 +37,13 @@ export default function OrbitzDestinationMap({
     mapRef.current = map;
     map.addControl(new NavigationControl({ showCompass: true }), "top-right");
 
-    const marker = new Marker({ color: "#078b83" }).setLngLat([lon, lat]).addTo(map);
-    marker.getElement().setAttribute("aria-label", label);
-    marker.getElement().setAttribute("title", label);
+    destinationMarker = new Marker({ color: "#078b83" })
+      .setLngLat([lon, lat])
+      .addTo(map);
+    destinationMarker.getElement().setAttribute("aria-label", label);
+    destinationMarker.getElement().setAttribute("title", label);
 
-    // Prefer English names where the vector tile contains them, retaining the
-    // style's original fallback expression when an English name is unavailable.
-    map.once("style.load", () => {
+    map.once("load", () => {
       for (const layer of map.getStyle().layers || []) {
         if (layer.type !== "symbol" || !layer.layout?.["text-field"]) continue;
         const existingText = layer.layout["text-field"];
@@ -53,11 +54,11 @@ export default function OrbitzDestinationMap({
             ["get", "name:en"],
             existingText
           ]);
-        } catch (error) {
-          // Keep an individual provider layer unchanged if its label expression
-          // does not accept the language preference override.
+        } catch (_) {
+          // Retain the provider's original label expression.
         }
       }
+      map.easeTo({ center: [lon, lat], zoom: 8, duration: 350 });
     });
 
     const resizeObserver = typeof ResizeObserver !== "undefined"
@@ -72,11 +73,11 @@ export default function OrbitzDestinationMap({
       window.clearTimeout(resizeTimer);
       document.removeEventListener("fullscreenchange", handleFullscreenChange);
       resizeObserver?.disconnect();
-      marker.remove();
+      destinationMarker?.remove();
       map.remove();
       mapRef.current = null;
     };
-  }, [latitude, longitude, label]);
+  }, [lat, lon, label]);
 
   return (
     <div

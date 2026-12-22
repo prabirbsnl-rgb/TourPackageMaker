@@ -123,7 +123,15 @@ function LiveDestinationExplorer({ destination, formData, onDestinationSnapshotC
     const wait = 1100 - (Date.now() - lastGeocodeAt.current);
     if (wait > 0) throw new Error("Please wait a moment before searching again.");
     lastGeocodeAt.current = Date.now();
-    const params = new URLSearchParams({ format: "jsonv2", q: query, limit: "5", addressdetails: "1" });
+    const normalizedQuery = String(query || "").trim();
+    const isKashmirSearch = /^kashmir$/i.test(normalizedQuery);
+    const params = new URLSearchParams({
+      format: "jsonv2",
+      q: isKashmirSearch ? "Kashmir, Jammu and Kashmir, India" : normalizedQuery,
+      limit: "8",
+      addressdetails: "1",
+      ...(isKashmirSearch ? { countrycodes: "in", namedetails: "1" } : {})
+    });
     const response = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`, { headers: { Accept: "application/json" } });
     if (!response.ok) throw new Error(`Location search returned ${response.status}. Please try again.`);
     return response.json();
@@ -133,9 +141,18 @@ function LiveDestinationExplorer({ destination, formData, onDestinationSnapshotC
     if (!explorerDestination.trim()) { setDestinationError("Enter a destination to explore."); return; }
     setDestinationSearching(true); setDestinationError(""); setDestinationResults([]);
     try {
+      const isKashmirSearch = /^kashmir$/i.test(explorerDestination.trim());
       const data = await geocode(explorerDestination.trim());
-      if (!Array.isArray(data) || !data.length) setDestinationError("No matching destination found. Try adding a city or country.");
-      else setDestinationResults(data);
+      const results = isKashmirSearch
+        ? data.filter(place => {
+            const address = place.address || {};
+            const regionText = `${address.state || ""} ${address.state_district || ""} ${address.region || ""} ${place.display_name || ""}`.toLowerCase();
+            return String(address.country_code || "").toLowerCase() === "in" &&
+              (regionText.includes("jammu") || regionText.includes("kashmir"));
+          })
+        : data;
+      if (!Array.isArray(results) || !results.length) setDestinationError("No matching destination found. Try adding a city or country.");
+      else setDestinationResults(results);
     } catch (error) { setDestinationError(error.message || "Unable to search destinations right now."); }
     finally { setDestinationSearching(false); }
   };
@@ -274,7 +291,7 @@ function LiveDestinationExplorer({ destination, formData, onDestinationSnapshotC
     address: {
       country: place.address?.country || "",
       countryCode: place.address?.country_code || "",
-      state: place.address?.state || "",
+      state: place.address?.state || place.address?.state_district || place.address?.region || "",
       city: place.address?.city || place.address?.town || place.address?.municipality || "",
       suburb: place.address?.suburb || ""
     }
@@ -425,7 +442,7 @@ function LiveDestinationExplorer({ destination, formData, onDestinationSnapshotC
         </div>
         <div className="orbitz-destination-intelligence-grid">
           <div><small>Selected place</small><strong>{selectedPlace ? (selectedPlace.name || selectedPlace.display_name.split(",")[0]) : "Not selected"}</strong></div>
-          <div><small>Country / Region</small><strong>{selectedPlace ? (selectedPlace.address?.state || selectedPlace.address?.country || "Not available") : "Awaiting destination"}</strong></div>
+          <div><small>Country / Region</small><strong>{selectedPlace ? ([selectedPlace.address?.state || selectedPlace.address?.state_district || selectedPlace.address?.region, selectedPlace.address?.country].filter(Boolean).join(", ") || "Not available") : "Awaiting destination"}</strong></div>
           <div><small>Coordinates</small><strong>{selectedPlace ? `${Number(selectedPlace.lat).toFixed(4)}, ${Number(selectedPlace.lon).toFixed(4)}` : "Awaiting destination"}</strong></div>
           <div><small>Time zone</small><strong>{selectedPlace ? <OrbitzTimeZoneInfo latitude={selectedPlace.lat} longitude={selectedPlace.lon} /> : "Awaiting location"}</strong></div>
         </div>
