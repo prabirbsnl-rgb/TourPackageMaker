@@ -1,3 +1,4 @@
+import OrbitzSelect from "../OrbitzSelect.jsx";
 import React, { useMemo, useState } from "react";
 
 const PROPERTY_STRUCTURES = [
@@ -87,10 +88,10 @@ export default function OtherAccommodationTemplateManager({
         <div style={{ fontSize: 11, color: theme.primary, fontWeight: 800 }}>OTHER ACCOMMODATION TYPE</div>
         <div style={{ fontSize: 10, color: "#64748B", marginTop: 2 }}>{templates.length} reusable template{templates.length === 1 ? "" : "s"} available</div>
       </div>
-      <select aria-label="Select accommodation template" style={{ ...input, flex: "1 1 190px", width: "auto", maxWidth: 300 }} value={selectedTemplateId} onChange={(e) => onSelectTemplate?.(e.target.value)}>
+      <OrbitzSelect aria-label="Select accommodation template" style={{ ...input, flex: "1 1 190px", width: "auto", maxWidth: 300 }} value={selectedTemplateId} onChange={(e) => onSelectTemplate?.(e.target.value)}>
         <option value="">Select accommodation type</option>
         {templates.map((t) => <option key={t.id} value={t.id}>{t.accommodationType}</option>)}
-      </select>
+      </OrbitzSelect>
       <button type="button" style={button("#FFF", theme.primary, theme.border)} onClick={() => { setIsOpen(true); setDraft(null); }}>MANAGE TEMPLATES</button>
       <button type="button" style={button(theme.primary, "#FFF")} onClick={() => { setIsOpen(true); newTemplate(); }}>+ ADD TYPE</button>
     </div>
@@ -106,7 +107,7 @@ export default function OtherAccommodationTemplateManager({
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 10 }}>
             <div>
               <label style={label}>Accommodation Type *</label>
-              <select
+              <OrbitzSelect
                 style={input}
                 value={draft.isCustomType ? "__CUSTOM__" : draft.accommodationType}
                 onChange={(e) => setDraft((d) => ({
@@ -118,7 +119,7 @@ export default function OtherAccommodationTemplateManager({
                 <option value="">Select accommodation type</option>
                 {PREDEFINED_OTHER_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
                 <option value="__CUSTOM__">Other – Enter custom type</option>
-              </select>
+              </OrbitzSelect>
               {draft.isCustomType && (
                 <input
                   style={{ ...input, marginTop: 7 }}
@@ -128,7 +129,7 @@ export default function OtherAccommodationTemplateManager({
                 />
               )}
             </div>
-            <div><label style={label}>Property Structure *</label><select style={input} value={draft.structure} onChange={(e) => setDraft((d) => ({ ...d, structure: e.target.value }))}>{PROPERTY_STRUCTURES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></div>
+            <div><label style={label}>Property Structure *</label><OrbitzSelect style={input} value={draft.structure} onChange={(e) => setDraft((d) => ({ ...d, structure: e.target.value }))}>{PROPERTY_STRUCTURES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</OrbitzSelect></div>
             <div style={{ gridColumn: "1 / -1" }}><label style={label}>Description / Note</label><textarea style={{ ...input, minHeight: 48 }} value={draft.description} onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))} /></div>
           </div>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", margin: "14px 0 8px" }}><strong style={{ fontSize: 12 }}>DYNAMIC REGISTRATION FIELDS</strong><button type="button" style={button("#FFF", theme.primary, theme.border)} onClick={() => setDraft((d) => ({ ...d, fields: [...d.fields, { id: makeId(), label: "", type: "text", required: false, optionsText: "" }] }))}>+ ADD TEMPLATE FIELD</button></div>
@@ -136,7 +137,7 @@ export default function OtherAccommodationTemplateManager({
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}><strong style={{ fontSize: 11 }}>FIELD {i + 1}</strong><button type="button" style={{ ...button("#FFF7F6", "#B42318", "#F1C4C0"), padding: "5px 8px" }} onClick={() => setDraft((d) => ({ ...d, fields: d.fields.filter((x) => x.id !== f.id) }))}>REMOVE</button></div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 8 }}>
               <div><label style={label}>Field Label *</label><input style={input} value={f.label} onChange={(e) => updateField(f.id, "label", e.target.value)} placeholder="e.g. Number of cabins" /></div>
-              <div><label style={label}>Field Type</label><select style={input} value={f.type} onChange={(e) => updateField(f.id, "type", e.target.value)}>{FIELD_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
+              <div><label style={label}>Field Type</label><OrbitzSelect style={input} value={f.type} onChange={(e) => updateField(f.id, "type", e.target.value)}>{FIELD_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</OrbitzSelect></div>
               <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, fontWeight: 700 }}><input type="checkbox" checked={!!f.required} onChange={(e) => updateField(f.id, "required", e.target.checked)} /> Required</label>
               {["select", "multiselect"].includes(f.type) && <div style={{ gridColumn: "1 / -1" }}><label style={label}>Options (one per line)</label><textarea style={{ ...input, minHeight: 55 }} value={f.optionsText || ""} onChange={(e) => updateField(f.id, "optionsText", e.target.value)} placeholder={"Option 1\nOption 2"} /></div>}
             </div>

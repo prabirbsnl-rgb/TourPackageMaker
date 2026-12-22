@@ -5,10 +5,10 @@ import React from "react";
 export default function OperationWorkspace({
   onOpenQuotation,
   onOpenLeadManagement,
+  onOpenLeadAnalytics,
   onOpenClientAgencyMaster,
   onOpenServicesModule,
   onOpenProposalLibrary,
-  onOpenBackupRecovery,
   onOpenSupplierMaster,
   onOpenHotelMasterSupplier
 }) {
@@ -17,28 +17,39 @@ export default function OperationWorkspace({
   const sectionStyle = {
     background: "#ffffff",
     border: "1px solid #dce7f3",
-    borderRadius: "15px",
-    padding: "18px",
+    borderRadius: "13px",
+    padding: "15px",
     boxSizing: "border-box",
     boxShadow: "0 4px 16px rgba(24, 55, 95, 0.045)",
     overflow: "hidden",
   };
 
   const sectionTitleStyle = {
-  margin: "0 0 16px",
-  fontSize: "14px",
+  margin: "0 0 12px",
+  fontSize: "13px",
   fontWeight: 900,
   color: "#087e8b",
   letterSpacing: "0.8px",
   textAlign: "left",
-  paddingBottom: "10px",
+  paddingBottom: "8px",
   borderBottom: "2px solid #d7e9f2",
 };
 
   const gridStyle = {
     display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
-    gap: "14px",
+    gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+    gap: "12px",
+  };
+  const leadsGridStyle = {
+    display: "grid",
+    gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+    gap: "12px",
+  };
+  const lowerGridStyle = {
+    display: "grid",
+    gridTemplateColumns: "minmax(220px, 1fr) minmax(0, 2fr)",
+    gap: "12px",
+    alignItems: "stretch",
   };
 
   const disabledCardStyle = {
@@ -63,8 +74,8 @@ export default function OperationWorkspace({
   };
 
   const cardTitleStyle = {
-    fontSize: "15px",
-    fontWeight: 900,
+    fontSize: "14px",
+    fontWeight: 850,
     color: "#173b70",
     marginBottom: "6px",
   };
@@ -80,22 +91,38 @@ export default function OperationWorkspace({
 
   
   
+const workspaceIconPaths = {
+ users: <><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></>,
+ analytics: <><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 6-7"/><path d="M16 6h4v4"/></>,
+ contact: <><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2.5"/><path d="M5.5 16c.8-2 6.2-2 7 0M15 9h3M15 13h3M15 17h3"/></>,
+ briefcase: <><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2"/></>,
+ folder: <><path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></>,
+ building: <><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 7h2m2 0h2M9 11h2m2 0h2M9 15h2m2 0h2M10 21v-3h4v3"/></>,
+ hotel: <><path d="M3 21V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v16M3 17h18M7 8h3v3H7zM14 8h3v3h-3zM7 13h3v3H7zM14 13h3v3h-3z"/></>,
+ file: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></>,
+ calendar: <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></>
+};
+function WorkspaceIcon({ name }) {
+ return <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{workspaceIconPaths[name] || workspaceIconPaths.file}</svg>;
+}
+
 const WorkspaceCard = ({
   title,
   description,
   image,
   imagePosition = "center",
-imageHeight = "180px",
+imageHeight = "154px",
 accent = "#174ea6",
   clickable = false,
   onClick,
-  status
+  status,
+  icon = "file"
 }) => {
   return (
     <div
       style={{
         ...disabledCardStyle,
-        minHeight: "265px",
+        minHeight: "240px",
         padding: 0,
         border: `1px solid ${accent}45`,
         textAlign: "left",
@@ -106,6 +133,8 @@ accent = "#174ea6",
       <div
   style={{
     height: imageHeight,
+    minHeight: imageHeight,
+    flex: "0 0 auto",
     width: "100%",
     position: "relative",
     overflow: "hidden",
@@ -148,19 +177,20 @@ display: "block",
 
       <div
         style={{
-          padding: "14px 15px 16px",
+          padding: "12px 13px 13px",
           textAlign: "left",
           flex: 1,
         }}
       >
-        <div style={{ ...cardTitleStyle, color: accent }}>
-          {title}
+        <div className="orbitz-workspace-card-title" style={{ ...cardTitleStyle, color: accent }}>
+          <span className="orbitz-workspace-card-icon"><WorkspaceIcon name={icon} /></span>
+          <span>{title}</span>
         </div>
 
         <div
           style={{
-            fontSize: "11px",
-            lineHeight: 1.5,
+            fontSize: "10.5px",
+            lineHeight: 1.45,
             fontWeight: 600,
             color: "#64748b",
           }}
@@ -173,7 +203,7 @@ display: "block",
             type="button"
             onClick={onClick}
             style={{
-              marginTop: "13px",
+              marginTop: "10px",
               padding: 0,
               border: "none",
               background: "transparent",
@@ -204,7 +234,7 @@ display: "block",
       style={{
         minHeight: "calc(100vh - 58px)",
         background: "#f5f7fa",
-        padding: "28px 32px 40px",
+        padding: "22px 26px 34px",
         boxSizing: "border-box",
       }}
     >
@@ -213,8 +243,8 @@ display: "block",
   style={{
     position: "relative",
     overflow: "hidden",
-    marginBottom: "22px",
-    padding: "20px 22px",
+    marginBottom: "18px",
+    padding: "18px 20px",
     background: "linear-gradient(110deg, #123568 0%, #075b78 55%, #087e8b 100%)",
     border: "1px solid #164c70",
     borderRadius: "14px",
@@ -247,7 +277,7 @@ height: "calc(100% + 8px)",
       position: "relative",
       zIndex: 1,
       margin: 0,
-      fontSize: "25px",
+      fontSize: "23px",
       fontWeight: 900,
       letterSpacing: "-0.5px",
       color: "#ffffff",
@@ -255,7 +285,7 @@ height: "calc(100% + 8px)",
       textAlign: "left",
     }}
   >
-    Orbitz Operation Workspace
+    Orbitz Business Operation Workspace
   </h1>
 
   <p
@@ -263,7 +293,7 @@ height: "calc(100% + 8px)",
       position: "relative",
       zIndex: 1,
       margin: "7px 0 0",
-      fontSize: "13px",
+      fontSize: "12px",
       fontWeight: 500,
       color: "#dceefa",
       textAlign: "left",
@@ -295,32 +325,32 @@ height: "calc(100% + 8px)",
   LEADS & CLIENTS
 </h2>
 
-  <div style={gridStyle}>
+  <div className="orbitz-leads-card-grid" style={leadsGridStyle}>
     <WorkspaceCard
   title="Lead Management"
   description="Central lead database and enquiry follow-ups"
   image="/images/workspace/lead-management-banner.png"
-  accent="#087e8b"
+  accent="#087e8b" icon="users"
   clickable
   onClick={onOpenLeadManagement}
+/>
+
+    <WorkspaceCard
+  title="Lead Analytics"
+  description="Lead generation, conversion trends and performance reports"
+  image="/images/workspace/lead-analytics-banner.png"
+  accent="#087f68" icon="analytics"
+  clickable
+  onClick={onOpenLeadAnalytics}
 />
 
     <WorkspaceCard
   title="Client Master"
   description="Central customer database and client information"
   image="/images/workspace/client-master-banner.png"
-  accent="#2563a6"
+  accent="#087e8b" icon="contact"
   clickable
   onClick={onOpenClientAgencyMaster}
-/>
-
-   <WorkspaceCard
-  title="Services Module"
-  description="Service bookings, transactions and management"
-  image="/images/workspace/services-module-banner.png"
-  accent="#0e7490"
-  clickable
-  onClick={onOpenServicesModule}
 />
   </div>
 </div>
@@ -328,43 +358,29 @@ height: "calc(100% + 8px)",
 
 
 
-      {/* PROPOSAL LIBRARY */}
-<div
-  style={{
-    ...sectionStyle,
-    marginBottom: "14px",
-    background: "linear-gradient(90deg, #3730a3 0%, #818cf8 12%, #e0e7ff 28%, #ffffff 48%, #ffffff 100%)",
-    border: "1px solid #c7d2fe",
-  }}
->
-  <h2
-    style={{
-      ...sectionTitleStyle,
-      color: "#ffffff",
-      textAlign: "left",
-      textShadow: "0 1px 2px rgba(30, 30, 90, 0.25)",
-    }}
-  >
-    PROPOSALS
-  </h2>
-
-  <div style={gridStyle}>
+            {/* SERVICES + PROPOSALS: balanced one-third / two-thirds row */}
+<div style={{ ...sectionStyle, marginBottom: "14px", background: "linear-gradient(90deg, #087eaf 0%, #58a9ce 12%, #c5e2f0 25%, #ffffff 42%, #ffffff 100%)", border: "1px solid #cbdff0" }}>
+  <h2 style={{ ...sectionTitleStyle, color: "#ffffff", textShadow: "0 1px 2px rgba(0, 35, 65, 0.25)" }}>SERVICES & PROPOSALS</h2>
+  <div className="orbitz-services-proposals-grid" style={lowerGridStyle}>
+    <WorkspaceCard
+      title="Services Module"
+      description="Service bookings, transactions and management"
+      image="/images/workspace/services-module-banner.png"
+      imageHeight="190px"
+      accent="#087e8b" icon="briefcase"
+      clickable onClick={onOpenServicesModule}
+    />
     <WorkspaceCard
       title="Proposal Library"
       description="Saved proposals & reusable templates"
       image="/images/workspace/proposal-library-banner.png"
-      accent="#3730a3"
-      clickable
-      onClick={onOpenProposalLibrary}
+      imageHeight="190px"
+      accent="#3730a3" icon="folder"
+      clickable onClick={onOpenProposalLibrary}
     />
   </div>
 </div>
 
-
-
-
-
-      
 {/* SUPPLIERS & HOTELS */}
 <div
   style={{
@@ -391,7 +407,7 @@ height: "calc(100% + 8px)",
   description="Supplier network, destination partners and DMC services"
   image="/images/workspace/dmc-supplier-banner.png"
   imagePosition="top"
-  accent="#075985"
+  accent="#075985" icon="building"
   clickable={true}
   onClick={onOpenSupplierMaster}
 />
@@ -400,7 +416,7 @@ height: "calc(100% + 8px)",
   title="Hotel Master & Supplier"
   description="Domestic and international hotels, hotel suppliers, rooms, contracts and rates"
   image="/images/workspace/hotel-master-banner.png"
-  accent="#087e8b"
+  accent="#087e8b" icon="hotel"
   clickable={true}
   onClick={onOpenHotelMasterSupplier}
 />
@@ -438,7 +454,7 @@ height: "calc(100% + 8px)",
   title="DMC Quotation Import / Extraction"
   description="Import and extract supplier quotation details"
   image="/images/workspace/dmc-quotation-import-banner.png"
-  accent="#075985"
+  accent="#075985" icon="file"
   status="COMING NEXT"
 />
 
@@ -446,7 +462,7 @@ height: "calc(100% + 8px)",
   title="Quotation Workspace"
   description="Prepare and manage customer quotations"
   image="/images/workspace/quotation-workspace-banner.png"
-  accent="#087e8b"
+  accent="#087e8b" icon="file"
   clickable
   onClick={onOpenQuotation}
 />
@@ -483,7 +499,7 @@ height: "calc(100% + 8px)",
       title="Confirmed Bookings"
       description="Consolidated tour packages and direct service bookings"
       image="/images/workspace/confirmed-bookings-banner.png"
-      accent="#365a4a"
+      accent="#365a4a" icon="calendar"
       status="COMING NEXT"
     />
 
@@ -491,7 +507,7 @@ height: "calc(100% + 8px)",
       title="Proforma Invoices"
       description="Consolidated proforma register from Draft Library"
       image="/images/workspace/proforma-invoices-banner.png"
-      accent="#536b82"
+      accent="#536b82" icon="file"
       status="COMING NEXT"
     />
 
@@ -499,7 +515,7 @@ height: "calc(100% + 8px)",
       title="Tax Invoices"
       description="Consolidated tax invoice register from Tax Library"
       image="/images/workspace/tax-invoices-banner.png"
-      accent="#48645b"
+      accent="#48645b" icon="file"
       status="COMING NEXT"
     />
   </div>
@@ -534,7 +550,7 @@ height: "calc(100% + 8px)",
             title="Hotel History"
             description="Search hotels and view past and current bookings, rates and transaction records"
             image="/images/workspace/hotel-history-banner.png"
-            accent="#287b8c"
+            accent="#287b8c" icon="history"
             status="COMING NEXT"
           />
 
@@ -542,7 +558,7 @@ height: "calc(100% + 8px)",
             title="Supplier History"
             description="View supplier-wise enquiries, quotations, bookings and service records"
             image="/images/workspace/supplier-history-banner.png"
-            accent="#496b91"
+            accent="#496b91" icon="history"
             status="COMING NEXT"
           />
 
@@ -550,7 +566,7 @@ height: "calc(100% + 8px)",
             title="Client History"
             description="Explore complete customer travel, service, proposal and invoice history"
             image="/images/workspace/client-history-banner.png"
-            accent="#397b69"
+            accent="#397b69" icon="history"
             status="COMING NEXT"
           />
         </div>
@@ -558,44 +574,7 @@ height: "calc(100% + 8px)",
 
 
         
-      {/* BACKUP & RECOVERY */}
-      {onOpenBackupRecovery && (
-        <div style={sectionStyle}>
-          <h2 style={sectionTitleStyle}>BACKUP & RECOVERY</h2>
 
-          <div style={gridStyle}>
-            <button
-              type="button"
-              onClick={onOpenBackupRecovery}
-              style={{
-                ...quotationCardStyle,
-                textAlign: "left",
-                fontFamily: "inherit",
-              }}
-            >
-              <div
-                style={{
-                  ...cardTitleStyle,
-                  color: "#1d4ed8",
-                }}
-              >
-                Backup &amp; Recovery Center
-              </div>
-
-              <div
-                style={{
-                  fontSize: "10px",
-                  fontWeight: 600,
-                  color: "#64748b",
-                  marginTop: "5px",
-                }}
-              >
-                Manual Firestore backup, verification &amp; recovery
-              </div>
-            </button>
-          </div>
-        </div>
-      )}
 
 
       </div>

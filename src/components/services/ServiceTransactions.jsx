@@ -1,3 +1,4 @@
+import OrbitzSelect from "../OrbitzSelect.jsx";
 
 
 
@@ -148,7 +149,9 @@ const detailValueStyle = {
 
 export default function ServiceTransactions({
     onBack,
-    initialSelectedRecordId
+    initialSelectedRecordId,
+    returnToClientDetails = false,
+    onReturnToClientDetails
 }) {
     const [services, setServices] = useState([]);
     const [transactions, setTransactions] = useState([]);
@@ -537,7 +540,13 @@ const formatServiceDate = (value) => {
             }}>
                 <button
                     type="button"
-                    onClick={() => setSelectedTransaction(null)}
+                    onClick={() => {
+                        if (returnToClientDetails && onReturnToClientDetails) {
+                            onReturnToClientDetails();
+                        } else {
+                            setSelectedTransaction(null);
+                        }
+                    }}
                     style={{
                         padding: "9px 16px",
                         borderRadius: "8px",
@@ -548,7 +557,7 @@ const formatServiceDate = (value) => {
                         fontWeight: 600
                     }}
                 >
-                    ← Back to Transactions
+                    {returnToClientDetails ? "← Back to Client Details" : "← Back to Transactions"}
                 </button>
 
 
@@ -1183,7 +1192,7 @@ const formatServiceDate = (value) => {
 
         <div>
             <label style={filterLabelStyle}>Service</label>
-            <select
+            <OrbitzSelect
                 value={selectedServiceType}
                 onChange={e => setSelectedServiceType(e.target.value)}
                 style={filterInputStyle}
@@ -1197,12 +1206,12 @@ const formatServiceDate = (value) => {
                         {service.serviceName}
                     </option>
                 ))}
-            </select>
+            </OrbitzSelect>
         </div>
 
         <div>
             <label style={filterLabelStyle}>Transaction Status</label>
-            <select
+            <OrbitzSelect
                 value={selectedStatus}
                 onChange={e => setSelectedStatus(e.target.value)}
                 style={filterInputStyle}
@@ -1213,7 +1222,7 @@ const formatServiceDate = (value) => {
                         {status}
                     </option>
                 ))}
-            </select>
+            </OrbitzSelect>
         </div>
 
         <div>

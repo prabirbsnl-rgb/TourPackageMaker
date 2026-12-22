@@ -1,0 +1,103 @@
+[
+  {
+    "id": "country_th",
+    "scope": "country",
+    "countryCode": "th",
+    "countryName": "Thailand",
+    "airportRanks": [
+      {
+        "iata": "BKK",
+        "rank": 1,
+        "role": "Thailand primary international gateway"
+      },
+      {
+        "iata": "DMK",
+        "rank": 2,
+        "role": "Secondary Bangkok international and low-cost gateway"
+      }
+    ],
+    "active": true,
+    "sourceNote": "Country-level default gateway for Thailand; reviewed Orbitz priority."
+  },
+  {
+    "id": "metro_th_bangkok",
+    "scope": "metro",
+    "countryCode": "th",
+    "countryName": "Thailand",
+    "localityTokens": [
+      "bangkok",
+      "krung thep maha nakhon"
+    ],
+    "airportRanks": [
+      {
+        "iata": "BKK",
+        "rank": 1,
+        "role": "Primary Bangkok international gateway"
+      },
+      {
+        "iata": "DMK",
+        "rank": 2,
+        "role": "Secondary Bangkok international and low-cost gateway"
+      }
+    ],
+    "active": true,
+    "sourceNote": "Bangkok metropolitan airport priority; BKK primary, DMK secondary."
+  },
+  {
+    "id": "city_in_agartala",
+    "scope": "city",
+    "countryCode": "in",
+    "countryName": "India",
+    "localityTokens": [
+      "agartala"
+    ],
+    "airportRanks": [
+      {
+        "iata": "IXA",
+        "rank": 1,
+        "role": "Primary airport serving Agartala"
+      }
+    ],
+    "active": true,
+    "sourceNote": "Agartala city airport priority; reviewed Orbitz priority."
+  },
+  {
+    "id": "city_th_phuket",
+    "scope": "city",
+    "countryCode": "th",
+    "countryName": "Thailand",
+    "localityTokens": [
+      "phuket",
+      "phuket city",
+      "phuket town"
+    ],
+    "airportRanks": [
+      {
+        "iata": "HKT",
+        "rank": 1,
+        "role": "Primary airport serving Phuket"
+      }
+    ],
+    "active": true,
+    "sourceNote": "Phuket city-level airport priority; reviewed Orbitz priority."
+  },
+  {
+    "id": "city_th_chiang_mai",
+    "scope": "city",
+    "countryCode": "th",
+    "countryName": "Thailand",
+    "localityTokens": [
+      "chiang mai",
+      "chiangmai"
+    ],
+    "airportRanks": [
+      {
+        "iata": "CNX",
+        "rank": 1,
+        "role": "Primary airport serving Chiang Mai"
+      }
+    ],
+    "active": true,
+    "sourceNote": "Chiang Mai city-level airport priority; reviewed Orbitz priority."
+  }
+]

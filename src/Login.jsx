@@ -156,6 +156,182 @@ export default function Login({ onLogin, onClose }) {
           .orbitz-login-welcome{margin:9px 0 7px}
         }
         @media(prefers-reduced-motion:reduce){.orbitz-login-media,.orbitz-login-route path,.orbitz-login-cloud,.orbitz-login-mark-globe,.orbitz-login-globe-spin,.orbitz-login-plane-fallback{animation:none!important;transition:none!important}}
+
+        /* Orbitz Midnight Aurora login refresh — preserves the original globe and all five video windows. */
+        .orbitz-login-form-panel {
+          position:relative;
+          isolation:isolate;
+          overflow:hidden;
+          padding:30px 28px 24px;
+          background:
+            radial-gradient(ellipse at 88% 8%,rgba(34,190,190,.28),transparent 34%),
+            radial-gradient(ellipse at 8% 92%,rgba(45,119,190,.24),transparent 38%),
+            linear-gradient(145deg,#0b2945 0%,#123e61 48%,#075b69 100%);
+        }
+        .orbitz-login-form-panel:before,
+        .orbitz-login-form-panel:after {
+          content:"";
+          position:absolute;
+          z-index:-1;
+          pointer-events:none;
+          border:1px solid rgba(166,235,239,.12);
+          border-radius:50%;
+        }
+        .orbitz-login-form-panel:before { width:390px;height:390px;right:-235px;top:-210px;box-shadow:0 0 0 24px rgba(166,235,239,.035),0 0 0 50px rgba(166,235,239,.025); }
+        .orbitz-login-form-panel:after { width:260px;height:260px;left:-205px;bottom:-175px;box-shadow:0 0 0 20px rgba(22,185,172,.045); }
+        .orbitz-login-form {
+          position:relative;
+          z-index:1;
+          width:100%;
+          max-width:390px;
+          padding:25px 27px 22px;
+          border:1px solid rgba(190,235,240,.24);
+          border-radius:26px;
+          background:linear-gradient(155deg,rgba(13,48,76,.76),rgba(10,67,82,.72));
+          box-shadow:0 22px 54px rgba(0,12,30,.30),0 4px 14px rgba(0,18,35,.18),inset 0 1px 0 rgba(255,255,255,.12);
+          backdrop-filter:blur(18px);
+          -webkit-backdrop-filter:blur(18px);
+        }
+        .orbitz-login-logo-header {
+          gap:4px;
+          margin-bottom:17px;
+          padding:0 0 14px;
+          border-bottom:1px solid rgba(191,232,238,.24);
+          border-radius:15px;
+          padding:9px 10px 13px;
+          background:linear-gradient(120deg,rgba(236,250,250,.97),rgba(218,243,244,.94));
+          box-shadow:0 7px 18px rgba(0,12,30,.16);
+        }
+        /* The original orbital ring, globe artwork, and spin animation are intentionally untouched. */
+        .orbitz-login-title {
+          margin:0;
+          color:#f4fbff;
+          text-align:center;
+          font-size:27px;
+          font-weight:900;
+          letter-spacing:-.8px;
+          line-height:1.15;
+        }
+        .orbitz-login-title:before {
+          content:"SECURE WORKSPACE ACCESS";
+          display:block;
+          margin:0 0 7px;
+          color:#65d9d0;
+          font-size:9px;
+          font-weight:850;
+          letter-spacing:1.8px;
+        }
+        .orbitz-login-subtitle { margin:7px 0 18px;color:#bfd3e1;text-align:center;font-size:12px;line-height:1.5; }
+        .orbitz-login-role {
+          gap:5px;
+          padding:4px;
+          margin-bottom:16px;
+          border:1px solid rgba(190,226,236,.22);
+          border-radius:16px;
+          background:rgba(222,244,248,.10);
+          box-shadow:inset 0 1px 2px rgba(0,12,30,.16);
+        }
+        .orbitz-login-role button {
+          min-height:42px;
+          border-radius:12px;
+          color:#d3e5ef;
+          font-size:13px;
+          font-weight:800;
+          transition:background .22s ease,color .22s ease,box-shadow .22s ease,transform .22s ease;
+        }
+        .orbitz-login-role button.selected {
+          color:#fff;
+          background:linear-gradient(115deg,#238bd0 0%,#1263a8 100%);
+          box-shadow:0 6px 16px rgba(0,12,30,.28),inset 0 1px 0 rgba(255,255,255,.22);
+        }
+        .orbitz-login-field { margin-bottom:12px; }
+        .orbitz-login-field-icon { left:16px;color:#75cbd5; }
+        .orbitz-login-field input {
+          height:49px;
+          padding-left:46px;
+          border:1px solid rgba(190,226,236,.30);
+          border-radius:14px;
+          background:rgba(230,247,250,.11);
+          color:#f5fbff;
+          font-size:13px;
+          box-shadow:inset 0 1px 2px rgba(0,12,30,.12),0 3px 9px rgba(0,12,30,.08);
+        }
+        .orbitz-login-field input::placeholder { color:#b3c9d7; }
+        .orbitz-login-field input:focus {
+          border-color:#55d5ce;
+          box-shadow:0 0 0 4px rgba(66,206,202,.18),0 4px 12px rgba(0,12,30,.16);
+        }
+        .orbitz-login-eye { right:13px;color:#9bdde2;border-radius:8px; }
+        .orbitz-login-eye:hover { background:rgba(222,247,248,.12);color:#fff; }
+        .orbitz-login-submit {
+          height:50px;
+          margin-top:5px;
+          border:1px solid rgba(255,255,255,.25);
+          border-radius:14px;
+          background:linear-gradient(105deg,#1686d0 0%,#087f9c 54%,#10b7a5 100%);
+          box-shadow:0 10px 22px rgba(0,12,30,.28),inset 0 1px 0 rgba(255,255,255,.22);
+          letter-spacing:.2px;
+        }
+        .orbitz-login-submit:hover:not(:disabled) { transform:translateY(-2px);filter:brightness(1.06);box-shadow:0 12px 23px rgba(23,105,150,.25); }
+        .orbitz-login-welcome { margin:16px 0 12px;color:#b7cfdd;font-size:10px;font-weight:700; }
+        .orbitz-login-welcome:before,.orbitz-login-welcome:after { background:rgba(190,226,236,.24); }
+        .orbitz-login-features { gap:9px; }
+        .orbitz-login-features > div {
+          min-width:0;
+          padding:9px 4px 7px;
+          border:1px solid rgba(184,226,234,.22);
+          border-radius:13px;
+          background:rgba(226,246,248,.09);
+          transition:transform .2s ease,background .2s ease,border-color .2s ease;
+        }
+        .orbitz-login-features > div:hover { transform:translateY(-2px);background:rgba(226,246,248,.16);border-color:rgba(184,226,234,.45); }
+        .orbitz-login-feature-icon { width:34px;height:34px;margin-bottom:6px;background:rgba(49,205,194,.16);color:#69e0d5; }
+        .orbitz-login-feature-label { color:#d0e3ec;font-size:9px;font-weight:750; }
+        /* Close control is anchored to the OUTER login card, not the inset form card. */
+        .orbitz-login-card > .orbitz-login-cancel {
+          position:absolute;z-index:30;top:12px;right:12px;
+          display:flex;align-items:center;justify-content:center;
+          width:34px;height:34px;min-width:34px;min-height:34px;padding:0;
+          border:1px solid rgba(255,255,255,.95);border-radius:50%;
+          background:linear-gradient(135deg,#238bd3 0%,#105b99 100%);
+          color:#fff;font-size:22px;font-weight:850;line-height:1;
+          box-shadow:0 4px 13px rgba(0,12,30,.38),inset 0 1px 0 rgba(255,255,255,.3);
+          cursor:pointer;
+          transition:background .18s ease,transform .18s ease,box-shadow .18s ease;
+        }
+        .orbitz-login-card > .orbitz-login-cancel:hover {
+          background:linear-gradient(135deg,#36a2e8 0%,#176fb4 100%);
+          transform:scale(1.06);box-shadow:0 6px 16px rgba(0,12,30,.45);
+        }
+        .orbitz-login-card > .orbitz-login-cancel:focus-visible { outline:3px solid #62e5dc;outline-offset:3px; }
+        .orbitz-login-card > .orbitz-login-cancel .orbitz-login-cancel-icon {
+          display:block;font-size:22px;font-weight:850;line-height:1;transform:translateY(-1px);
+        }
+        @media(max-width:480px) {
+          .orbitz-login-card > .orbitz-login-cancel { top:8px;right:8px;width:30px;height:30px;min-width:30px;min-height:30px;font-size:20px; }
+        }
+        @media(max-width:900px) {
+          .orbitz-login-form-panel { padding:48px 22px 24px; }
+          .orbitz-login-form { max-width:430px;padding:24px 25px 20px; }
+        }
+        @media(max-width:480px) {
+          .orbitz-login-form-panel { padding:46px 14px 20px; }
+          .orbitz-login-form { padding:43px 18px 18px;border-radius:22px; }
+          .orbitz-login-title { font-size:24px; }
+          .orbitz-login-logo-header { margin-bottom:14px;padding-bottom:12px; }
+          .orbitz-login-features { gap:6px; }
+          .orbitz-login-features > div { padding:7px 2px 6px; }
+        }
+        @media(min-width:901px) and (max-height:650px) {
+          .orbitz-login-form-panel { padding:14px 22px; }
+          .orbitz-login-form { padding:17px 22px 15px; }
+          .orbitz-login-logo-header { margin-bottom:10px;padding-bottom:9px; }
+          .orbitz-login-subtitle { margin-bottom:11px; }
+          .orbitz-login-role { margin-bottom:10px; }
+          .orbitz-login-field { margin-bottom:8px; }
+          .orbitz-login-welcome { margin:10px 0 7px; }
+        }
+
       `}</style>
 
       <div className="orbitz-login-sky" aria-hidden="true">
@@ -165,9 +341,18 @@ export default function Login({ onLogin, onClose }) {
         <svg className="orbitz-login-route" viewBox="0 0 1000 240" preserveAspectRatio="none"><path d="M-20 190 C160 20 270 245 430 105 S720 5 1020 125" /></svg>
       </div>
 
-      {onClose && <button className="orbitz-login-close" type="button" onClick={onClose} aria-label="Close login">×</button>}
-
       <div className="orbitz-login-card">
+        {onClose && (
+          <button
+            className="orbitz-login-cancel"
+            type="button"
+            onClick={onClose}
+            aria-label="Close login and return to the main application"
+            title="Close login"
+          >
+            <span className="orbitz-login-cancel-icon" aria-hidden="true">×</span>
+          </button>
+        )}
         <section className="orbitz-login-brand">
           <div className="orbitz-login-brand-scenery" aria-hidden="true">
             <div className="orbitz-login-video-grid">
@@ -181,18 +366,6 @@ export default function Login({ onLogin, onClose }) {
         </section>
 
         <section className="orbitz-login-form-panel">
-          {onClose && (
-            <button
-              className="orbitz-login-cancel"
-              type="button"
-              onClick={onClose}
-              aria-label="Cancel login and return to the main application"
-              title="Return to main application"
-            >
-              <span className="orbitz-login-cancel-icon" aria-hidden="true">×</span>
-              <span>Cancel</span>
-            </button>
-          )}
           <div className="orbitz-login-form">
             <div className="orbitz-login-logo-header" aria-label="Orbitz Holidays">
               <div className="orbitz-login-wordmark">

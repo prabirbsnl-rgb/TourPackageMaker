@@ -1,3 +1,4 @@
+import OrbitzSelect from "../OrbitzSelect.jsx";
 import React, { useEffect, useMemo, useState } from "react";
 import { auth } from "../../firebase";
 import {
@@ -508,10 +509,10 @@ export default function SupplierReplyWorkspace({ queryRecord, isAdmin = false, r
                 <div style={{ color: "#28634D", fontSize: 11, fontWeight: 950, textAlign: "left" }}>ORBITZ FINAL SELECTED OFFER</div>
                 <div style={{ color: palette.muted, fontSize: 10, textAlign: "left" }}>Select the supplier option chosen by the customer. Record any final agreed changes separately without changing the original option quotation.</div>
                 <label style={{ display: "grid", gap: 5, color: "#526174", fontSize: 10, fontWeight: 800, textAlign: "left" }}>CUSTOMER-SELECTED SUPPLIER OPTION
-                  <select value={form.selectedOfferId || ""} onChange={e=>updateForm("selectedOfferId",e.target.value)} style={{ minHeight: 36, padding: "8px 10px", border: "1px solid #D8E0E7", borderRadius: 6, background: "#FFFFFF", color: "#243B53", fontSize: 12 }}>
+                  <OrbitzSelect value={form.selectedOfferId || ""} onChange={e=>updateForm("selectedOfferId",e.target.value)} style={{ minHeight: 36, padding: "8px 10px", border: "1px solid #D8E0E7", borderRadius: 6, background: "#FFFFFF", color: "#243B53", fontSize: 12 }}>
                     <option value="">Not selected yet</option>
                     {(form.offerOptions||[]).map((option,index)=><option key={option.id||index} value={option.id}>{optionLabel(option,index)}{option.quotedTotal ? ` · ${option.currency||"INR"} ${option.quotedTotal}` : ""}</option>)}
-                  </select>
+                  </OrbitzSelect>
                 </label>
                 <div style={gridStyle}>
                   <Field label="Final agreed amount (if revised)" value={form.finalSelectedAmount} onChange={v=>updateForm("finalSelectedAmount",v)} />

@@ -1,3 +1,4 @@
+import OrbitzSelect from "../OrbitzSelect.jsx";
 
 
 
@@ -1426,7 +1427,7 @@ alignItems: "start",
                     >
                         Client Type
                     </label>
-                    <select
+                    <OrbitzSelect
                         value={customerForm.clientType}
                         disabled={bookingMode === "existing"}
                         onChange={e => setCustomerForm(prev => ({
@@ -1448,7 +1449,7 @@ alignItems: "start",
                         {["Individual", "Agency", "Corporate"].map(option => (
                             <option key={option} value={option}>{option}</option>
                         ))}
-                    </select>
+                    </OrbitzSelect>
                 </div>
 
                 <div>
@@ -1464,7 +1465,7 @@ alignItems: "start",
                     >
                         Client Status
                     </label>
-                    <select
+                    <OrbitzSelect
                         value={customerForm.status}
                         disabled={bookingMode === "existing"}
                         onChange={e => setCustomerForm(prev => ({
@@ -1486,7 +1487,7 @@ alignItems: "start",
                         {["Active", "Inactive"].map(option => (
                             <option key={option} value={option}>{option}</option>
                         ))}
-                    </select>
+                    </OrbitzSelect>
                 </div>
             </div>
 
@@ -1691,7 +1692,7 @@ alignItems: "start",
                         </label>
 
                         {field.type === "dropdown" ? (
-                            <select
+                            <OrbitzSelect
                                 required={field.required}
                                 value={serviceFormData[field.key] ?? ""}
                                 onChange={e => setServiceFormData(prev => ({
@@ -1714,7 +1715,7 @@ alignItems: "start",
                                 {(field.options || []).map(option => (
                                     <option key={option} value={option}>{option}</option>
                                 ))}
-                            </select>
+                            </OrbitzSelect>
                         ) : field.type === "textarea" ? (
                             <textarea
                                 required={field.required}
@@ -1815,7 +1816,7 @@ alignItems: "start",
                 : "Booking Status"}
         </label>
 
-        <select
+        <OrbitzSelect
             required={bookingStatusField?.required || false}
             value={
                 bookingStatusField
@@ -1852,7 +1853,7 @@ alignItems: "start",
                     {option}
                 </option>
             ))}
-        </select>
+        </OrbitzSelect>
     </div>
 
     {/* TRANSACTION STATUS */}
@@ -1870,7 +1871,7 @@ alignItems: "start",
             Transaction Status *
         </label>
 
-        <select
+        <OrbitzSelect
             required
             value={transactionStatus}
             onChange={e => setTransactionStatus(e.target.value)}
@@ -1893,7 +1894,7 @@ alignItems: "start",
                     {option}
                 </option>
             ))}
-        </select>
+        </OrbitzSelect>
     </div>
 </div>
 

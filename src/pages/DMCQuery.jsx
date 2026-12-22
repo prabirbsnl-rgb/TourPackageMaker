@@ -1,3 +1,4 @@
+import OrbitzSelect from "../components/OrbitzSelect.jsx";
 
 
 
@@ -236,17 +237,17 @@ export default function DMCQuery({ onSelectDMC, initialSelectedDMC = null, curre
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 12, alignItems: "end" }}>
             <div>
               <label style={styles.label}>MARKET</label>
-              <select style={styles.select} value={market} onChange={(event) => changeMarket(event.target.value)}>
+              <OrbitzSelect style={styles.select} value={market} onChange={(event) => changeMarket(event.target.value)}>
                 <option value="Domestic">Domestic</option>
                 <option value="International">International</option>
-              </select>
+              </OrbitzSelect>
             </div>
             <div>
               <label style={styles.label}>{market === "Domestic" ? "STATE / UNION TERRITORY" : "COUNTRY"}</label>
-              <select style={styles.select} value={area} onChange={(event) => changeArea(event.target.value)} disabled={loading}>
+              <OrbitzSelect style={styles.select} value={area} onChange={(event) => changeArea(event.target.value)} disabled={loading}>
                 <option value="">Select {market === "Domestic" ? "state / UT" : "country"}</option>
                 {availableAreas.map((item) => <option key={item} value={item}>{item}</option>)}
-              </select>
+              </OrbitzSelect>
             </div>
             <div>
               <label style={styles.label}>TOURIST DESTINATION</label>
@@ -417,10 +418,10 @@ export default function DMCQuery({ onSelectDMC, initialSelectedDMC = null, curre
                 <div style={{ fontSize: 12, fontWeight: 900, color: "#285C68", marginBottom: 9 }}>DELIVERY CONFIRMATION</div>
                 <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#60435d", marginBottom: 8 }}>
                   Delivery channel
-                  <select value={deliveryChannel} onChange={(event) => setDeliveryChannel(event.target.value)} disabled={savingSentEnquiry || sentEnquirySaved} style={{ ...styles.select, marginTop: 5 }}>
+                  <OrbitzSelect value={deliveryChannel} onChange={(event) => setDeliveryChannel(event.target.value)} disabled={savingSentEnquiry || sentEnquirySaved} style={{ ...styles.select, marginTop: 5 }}>
                     <option value="WhatsApp">WhatsApp</option>
                     <option value="Email">Email</option>
-                  </select>
+                  </OrbitzSelect>
                 </label>
                 <button
                   type="button"

@@ -1,0 +1,133 @@
+import React, { useEffect, useRef, useState } from "react";
+import { Map, Marker, NavigationControl, LngLatBounds } from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+
+const OPENFREEMAP_STYLE = "https://tiles.openfreemap.org/styles/liberty";
+const OSRM_ROUTE_URL = "https://router.project-osrm.org/route/v1/driving";
+
+export default function OrbitzRoadRouteMap({ origin, destination, height = 300 }) {
+  const containerRef = useRef(null);
+  const mapRef = useRef(null);
+  const [routeStatus, setRouteStatus] = useState("loading");
+  const [routeMessage, setRouteMessage] = useState("");
+
+  const fromLat = Number(origin?.lat);
+  const fromLon = Number(origin?.lon ?? origin?.lng);
+  const toLat = Number(destination?.lat);
+  const toLon = Number(destination?.lon ?? destination?.lng);
+  const valid = [fromLat, fromLon, toLat, toLon].every(Number.isFinite);
+
+  useEffect(() => {
+    if (!valid || !containerRef.current) return undefined;
+    let cancelled = false;
+    let map;
+    let originMarker;
+    let destinationMarker;
+
+    const loadRoute = async () => {
+      setRouteStatus("loading");
+      setRouteMessage("");
+      try {
+        const coords = `${fromLon},${fromLat};${toLon},${toLat}`;
+        const response = await fetch(`${OSRM_ROUTE_URL}/${coords}?overview=full&geometries=geojson&steps=false`);
+        if (!response.ok) throw new Error("The public road-routing service is temporarily unavailable.");
+        const data = await response.json();
+        if (data.code !== "Ok" || !data.routes?.[0]?.geometry?.coordinates?.length) {
+          throw new Error("No road route is available between these locations.");
+        }
+        if (cancelled) return;
+
+        map = new Map({
+          container: containerRef.current,
+          style: OPENFREEMAP_STYLE,
+          center: [(fromLon + toLon) / 2, (fromLat + toLat) / 2],
+          zoom: 5,
+          minZoom: 2,
+          maxZoom: 18,
+          attributionControl: true,
+          cooperativeGestures: false,
+          dragPan: true,
+          scrollZoom: true
+        });
+        mapRef.current = map;
+        map.addControl(new NavigationControl({ showCompass: true }), "top-right");
+
+        map.once("load", () => {
+          if (cancelled) return;
+          for (const layer of map.getStyle().layers || []) {
+            if (layer.type !== "symbol" || !layer.layout?.["text-field"]) continue;
+            const existingText = layer.layout["text-field"];
+            try {
+              map.setLayoutProperty(layer.id, "text-field", ["coalesce", ["get", "name_en"], ["get", "name:en"], existingText]);
+            } catch (_) { /* Retain provider expression for incompatible layers. */ }
+          }
+          map.addSource("orbitz-road-route", { type: "geojson", data: data.routes[0].geometry });
+          map.addLayer({
+            id: "orbitz-road-route-casing",
+            type: "line",
+            source: "orbitz-road-route",
+            layout: { "line-join": "round", "line-cap": "round" },
+            paint: { "line-color": "#ffffff", "line-width": 8, "line-opacity": 0.9 }
+          });
+          map.addLayer({
+            id: "orbitz-road-route-line",
+            type: "line",
+            source: "orbitz-road-route",
+            layout: { "line-join": "round", "line-cap": "round" },
+            paint: { "line-color": "#078b83", "line-width": 5, "line-opacity": 0.95 }
+          });
+          originMarker = new Marker({ color: "#1769aa" }).setLngLat([fromLon, fromLat]).addTo(map);
+          destinationMarker = new Marker({ color: "#078b83" }).setLngLat([toLon, toLat]).addTo(map);
+          originMarker.getElement().setAttribute("title", origin?.name || "Starting location");
+          destinationMarker.getElement().setAttribute("title", destination?.name || "Destination");
+          const bounds = data.routes[0].geometry.coordinates.reduce(
+            (result, coordinate) => result.extend(coordinate),
+            new LngLatBounds(data.routes[0].geometry.coordinates[0], data.routes[0].geometry.coordinates[0])
+          );
+          map.fitBounds(bounds, { padding: 48, maxZoom: 12, duration: 500 });
+          setRouteStatus("ready");
+          window.setTimeout(() => map?.resize(), 120);
+        });
+      } catch (error) {
+        if (!cancelled) {
+          setRouteStatus("error");
+          setRouteMessage(error?.message || "Unable to display the road route.");
+        }
+      }
+    };
+
+    loadRoute();
+    const handleFullscreenChange = () => window.requestAnimationFrame(() => map?.resize());
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => map?.resize()) : null;
+    if (observer && containerRef.current) observer.observe(containerRef.current);
+
+    return () => {
+      cancelled = true;
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+      observer?.disconnect();
+      originMarker?.remove();
+      destinationMarker?.remove();
+      map?.remove();
+      mapRef.current = null;
+    };
+  }, [fromLat, fromLon, toLat, toLon, valid, origin?.name, destination?.name]);
+
+  if (!valid) return <div style={{ padding: 12, color: "#9b2c2c" }}>Route coordinates are unavailable.</div>;
+
+  return (
+    <div style={{ position: "relative", width: "100%", height, minHeight: 220, borderRadius: 10, overflow: "hidden", border: "1px solid #cbdedb", background: "#eef5f4" }}>
+      <div ref={containerRef} lang="en" aria-label="English road route map" style={{ width: "100%", height: "100%" }} />
+      <button
+        type="button"
+        onClick={event => {
+          const shell = event.currentTarget.parentElement;
+          if (document.fullscreenElement === shell) document.exitFullscreen?.();
+          else shell.requestFullscreen?.();
+        }}
+        style={{ position: "absolute", zIndex: 5, top: 9, left: 9, border: "1px solid #b8d2ce", borderRadius: 7, padding: "7px 10px", background: "rgba(255,255,255,.96)", color: "#164d50", fontSize: 11, fontWeight: 800, cursor: "pointer" }}
+      >⛶ Full screen</button>
+      {routeStatus !== "ready" && <div role="status" style={{ position: "absolute", zIndex: 4, left: 10, right: 10, bottom: 10, padding: "8px 10px", borderRadius: 7, background: "rgba(255,255,255,.95)", color: routeStatus === "error" ? "#9b2c2c" : "#28545a", fontSize: 11, fontWeight: 700 }}>{routeStatus === "loading" ? "Loading road route…" : routeMessage}</div>}
+    </div>
+  );
+}

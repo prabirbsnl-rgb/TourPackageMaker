@@ -140,28 +140,78 @@ export async function initializeClientIdCounter() {
 
 
 
+/**
+ * Resolve a Client Master record by mobile number, including records that are
+ * not returned by getClients()' createdAt-ordered query (legacy records).
+ * The mobile index is authoritative when present; a full collection scan is
+ * retained as a fallback for older records without an index document.
+ */
+export async function getClientByMobile(mobileValue) {
+    const normalizedMobile = String(mobileValue || "").replace(/\D/g, "");
+    if (!normalizedMobile) return null;
+
+    const indexRef = doc(db, "clientMobileIndex", normalizedMobile);
+    const indexSnapshot = await getDoc(indexRef);
+
+    if (indexSnapshot.exists()) {
+        const indexData = indexSnapshot.data() || {};
+        if (indexData.clientDocId) {
+            const clientRef = doc(db, CLIENTS_COLLECTION, indexData.clientDocId);
+            const clientSnapshot = await getDoc(clientRef);
+            if (clientSnapshot.exists()) {
+                const indexedClient = clientSnapshot.data() || {};
+                const indexedClientMobile = String(indexedClient.mobile || "").replace(/\D/g, "");
+
+                // Never trust the index alone: stale or misdirected index entries
+                // must not hide the real Client record for this mobile number.
+                if (indexedClientMobile === normalizedMobile) {
+                    return { ...indexedClient, id: clientSnapshot.id };
+                }
+            }
+        }
+    }
+
+    // Search the full collection without orderBy so legacy records are included
+    // and stale/missing index entries cannot prevent an exact mobile match.
+    const snapshot = await getDocs(collection(db, CLIENTS_COLLECTION));
+    const match = snapshot.docs.find(docSnap =>
+        String(docSnap.data()?.mobile || "").replace(/\D/g, "") === normalizedMobile
+    );
+    return match ? { ...match.data(), id: match.id } : null;
+}
+
+
 export async function getClients() {
-    const clientsRef =
-        collection(db, CLIENTS_COLLECTION);
+    // Read the complete Client Master collection. A Firestore orderBy("createdAt")
+    // query silently excludes legacy documents that do not contain createdAt.
+    // Those records must remain eligible for mobile, email and exact-name matching.
+    const snapshot = await getDocs(
+        collection(db, CLIENTS_COLLECTION)
+    );
 
-    const clientsQuery =
-        query(
-            clientsRef,
-            orderBy(
-                "createdAt",
-                "desc"
-            )
-        );
-
-    const snapshot =
-        await getDocs(clientsQuery);
-
-    return snapshot.docs.map(
-    docSnap => ({
+    const clients = snapshot.docs.map(docSnap => ({
         ...docSnap.data(),
         id: docSnap.id
-    })
-);
+    }));
+
+    // Preserve the previous newest-first presentation without relying on a
+    // Firestore orderBy filter that can omit older/legacy Client documents.
+    const getCreatedAtMillis = value => {
+        if (!value) return 0;
+        if (typeof value.toDate === "function") {
+            const date = value.toDate();
+            return Number.isNaN(date.getTime()) ? 0 : date.getTime();
+        }
+        if (typeof value.seconds === "number") {
+            return value.seconds * 1000;
+        }
+        const parsed = new Date(value).getTime();
+        return Number.isNaN(parsed) ? 0 : parsed;
+    };
+
+    return clients.sort((a, b) =>
+        getCreatedAtMillis(b.createdAt) - getCreatedAtMillis(a.createdAt)
+    );
 }
 
 
@@ -258,15 +308,50 @@ if (normalizedMobile) {
 
     return await runTransaction(db, async transaction => {
 
+        let existingIndexSnapshot = null;
+        let indexedClientSnapshot = null;
+        let indexedClientId = "";
+
         if (mobileIndexRef) {
-            const mobileSnapshot =
+            existingIndexSnapshot =
                 await transaction.get(mobileIndexRef);
 
-            if (mobileSnapshot.exists()) {
+            if (existingIndexSnapshot.exists()) {
+                const indexData = existingIndexSnapshot.data() || {};
+                indexedClientId = String(indexData.clientDocId || "");
+
+                // Verify the index target before treating the mobile as a
+                // genuine duplicate. Older/orphaned index entries can remain
+                // after a Client record has been removed or migrated.
+                if (indexedClientId) {
+                    const indexedClientRef = doc(
+                        db,
+                        CLIENTS_COLLECTION,
+                        indexedClientId
+                    );
+                    indexedClientSnapshot =
+                        await transaction.get(indexedClientRef);
+                }
+            }
+        }
+
+        if (existingIndexSnapshot?.exists()) {
+            const indexedClientData = indexedClientSnapshot?.exists()
+                ? indexedClientSnapshot.data() || {}
+                : null;
+            const indexedMobile = String(indexedClientData?.mobile || "")
+                .replace(/\D/g, "");
+
+            // A real Client record with this mobile remains protected.
+            if (indexedClientData && indexedMobile === normalizedMobile) {
                 throw new Error(
-                    "DUPLICATE_MOBILE: This mobile number is already registered."
+                    `DUPLICATE_MOBILE: This mobile number is already registered to ${indexedClientData.clientId || "an existing Client"} - ${indexedClientData.clientName || indexedClientData.name || ""}.`
                 );
             }
+
+            // The index is stale (missing target, missing target ID, or its
+            // target now owns a different mobile). The set below safely
+            // replaces this index entry with the newly-created Client.
         }
 
         const now = new Date().toISOString();

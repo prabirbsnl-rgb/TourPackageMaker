@@ -1,7 +1,9 @@
+import OrbitzSelect from "../components/OrbitzSelect.jsx";
 
 
 import { useEffect, useState } from "react";
 import { auth } from "../firebase";
+import { findNearestPassengerAirport } from "../utils/airportMaster.js";
 import { createPortal } from "react-dom";
 
 
@@ -10,7 +12,8 @@ import {
     createLead,
     getAllLeads,
     updateLead,
-    deleteLead
+    deleteLead,
+    appendLeadLifecycleEvent
 } from "../utils/leadStorage";
 
 
@@ -23,17 +26,24 @@ import {
 
 import {
     getClients,
+    getClientByMobile,
     createClient,
     updateClient
 } from "../utils/clientStorage";
 
+import { getAllServiceRecords } from "../utils/clientServiceStorage";
+
 
 import LeadForm from "../components/LeadForm";
+import OrbitzDestinationMap from "../components/OrbitzDestinationMap.jsx";
+import OrbitzRoadRouteMap from "../components/OrbitzRoadRouteMap.jsx";
+import OrbitzTimeZoneInfo from "../components/OrbitzTimeZoneInfo.jsx";
 
 
 
 
 import ClientDetailsModal from "../components/ClientDetailsModal";
+import LeadLifecycleHistory from "../components/LeadLifecycleHistory";
 
 import ProposalEditor from "../components/ProposalEditor";
 
@@ -54,6 +64,21 @@ import {
 
 
 
+const LeadDetailIcon = ({ name }) => {
+    const paths = {
+        source: <><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></>,
+        person: <><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20c.7-3.4 3.2-5.2 7.5-5.2s6.8 1.8 7.5 5.2"/></>,
+        calendar: <><rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M7.5 3v4M16.5 3v4M3.5 10h17"/></>,
+        pin: <><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.2"/></>,
+        users: <><path d="M16 20v-1.5a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4V20"/><circle cx="10" cy="7" r="3"/><path d="M20 20v-1.5a4 4 0 0 0-3-3.87M16 4.2a3 3 0 0 1 0 5.6"/></>,
+        wallet: <><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M16 14h2"/></>,
+        plane: <><path d="m2 16 20-8-8-5-3 7-5 2-4-1z"/><path d="m11 10 2 11"/></>,
+        tag: <><path d="M20 13 13 20 3 10V4h6z"/><circle cx="7.5" cy="7.5" r="1"/></>,
+        file: <><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></>
+    };
+    return <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#75d9d5" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ display: "inline-block", verticalAlign: "-2px", marginRight: 5, flex: "0 0 auto" }}>{paths[name] || paths.file}</svg>;
+};
+
 const LEAD_SOURCES = [
     "Website",
     "Instagram",
@@ -67,6 +92,120 @@ const LEAD_SOURCES = [
     "Other"
 ];
 
+async function recordLeadClientConversion(lead, client, relationshipType) {
+    const convertedAtISO = new Date().toISOString();
+    const actor = auth.currentUser;
+    const actorUid = actor?.uid || "";
+    const actorName = actor?.displayName || actor?.email || "Staff member";
+
+    // A Lead carrying retained Client IDs is being manually relinked after
+    // the quotation-reopen workflow. Preserve its original conversion date
+    // and record this relinking as a separate lifecycle occurrence.
+    const isRelink = relationshipType === "existing" && Boolean(
+        lead?.previouslyLinkedClientDocId || lead?.previouslyLinkedClientId
+    );
+
+    const leadUpdates = {
+        clientId: client.clientId,
+        clientDocId: client.id,
+        clientRelationshipType: relationshipType,
+        ...(isRelink ? {
+            clientRelinkedAtISO: convertedAtISO,
+            clientRelinkedByUid: actorUid,
+            clientRelinkedByName: actorName,
+            previouslyLinkedClientId: null,
+            previouslyLinkedClientDocId: null,
+            previouslyLinkedClientRelationshipType: null,
+            temporarilyUnlinkedFromClientAtISO: null
+        } : {
+            convertedAt: convertedAtISO,
+            convertedAtISO,
+            clientConvertedAt: convertedAtISO,
+            clientConvertedAtISO: convertedAtISO,
+            convertedByUid: actorUid,
+            convertedByName: actorName,
+            clientConvertedByUid: actorUid,
+            clientConvertedByName: actorName
+        })
+    };
+
+    await updateLead(lead.id, leadUpdates);
+
+    try {
+        await appendLeadLifecycleEvent(lead.id, {
+            eventType: isRelink ? "client_relinked" : "converted_to_client",
+            title: isRelink ? "Converted to Client – Relinked" : "Converted to Client",
+            details: isRelink
+                ? "The Lead was manually relinked to its previously associated Client after the quotation was reopened. The original conversion record and timestamp were preserved."
+                : relationshipType === "created"
+                    ? "A new Client record was created from this Lead."
+                    : "This Lead was linked to an existing Client record.",
+            actorUid,
+            actorName,
+            occurredAt: convertedAtISO
+        });
+    } catch (eventError) {
+        console.error("Unable to record Client conversion/relink lifecycle event:", eventError);
+        throw eventError;
+    }
+
+    return { convertedAtISO, actorUid, actorName, isRelink };
+}
+
+const formatLeadDateDisplay = (value) => {
+    if (!value) return "—";
+    const raw = String(value).trim();
+    // Keep already formatted dates consistent, but normalize separators to hyphens.
+    const match = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (match) return `${match[3].padStart(2, "0")}-${match[2].padStart(2, "0")}-${match[1]}`;
+    const dmy = raw.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
+    if (dmy) return `${dmy[1].padStart(2, "0")}-${dmy[2].padStart(2, "0")}-${dmy[3]}`;
+    return raw;
+};
+
+
+
+const formatTravelDateCompact = (value) => {
+    if (!value) return "";
+
+    const normalized = formatLeadDateDisplay(value);
+    const match = String(normalized).match(/^(\d{2})-(\d{2})-(\d{4})$/);
+    if (!match) return normalized;
+
+    const day = Number(match[1]);
+    const month = Number(match[2]);
+    const year = match[3];
+    const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const suffix = day % 100 >= 11 && day % 100 <= 13
+        ? "th"
+        : ({ 1: "st", 2: "nd", 3: "rd" }[day % 10] || "th");
+
+    if (month < 1 || month > 12) return normalized;
+    return `${day}${suffix} ${monthNames[month - 1]} '${year.slice(-2)}`;
+};
+
+
+// Follow-up is not required once a lead is confirmed or its service is completed.
+const isFollowUpExemptStatus = (status) =>
+    status === "Confirmed" || status === "Service Completed" || status === "Tour Completed";
+
+const isConvertedToClientLead = (lead) =>
+    Boolean(lead?.clientId || lead?.clientDocId);
+
+const isServiceCompletedFollowUp = (lead) =>
+    String(lead?.followUpStatus || "").trim().toLowerCase() === "service completed";
+
+const isLeadFollowUpCompleted = (lead) =>
+    isServiceCompletedFollowUp(lead) ||
+    lead?.status === "Service Completed" ||
+    lead?.status === "Tour Completed";
+
+const getLeadFollowUpLabel = (lead) => {
+    if (isServiceCompletedFollowUp(lead)) return "Service Completed";
+    if (lead?.status === "Confirmed") return "Confirmed";
+    if (lead?.status === "Service Completed" || lead?.status === "Tour Completed") return "Service Completed";
+    return lead?.nextFollowUp ? formatLeadDateDisplay(lead.nextFollowUp) : "Set date";
+};
 
 const LEAD_STATUSES = [
     "New",
@@ -75,10 +214,35 @@ const LEAD_STATUSES = [
     "Supplier Enquiry",
     "Quotation Prepared",
     "Quotation Sent",
+    "AI proposal sent",
     "Follow-up",
     "Confirmed",
+    "Service Completed",
     "Lost"
 ];
+
+
+// Distinct, semantic badge palette: each Lead status has its own colour family.
+const LEAD_STATUS_BADGE_STYLES = {
+    "New": { background: "linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%)", color: "#065f46", border: "1px solid #34d399", boxShadow: "0 2px 5px rgba(5,150,105,0.16)" },
+    "Contacted": { background: "linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%)", color: "#1e40af", border: "1px solid #60a5fa", boxShadow: "0 2px 5px rgba(37,99,235,0.15)" },
+    "Requirement Received": { background: "linear-gradient(135deg, #ccfbf1 0%, #99f6e4 100%)", color: "#0f766e", border: "1px solid #2dd4bf", boxShadow: "0 2px 5px rgba(13,148,136,0.15)" },
+    "Supplier Enquiry": { background: "linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%)", color: "#3730a3", border: "1px solid #818cf8", boxShadow: "0 2px 5px rgba(79,70,229,0.15)" },
+    "Quotation Prepared": { background: "linear-gradient(135deg, #cffafe 0%, #a5f3fc 100%)", color: "#155e75", border: "1px solid #22d3ee", boxShadow: "0 2px 5px rgba(8,145,178,0.16)" },
+    "Quotation Sent": { background: "linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%)", color: "#075985", border: "1px solid #38bdf8", boxShadow: "0 2px 5px rgba(2,132,199,0.16)" },
+    "AI proposal sent": { background: "linear-gradient(135deg, #f3e8ff 0%, #e9d5ff 100%)", color: "#6b21a8", border: "1px solid #c084fc", boxShadow: "0 2px 5px rgba(147,51,234,0.15)" },
+    "Follow-up": { background: "linear-gradient(135deg, #ffedd5 0%, #fed7aa 100%)", color: "#9a3412", border: "1px solid #fb923c", boxShadow: "0 2px 5px rgba(234,88,12,0.16)" },
+    "Confirmed": { background: "linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%)", color: "#166534", border: "1px solid #4ade80", boxShadow: "0 2px 5px rgba(22,163,74,0.16)" },
+    "Service Completed": { background: "linear-gradient(120deg, #075240 0%, #08745f 100%)", color: "#ffffff", border: "1px solid #42cdb5", boxShadow: "0 2px 6px rgba(7,82,64,0.28)" },
+    "Lost": { background: "linear-gradient(135deg, #ffe4e6 0%, #fecdd3 100%)", color: "#9f1239", border: "1px solid #fb7185", boxShadow: "0 2px 5px rgba(225,29,72,0.15)" }
+};
+
+const getLeadStatusBadgeStyle = (status) =>
+    LEAD_STATUS_BADGE_STYLES[status] || {
+        background: "#f1f5f9",
+        color: "#334155",
+        border: "1px solid #cbd5e1"
+    };
 
 
 const emptyLead = {
@@ -108,6 +272,7 @@ const emptyLead = {
     assignedTo: "",
 
     status: "New",
+    followUpStatus: "",
 
    nextFollowUp: "",
 
@@ -2677,599 +2842,431 @@ function LeadEditForm({
     linkedClient,
     onEditClient
 }) {
+    const editLabelStyle = {
+        ...labelStyle,
+        textAlign: "left",
+        color: "#315f78",
+        fontWeight: 850,
+        fontSize: "10px",
+        letterSpacing: "0.25px"
+    };
+
+    const updateLeadField = (name, value) => {
+        setEditingLead(previous => ({ ...previous, [name]: value }));
+    };
+
+    const dateState = (() => {
+        const from = String(editingLead.travelFrom || "").trim();
+        const to = String(editingLead.travelTo || "").trim();
+        if (!from || !to) return { status: "missing", nights: null, days: null };
+        const fromParts = from.split("-").map(Number);
+        const toParts = to.split("-").map(Number);
+        if (fromParts.length !== 3 || toParts.length !== 3 ||
+            fromParts.some(Number.isNaN) || toParts.some(Number.isNaN)) {
+            return { status: "invalid", nights: null, days: null };
+        }
+        const fromDate = Date.UTC(fromParts[0], fromParts[1] - 1, fromParts[2]);
+        const toDate = Date.UTC(toParts[0], toParts[1] - 1, toParts[2]);
+        const nights = Math.round((toDate - fromDate) / 86400000);
+        if (!Number.isFinite(nights) || nights < 0 ||
+            new Date(fromDate).getUTCDate() !== fromParts[2] ||
+            new Date(toDate).getUTCDate() !== toParts[2]) {
+            return { status: "invalid", nights: null, days: null };
+        }
+        return { status: "valid", nights, days: nights + 1 };
+    })();
+
+    const destinationText = String(editingLead.destination || "").trim();
+    const domesticDestinationTerms = [
+        "india", "kerala", "goa", "kashmir", "meghalaya", "sikkim", "rajasthan",
+        "ladakh", "andaman", "himachal", "uttarakhand", "gujarat", "assam",
+        "darjeeling", "kolkata", "delhi", "mumbai", "jaipur", "manali", "ooty",
+        "munnar", "srinagar", "gangtok", "varanasi", "agra", "ayodhya"
+    ];
+    const journeyType = !destinationText
+        ? "Awaiting destination"
+        : domesticDestinationTerms.some(term => destinationText.toLowerCase().includes(term))
+            ? "Domestic"
+            : "International";
+
+    const adultsCount = Number(editingLead.adults ?? 0);
+    const childrenCount = Number(editingLead.children ?? 0);
+    const validTravellerCount = Number.isFinite(adultsCount) && Number.isFinite(childrenCount) &&
+        adultsCount >= 0 && childrenCount >= 0 && (adultsCount + childrenCount) > 0;
+    const travellerDisplay = validTravellerCount
+        ? `${adultsCount} Adults · ${childrenCount} Children`
+        : (String(editingLead.travellers || "").trim() || "Not specified");
+    const budgetSpecified = String(editingLead.budget ?? "").trim().length > 0;
+
+    const completenessChecks = [
+        Boolean(String(editingLead.source || "").trim()),
+        Boolean(String(linkedClient?.clientName || editingLead.name || "").trim()),
+        Boolean(String(editingLead.mobile || "").trim()),
+        Boolean(destinationText),
+        Boolean((editingLead.travelFrom && editingLead.travelTo) || String(editingLead.preferredMonth || "").trim()),
+        validTravellerCount || Boolean(String(editingLead.travellers || "").trim())
+    ];
+    const completenessPercent = Math.round(
+        (completenessChecks.filter(Boolean).length / completenessChecks.length) * 100
+    );
+
+    const formatLeadDateTime = value => {
+        if (!value) return "Not recorded";
+        const date = value?.toDate ? value.toDate() : new Date(value);
+        if (Number.isNaN(date.getTime())) return "Not recorded";
+        return date.toLocaleString("en-IN", {
+            day: "2-digit", month: "short", year: "numeric",
+            hour: "2-digit", minute: "2-digit"
+        });
+    };
+    const createdAtLabel = formatLeadDateTime(editingLead.createdAt);
+    const updatedAtLabel = formatLeadDateTime(editingLead.updatedAt);
+    const followUpDateLabel = editingLead.nextFollowUp
+        ? formatLeadDateTime(`${editingLead.nextFollowUp}T00:00:00`)
+        : "Not scheduled";
+    const relationshipLabel = linkedClient
+        ? "Linked to Client"
+        : (editingLead.clientId ? "Client link recorded" : "Not converted");
+
+    const tile = (label, value, icon) => (
+        <div className="orbitz-edit-snapshot-tile">
+            <div className="orbitz-edit-snapshot-label">
+                <span className="orbitz-edit-snapshot-icon" aria-hidden="true">{icon}</span>
+                <span>{label}</span>
+            </div>
+            <strong>{value}</strong>
+        </div>
+    );
+
+    const stat = (label, value, icon) => (
+        <div className="orbitz-edit-trip-stat">
+            <div className="orbitz-edit-trip-stat-label">
+                <span aria-hidden="true">{icon}</span>{label}
+            </div>
+            <strong>{value}</strong>
+        </div>
+    );
+
     return (
-       <div
-    style={{
-        display: "grid",
-        gridTemplateColumns:
-            "repeat(2, minmax(0, 1fr))",
-        columnGap: "12px",
-        rowGap: "8px",
-        alignItems: "start"
-    }}
->
+        <div className="orbitz-edit-dashboard">
+            <style>{`
+                .orbitz-edit-dashboard{display:grid;grid-template-columns:minmax(0,1.32fr) minmax(300px,.88fr);grid-template-rows:auto auto auto;gap:14px 18px;align-items:start;width:100%;min-width:0}
+                .orbitz-edit-lead-info-top{grid-column:1;grid-row:1;align-self:stretch}
+                .orbitz-edit-form-column,.orbitz-edit-right-rail{display:contents}
+                .orbitz-edit-form-column>.orbitz-edit-section:nth-child(1){grid-column:1;grid-row:2;align-self:start}
+                .orbitz-edit-form-column>.orbitz-edit-section:nth-child(2){grid-column:1;grid-row:3;align-self:start}
+                .orbitz-edit-form-column>.orbitz-edit-section:nth-child(3){grid-column:1;grid-row:4;align-self:start}
+                .orbitz-edit-overview-stack{grid-column:2;grid-row:2;display:flex;flex-direction:column;gap:14px;min-width:0;align-self:start}
+                .orbitz-edit-management-card{grid-column:2;grid-row:3;align-self:start}
+                .orbitz-edit-engagement-card{grid-column:2;grid-row:4;align-self:start}
+                .orbitz-edit-hero{grid-column:2;grid-row:1;align-self:stretch;position:relative;display:block;min-height:190px;height:100%;overflow:hidden;border:0!important;border-top:0!important;outline:0!important;border-radius:17px;background:#123f57}
+                .orbitz-edit-right-rail>*{align-self:stretch}
+                .orbitz-edit-section{min-width:0;padding:16px 17px 17px;border:1px solid rgba(210,225,233,.95);border-radius:15px;box-shadow:0 5px 17px rgba(22,61,83,.055)}
+                .orbitz-edit-section-heading{display:flex;align-items:center;gap:9px;margin:0 0 13px;color:#173f57;font-size:12px;font-weight:950;letter-spacing:.35px}
+                .orbitz-edit-section-number{display:inline-flex;align-items:center;justify-content:center;width:25px;height:25px;border-radius:8px;background:rgba(255,255,255,.78);color:#087e8b;font-size:10px;font-weight:950}
+                .orbitz-edit-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 13px;align-items:start}
+                .orbitz-edit-field{min-width:0;padding:10px 11px 11px;border:1px solid rgba(209,224,231,.88);border-radius:11px;background:rgba(255,255,255,.72)}
+                .orbitz-edit-field label,.orbitz-edit-field .orbitz-edit-label{display:block;margin:0 0 6px;color:#315f78;font-size:10px;font-weight:850;letter-spacing:.2px}
+                .orbitz-edit-field input,.orbitz-edit-field select,.orbitz-edit-field textarea{width:100%;max-width:100%;box-sizing:border-box}
+                .orbitz-edit-field textarea{min-height:78px}
+                .orbitz-edit-span-2{grid-column:1/-1}
+                .orbitz-edit-inline-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+                .orbitz-edit-client-action{display:flex;justify-content:flex-end;margin-top:-3px}
+                .orbitz-edit-client-action button{border:1px solid #c9dce5;background:#f5fafb;color:#176078;border-radius:8px;padding:7px 11px;font-size:10px;font-weight:850;cursor:pointer}
+                .orbitz-edit-hero{position:relative;min-height:0;height:100%;overflow:hidden;border:0!important;border-top:0!important;outline:0!important;border-radius:17px;background:#123f57;box-shadow:none!important}
+                .orbitz-edit-hero img{position:absolute;top:-5px;left:0;width:100%;height:calc(100% + 5px);object-fit:cover;object-position:center;display:block;border:0!important;outline:0!important;filter:brightness(1.18) contrast(1.13) saturate(1.12)}
+                .orbitz-edit-hero:before{content:"";position:absolute;z-index:3;left:0;right:0;top:0;height:4px;background:#123f57;border-radius:17px 17px 0 0;pointer-events:none}
+                .orbitz-edit-hero:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,42,59,.58),rgba(8,42,59,.20) 68%,rgba(8,42,59,.06)),linear-gradient(0deg,rgba(5,31,47,.38),transparent 65%)}
+                .orbitz-edit-hero-copy{position:absolute;z-index:1;left:17px;right:17px;bottom:15px;color:#fff}
+                .orbitz-edit-hero-kicker{font-size:9px;font-weight:950;letter-spacing:1.6px;color:#bcece5}
+                .orbitz-edit-hero-copy h3{margin:6px 0 3px;font-size:clamp(18px,2vw,25px);line-height:1.12;font-weight:900}
+                .orbitz-edit-hero-copy p{margin:0;color:#e0f0f1;font-size:10px;line-height:1.4}
+                .orbitz-edit-snapshot,.orbitz-edit-trip-card{padding:14px;border:1px solid rgba(255,255,255,.92);border-radius:16px;box-shadow:0 7px 19px rgba(17,54,76,.07)}
+                .orbitz-edit-snapshot{background:linear-gradient(145deg,#e9f8f3 0%,#d8f1e9 100%)}
+                .orbitz-edit-trip-card{background:linear-gradient(145deg,#e8f2fb 0%,#e0edf7 55%,#e5f4f1 100%)}
+                .orbitz-edit-card-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:11px;color:#145d52;font-size:10px;font-weight:950;letter-spacing:.8px}
+                .orbitz-edit-card-heading small{padding:4px 8px;border-radius:20px;background:#c8eee1;color:#08765f;font-size:8px;font-weight:950;letter-spacing:.4px}
+                .orbitz-edit-trip-card .orbitz-edit-card-heading{color:#164d69}
+                .orbitz-edit-trip-card .orbitz-edit-card-heading small{background:#d4e9f5;color:#087e8b}
+                .orbitz-edit-snapshot-grid,.orbitz-edit-trip-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+                .orbitz-edit-snapshot-tile{min-width:0;padding:10px 11px;border:1px solid rgba(255,255,255,.95);border-radius:11px;background:rgba(255,255,255,.76)}
+                .orbitz-edit-snapshot-label{display:flex;align-items:center;gap:6px;margin-bottom:6px;color:#087e8b;font-size:9px;font-weight:950;letter-spacing:.35px;line-height:1.25}
+                .orbitz-edit-snapshot-icon{font-size:13px;line-height:1}
+                .orbitz-edit-snapshot-tile strong{display:block;color:#174c43;font-size:10px;font-weight:900;line-height:1.4;overflow-wrap:anywhere}
+                .orbitz-edit-trip-stat{min-width:0;padding:9px 10px;border:1px solid rgba(255,255,255,.95);border-radius:10px;background:rgba(255,255,255,.78)}
+                .orbitz-edit-trip-stat-label{display:flex;align-items:center;gap:5px;margin-bottom:5px;color:#42677b;font-size:8px;font-weight:950;letter-spacing:.35px}
+                .orbitz-edit-trip-stat strong{display:block;color:#173f57;font-size:13px;font-weight:950;line-height:1.25;overflow-wrap:anywhere}
+                .orbitz-edit-progress{margin-top:10px;padding:10px 11px;border:1px solid #cbdfe8;border-radius:10px;background:rgba(255,255,255,.72)}
+                .orbitz-edit-progress-head{display:flex;justify-content:space-between;gap:8px;margin-bottom:7px;color:#315d70;font-size:8px;font-weight:950;letter-spacing:.45px}
+                .orbitz-edit-progress-head strong{color:#087e8b;font-size:12px}
+                .orbitz-edit-progress-track{height:7px;overflow:hidden;border-radius:20px;background:#dce9ed}
+                .orbitz-edit-progress-track span{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#087e8b,#18a58f);transition:width .2s ease}
+                .orbitz-edit-actions{grid-column:1/-1;display:flex;justify-content:flex-end;align-items:center;gap:9px;margin-top:2px;padding:12px 13px;border:1px solid #d4e2e8;border-radius:12px;background:linear-gradient(120deg,#f8fbfc,#edf5f7)}
+                .orbitz-edit-management-card,.orbitz-edit-engagement-card{padding:14px;border:1px solid rgba(255,255,255,.94);border-radius:16px;box-shadow:0 7px 19px rgba(17,54,76,.065);background:linear-gradient(145deg,#f0eafe,#e8e5f8)}
+                .orbitz-edit-management-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+                .orbitz-edit-management-tile{min-width:0;padding:10px;border:1px solid rgba(255,255,255,.95);border-radius:10px;background:rgba(255,255,255,.8)}
+                .orbitz-edit-management-tile span,.orbitz-edit-engagement-updated span{display:block;margin-bottom:5px;color:#65518d;font-size:8px;font-weight:950;letter-spacing:.45px}
+                .orbitz-edit-management-tile strong{display:block;color:#3e365e;font-size:11px;font-weight:900;overflow-wrap:anywhere}
+                .orbitz-edit-engagement-card{background:linear-gradient(145deg,#fff2e6,#ffead8)}
+                .orbitz-edit-engagement-card .orbitz-edit-card-heading{color:#67401f}
+                .orbitz-edit-engagement-card .orbitz-edit-card-heading small{background:#f8d2a8;color:#75400d}
+                .orbitz-edit-engagement-list{display:flex;flex-direction:column;gap:10px}
+                .orbitz-edit-engagement-row{display:flex;align-items:flex-start;gap:9px}
+                .orbitz-edit-engagement-dot{display:flex;align-items:center;justify-content:center;flex:0 0 22px;height:22px;border-radius:50%;background:#f1c995;color:#633b19;font-size:9px;font-weight:950}
+                .orbitz-edit-engagement-row strong{display:block;color:#432b18;font-size:10px;font-weight:900}
+                .orbitz-edit-engagement-row small{display:block;margin-top:3px;color:#65482f;font-size:9px;line-height:1.35}
+                .orbitz-edit-engagement-updated{padding:9px 10px;border:1px solid #e8c9a8;border-radius:9px;background:rgba(255,255,255,.88)}
+                .orbitz-edit-engagement-updated strong{color:#432b18;font-size:10px}
+                .orbitz-edit-engagement-note{margin:9px 0 0;color:#65482f;font-size:8px;line-height:1.4}
+                .orbitz-edit-actions{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:0;padding:13px 16px;border:1px solid #d4e2e8;border-radius:13px;background:linear-gradient(120deg,#f8fbfc,#edf5f7)}
+                .orbitz-edit-actions-copy{display:flex;flex-direction:column;gap:3px;color:#244e63;font-size:11px}
+                .orbitz-edit-actions-copy span{color:#718894;font-size:9px}
+                .orbitz-edit-actions-buttons{display:flex;align-items:center;gap:9px}
 
-            <div>
-    <div style={labelStyle}>
-        Lead Title
-    </div>
+                .orbitz-edit-actions button{min-height:36px;border:0;border-radius:8px;padding:8px 16px;font-size:11px;font-weight:850;cursor:pointer}
+                .orbitz-edit-cancel{background:#e2e8f0;color:#334155}
+                .orbitz-edit-save{background:linear-gradient(135deg,#0f766e,#087e8b);color:#fff;box-shadow:0 3px 8px rgba(8,126,139,.18)}
+                .orbitz-edit-save:disabled{cursor:default;opacity:.7}
+                @media(max-width:980px){.orbitz-edit-dashboard{grid-template-columns:minmax(0,1.12fr) minmax(270px,.88fr);gap:13px}}
+                @media(max-width:760px){.orbitz-edit-dashboard{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;gap:12px}.orbitz-edit-lead-info-top{grid-column:1;grid-row:2}.orbitz-edit-hero{grid-column:1;grid-row:1;height:170px;min-height:170px}.orbitz-edit-form-column,.orbitz-edit-right-rail{display:contents}.orbitz-edit-form-column>.orbitz-edit-section,.orbitz-edit-overview-stack,.orbitz-edit-management-card,.orbitz-edit-engagement-card{grid-column:1;grid-row:auto}.orbitz-edit-overview-stack{display:flex;flex-direction:column;gap:12px}}
+                @media(max-width:520px){.orbitz-edit-actions{grid-column:1}}
+                @media(max-width:520px){.orbitz-edit-actions{align-items:stretch;flex-direction:column}.orbitz-edit-actions-buttons{justify-content:flex-end}.orbitz-edit-fields{grid-template-columns:minmax(0,1fr)}.orbitz-edit-span-2{grid-column:auto}.orbitz-edit-inline-pair{grid-template-columns:minmax(0,1fr)}.orbitz-edit-actions{grid-column:auto}.orbitz-edit-snapshot-grid,.orbitz-edit-trip-grid{gap:6px}}
+            `}</style>
 
-    <input
-        value={
-            editingLead.leadTitle || ""
-        }
-        onChange={(e) =>
-            setEditingLead({
-                ...editingLead,
-                leadTitle:
-                    e.target.value
-            })
-        }
-        placeholder="e.g. Kerala Family Holiday"
-        style={fieldStyle}
-    />
-</div>
+            <section className="orbitz-edit-section orbitz-edit-lead-info-top" style={{ background: "linear-gradient(135deg,#eaf2fa 0%,#e5eff8 100%)" }}>
+                    <h3 className="orbitz-edit-section-heading"><span className="orbitz-edit-section-number">01</span>LEAD INFORMATION</h3>
+                    <div className="orbitz-edit-fields">
+                        <div className="orbitz-edit-field">
+                            <label style={editLabelStyle}>Lead Title</label>
+                            <input value={editingLead.leadTitle || ""} onChange={e => updateLeadField("leadTitle", e.target.value)} placeholder="e.g. Kerala Family Holiday" style={fieldStyle}/>
+                        </div>
+                        <div className="orbitz-edit-field">
+                            <label style={editLabelStyle}>Name *</label>
+                            <input value={editingLead.name || ""} onChange={e => { if (!linkedClient) updateLeadField("name", e.target.value); }} readOnly={Boolean(linkedClient)} style={{...fieldStyle,background:linkedClient?"#f8fafc":"#ffffff",color:"#334155",cursor:linkedClient?"default":"text"}}/>
+                        </div>
+                        <div className="orbitz-edit-field">
+                            <label style={editLabelStyle}>Mobile *</label>
+                            <input value={editingLead.mobile || ""} onChange={e => { if (!linkedClient) updateLeadField("mobile", e.target.value); }} readOnly={Boolean(linkedClient)} style={{...fieldStyle,background:linkedClient?"#f8fafc":"#ffffff",color:"#334155",cursor:linkedClient?"default":"text"}}/>
+                        </div>
+                        <div className="orbitz-edit-field">
+                            <label style={editLabelStyle}>Email</label>
+                            <input type="email" value={linkedClient?.email || editingLead.email || ""} onChange={e => { if (!linkedClient) updateLeadField("email", e.target.value); }} readOnly={Boolean(linkedClient)} style={{...fieldStyle,background:linkedClient?"#f8fafc":"#ffffff",color:"#334155",cursor:linkedClient?"default":"text"}}/>
+                        </div>
+                        {linkedClient && <div className="orbitz-edit-client-action orbitz-edit-span-2"><button type="button" onClick={() => onEditClient(linkedClient.client)}>Edit Client</button></div>}
+                        <div className="orbitz-edit-field">
+                            <label style={editLabelStyle}>Source</label>
+                            <OrbitzSelect value={editingLead.source || "Website"} onChange={e => updateLeadField("source", e.target.value)} style={fieldStyle}>
+                                {LEAD_SOURCES.map(source => <option key={source} value={source}>{source}</option>)}
+                            </OrbitzSelect>
+                        </div>
+                        <div className="orbitz-edit-field">
+                            <label style={editLabelStyle}>Source Detail</label>
+                            <input value={editingLead.sourceDetail || ""} onChange={e => updateLeadField("sourceDetail", e.target.value)} style={fieldStyle}/>
+                        </div>
+                    </div>
+                </section>
 
-            <div>
-                <label style={labelStyle}>
-    Name *
-</label>
+            <div className="orbitz-edit-form-column">
+                <section className="orbitz-edit-section" style={{ background: "linear-gradient(135deg,#e7f5f0 0%,#def1e9 100%)" }}>
+                    <h3 className="orbitz-edit-section-heading"><span className="orbitz-edit-section-number">02</span>TRAVEL REQUIREMENTS</h3>
+                    <div className="orbitz-edit-fields">
+                        <div className="orbitz-edit-field">
+                            <label style={editLabelStyle}>Destination</label>
+                            <input value={editingLead.destination || ""} onChange={e => updateLeadField("destination", e.target.value)} style={fieldStyle}/>
+                        </div>
+                        <div className="orbitz-edit-field">
+                            <label style={editLabelStyle}>Preferred Month</label>
+                            <input type="text" value={editingLead.preferredMonth || ""} onChange={e => updateLeadField("preferredMonth", e.target.value)} placeholder="e.g. October 2026" style={fieldStyle}/>
+                        </div>
+                        <div className="orbitz-edit-field">
+                            <label style={editLabelStyle}>Travellers</label>
+                            <input type="text" value={editingLead.travellers || ""} onChange={e => updateLeadField("travellers", e.target.value)} placeholder="e.g. 2 travellers" style={fieldStyle}/>
+                        </div>
+                        <div className="orbitz-edit-field">
+                            <label style={editLabelStyle}>Travel From</label>
+                            <input type="date" value={editingLead.travelFrom || ""} onChange={e => updateLeadField("travelFrom", e.target.value)} style={fieldStyle}/>
+                        </div>
+                        <div className="orbitz-edit-field">
+                            <label style={editLabelStyle}>Travel To</label>
+                            <input type="date" value={editingLead.travelTo || ""} onChange={e => updateLeadField("travelTo", e.target.value)} style={fieldStyle}/>
+                        </div>
+                        <div className="orbitz-edit-field">
+                            <label style={editLabelStyle}>Adults</label>
+                            <input type="number" min="1" value={editingLead.adults ?? 0} onChange={e => updateLeadField("adults", Number(e.target.value))} style={fieldStyle}/>
+                        </div>
+                        <div className="orbitz-edit-field">
+                            <label style={editLabelStyle}>Children</label>
+                            <input type="number" min="0" value={editingLead.children ?? 0} onChange={e => updateLeadField("children", Number(e.target.value))} style={fieldStyle}/>
+                        </div>
+                        <div className="orbitz-edit-field">
+                            <label style={editLabelStyle}>Budget</label>
+                            <input value={editingLead.budget || ""} onChange={e => updateLeadField("budget", e.target.value)} style={fieldStyle}/>
+                        </div>
+                        <div className="orbitz-edit-field orbitz-edit-span-2">
+                            <label style={editLabelStyle}>Requirement</label>
+                            <textarea value={editingLead.requirement || ""} onChange={e => updateLeadField("requirement", e.target.value)} rows={4} style={{...fieldStyle,resize:"vertical"}}/>
+                        </div>
+                    </div>
+                </section>
 
-<input
-    value={
-        linkedClient?.clientName ||
-        editingLead.name ||
-        ""
-    }
-    onChange={e => {
-        if (!linkedClient) {
-            setEditingLead({
-                ...editingLead,
-                name: e.target.value
-            });
-        }
-    }}
-    readOnly={Boolean(linkedClient)}
-    style={{
-        ...fieldStyle,
-        background: linkedClient
-            ? "#f8fafc"
-            : "#ffffff",
-        color: "#334155",
-        cursor: linkedClient
-            ? "default"
-            : "text"
-    }}
-/>
+                <section className="orbitz-edit-section" style={{ background: "linear-gradient(135deg,#f0eafe 0%,#e8e0fb 100%)" }}>
+                    <h3 className="orbitz-edit-section-heading"><span className="orbitz-edit-section-number">03</span>MARKETING & ATTRIBUTION</h3>
+                    <div className="orbitz-edit-fields">
+                        <div className="orbitz-edit-field">
+                            <label style={editLabelStyle}>Campaign</label>
+                            <input value={editingLead.campaign || ""} onChange={e => updateLeadField("campaign", e.target.value)} style={fieldStyle}/>
+                        </div>
+                        <div className="orbitz-edit-field">
+                            <label style={editLabelStyle}>UTM Source</label>
+                            <input value={editingLead.utmSource || ""} onChange={e => updateLeadField("utmSource", e.target.value)} style={fieldStyle}/>
+                        </div>
+                        <div className="orbitz-edit-field">
+                            <label style={editLabelStyle}>UTM Medium</label>
+                            <input value={editingLead.utmMedium || ""} onChange={e => updateLeadField("utmMedium", e.target.value)} style={fieldStyle}/>
+                        </div>
+                        <div className="orbitz-edit-field">
+                            <label style={editLabelStyle}>UTM Campaign</label>
+                            <input value={editingLead.utmCampaign || ""} onChange={e => updateLeadField("utmCampaign", e.target.value)} style={fieldStyle}/>
+                        </div>
+                    </div>
+                </section>
+
+                <section className="orbitz-edit-section" style={{ background: "linear-gradient(135deg,#fff1e4 0%,#ffead5 100%)" }}>
+                    <h3 className="orbitz-edit-section-heading"><span className="orbitz-edit-section-number">04</span>FOLLOW-UP & ASSIGNMENT</h3>
+                    <div className="orbitz-edit-fields">
+                        <div className="orbitz-edit-field">
+                            <label style={editLabelStyle}>Lead Progress & Action</label>
+                            <OrbitzSelect
+                                value={isConvertedToClientLead(editingLead) && editingLead.followUpStatus === "Service Completed" ? "Service Completed" : (editingLead.status === "Tour Completed" ? "Service Completed" : (editingLead.status || "New"))}
+                                onChange={e => {
+                                    const selectedValue = e.target.value;
+                                    setEditingLead(previous => ({
+                                        ...previous,
+                                        status: selectedValue,
+                                        followUpStatus: selectedValue === "Service Completed" && isConvertedToClientLead(previous) ? "Service Completed" : ""
+                                    }));
+                                }}
+                                style={fieldStyle}
+                            >
+                                {LEAD_STATUSES.filter(status => status !== "Service Completed" && status !== "Tour Completed").map(status => <option key={status} value={status}>{status}</option>)}
+                                {isConvertedToClientLead(editingLead) && <option value="Service Completed">Service Completed</option>}
+                            </OrbitzSelect>
+                        </div>
+                        <div className="orbitz-edit-field">
+                            <label style={editLabelStyle}>Assigned To</label>
+                            <input value={editingLead.assignedTo || ""} onChange={e => updateLeadField("assignedTo", e.target.value)} style={fieldStyle}/>
+                        </div>
+                        <div className="orbitz-edit-field">
+                            <label style={editLabelStyle}>Next Follow-up</label>
+                            {(isFollowUpExemptStatus(editingLead.status) || editingLead.followUpStatus === "Service Completed") ? (
+                                <div style={{...fieldStyle,display:"flex",alignItems:"center",minHeight:"36px",background:"#f1f5f9",color:editingLead.status==="Confirmed"?"#166534":"#115e59",fontWeight:800}}>
+                                    {editingLead.followUpStatus === "Service Completed" ? "Service Completed – follow-up not required" : (editingLead.status === "Confirmed" ? "Confirmed – follow-up not required" : "Service Completed – follow-up not required")}
+                                </div>
+                            ) : (
+                                <input type="date" value={editingLead.nextFollowUp || ""} onChange={e => updateLeadField("nextFollowUp", e.target.value)} style={fieldStyle}/>
+                            )}
+                        </div>
+                        <div className="orbitz-edit-field orbitz-edit-span-2">
+                            <label style={editLabelStyle}>Notes</label>
+                            <textarea value={editingLead.notes || ""} onChange={e => updateLeadField("notes", e.target.value)} rows={4} style={{...fieldStyle,resize:"vertical"}}/>
+                        </div>
+                    </div>
+                </section>
+
             </div>
 
-            <div>
-                <label style={labelStyle}>
-    Mobile *
-</label>
-
-<input
-    value={
-        linkedClient?.mobile ||
-        editingLead.mobile ||
-        ""
-    }
-    onChange={e => {
-        if (!linkedClient) {
-            setEditingLead({
-                ...editingLead,
-                mobile: e.target.value
-            });
-        }
-    }}
-    readOnly={Boolean(linkedClient)}
-    style={{
-        ...fieldStyle,
-        background: linkedClient
-            ? "#f8fafc"
-            : "#ffffff",
-        color: "#334155",
-        cursor: linkedClient
-            ? "default"
-            : "text"
-    }}
-/>
-            </div>
-
-            <div>
-                <label style={labelStyle}>
-    Email
-</label>
-
-<input
-    type="email"
-    value={
-        linkedClient?.email ||
-        editingLead.email ||
-        ""
-    }
-    onChange={e => {
-        if (!linkedClient) {
-            setEditingLead({
-                ...editingLead,
-                email: e.target.value
-            });
-        }
-    }}
-    readOnly={Boolean(linkedClient)}
-    style={{
-        ...fieldStyle,
-        background: linkedClient
-            ? "#f8fafc"
-            : "#ffffff",
-        color: "#334155",
-        cursor: linkedClient
-            ? "default"
-            : "text"
-    }}
-/>
-            </div>
-
-
-
-            {linkedClient && (
-    <div
-        style={{
-            gridColumn: "1 / -1",
-            display: "flex",
-            justifyContent: "flex-end",
-            marginTop: "-4px"
-        }}
-    >
-        <button
-            type="button"
-            onClick={() =>
-    onEditClient(linkedClient.client)
-}
-            style={{
-                border: "1px solid #dbe3ea",
-                background: "#f8fafc",
-                color: "#475569",
-                borderRadius: "6px",
-                padding: "6px 11px",
-                fontSize: "11px",
-                fontWeight: 700,
-                cursor: "pointer"
-            }}
-        >
-            Edit Client
-        </button>
-    </div>
-)}
-
-
-
-
-            <div>
-                <label style={labelStyle}>
-                    Source
-                </label>
-                <select
-                    value={editingLead.source || "Website"}
-                    onChange={e =>
-                        setEditingLead({
-                            ...editingLead,
-                            source: e.target.value
-                        })
-                    }
-                    style={fieldStyle}
-                >
-                    {LEAD_SOURCES.map(source => (
-                        <option
-                            key={source}
-                            value={source}
-                        >
-                            {source}
-                        </option>
-                    ))}
-                </select>
-            </div>
-
-            <div>
-                <label style={labelStyle}>
-                    Source Detail
-                </label>
-                <input
-                    value={editingLead.sourceDetail || ""}
-                    onChange={e =>
-                        setEditingLead({
-                            ...editingLead,
-                            sourceDetail: e.target.value
-                        })
-                    }
-                    style={fieldStyle}
-                />
-            </div>
-
-            <div>
-                <label style={labelStyle}>
-                    Destination
-                </label>
-                <input
-                    value={editingLead.destination || ""}
-                    onChange={e =>
-                        setEditingLead({
-                            ...editingLead,
-                            destination: e.target.value
-                        })
-                    }
-                    style={fieldStyle}
-                />
-            </div>
-
-
-                        <div
-                style={{
-                    display: "grid",
-                    gridTemplateColumns: "1fr 1fr",
-                    gap: "12px"
-                }}
-            >
-                <div>
-                    <label style={labelStyle}>
-                        Preferred Month
-                    </label>
-                    <input
-                        type="text"
-                        value={
-                            editingLead.preferredMonth || ""
-                        }
-                        onChange={e =>
-                            setEditingLead({
-                                ...editingLead,
-                                preferredMonth:
-                                    e.target.value
-                            })
-                        }
-                        placeholder="e.g. October 2026"
-                        style={fieldStyle}
-                    />
+                <div className="orbitz-edit-hero">
+                    <img src="/lead-form-assets/edit-lead-cruise.jpg" alt="Tropical travel destination" />
+                    <div className="orbitz-edit-hero-copy">
+                        <div className="orbitz-edit-hero-kicker">ORBITZ HOLIDAYS</div>
+                        <h3>Your next journey starts here.</h3>
+                        <p>Every memorable journey begins with a conversation.</p>
+                    </div>
                 </div>
 
-                <div>
-                    <label style={labelStyle}>
-                        Travellers
-                    </label>
-                    <input
-                        type="text"
-                        value={
-                            editingLead.travellers || ""
-                        }
-                        onChange={e =>
-                            setEditingLead({
-                                ...editingLead,
-                                travellers:
-                                    e.target.value
-                            })
-                        }
-                        placeholder="e.g. 2 travellers"
-                        style={fieldStyle}
-                    />
+            <aside className="orbitz-edit-right-rail">
+                <div className="orbitz-edit-overview-stack">
+                <section className="orbitz-edit-snapshot">
+                    <div className="orbitz-edit-card-heading">
+                        <span>YOUR ENQUIRY SNAPSHOT</span><small>LIVE</small>
+                    </div>
+                    <div className="orbitz-edit-snapshot-grid">
+                        {tile("DESTINATION", destinationText || "Not selected", "⌖")}
+                        {tile("TRAVEL DATES", editingLead.travelFrom || editingLead.travelTo ? `${editingLead.travelFrom || "—"} to ${editingLead.travelTo || "—"}` : "Not selected", "▣")}
+                        {tile("TRAVELLERS", travellerDisplay, "♙")}
+                        {tile("ESTIMATED BUDGET", budgetSpecified ? editingLead.budget : "Not specified", "▤")}
+                    </div>
+                </section>
+
+                <section className="orbitz-edit-trip-card">
+                    <div className="orbitz-edit-card-heading">
+                        <span>TRIP AT A GLANCE</span><small>LIVE OVERVIEW</small>
+                    </div>
+                    <div className="orbitz-edit-trip-grid">
+                        {stat("TOTAL NIGHTS", dateState.status === "valid" ? dateState.nights : (dateState.status === "missing" ? "Awaiting dates" : "Invalid dates"), "☾")}
+                        {stat("TOTAL DAYS", dateState.status === "valid" ? dateState.days : (dateState.status === "missing" ? "Awaiting dates" : "—"), "☀")}
+                        {stat("JOURNEY TYPE", journeyType, "◎")}
+                        {stat("PREFERRED MONTH", String(editingLead.preferredMonth || "").trim() || "Not specified", "▦")}
+                        {stat("TRAVELLERS", travellerDisplay, "♙")}
+                        {stat("BUDGET STATUS", budgetSpecified ? "Specified" : "Awaiting budget", "▤")}
+                    </div>
+                    <div className="orbitz-edit-progress">
+                        <div className="orbitz-edit-progress-head"><span>ENQUIRY COMPLETENESS</span><strong>{completenessPercent}%</strong></div>
+                        <div className="orbitz-edit-progress-track" role="progressbar" aria-valuenow={completenessPercent} aria-valuemin="0" aria-valuemax="100" aria-label="Enquiry completeness">
+                            <span style={{width:`${completenessPercent}%`}}/>
+                        </div>
+                    </div>
+                </section>
+
                 </div>
-            </div>
+                <section className="orbitz-edit-management-card">
+                    <div className="orbitz-edit-card-heading">
+                        <span>LEAD MANAGEMENT OVERVIEW</span><small>LIVE</small>
+                    </div>
+                    <div className="orbitz-edit-management-grid">
+                        <div className="orbitz-edit-management-tile"><span>CURRENT STATUS</span><strong>{editingLead.status || "New"}</strong></div>
+                        <div className="orbitz-edit-management-tile"><span>ASSIGNED TO</span><strong>{String(editingLead.assignedTo || "").trim() || "Unassigned"}</strong></div>
+                        <div className="orbitz-edit-management-tile"><span>NEXT FOLLOW-UP</span><strong>{followUpDateLabel}</strong></div>
+                        <div className="orbitz-edit-management-tile"><span>CLIENT RELATIONSHIP</span><strong>{relationshipLabel}</strong></div>
+                    </div>
+                </section>
 
+                <section className="orbitz-edit-engagement-card">
+                    <div className="orbitz-edit-card-heading">
+                        <span>ENQUIRY ENGAGEMENT & FOLLOW-UP</span><small>LIVE ACTIVITY</small>
+                    </div>
+                    <div className="orbitz-edit-engagement-list">
+                        <div className="orbitz-edit-engagement-row">
+                            <span className="orbitz-edit-engagement-dot">1</span>
+                            <div><strong>Enquiry received</strong><small>{createdAtLabel}</small></div>
+                        </div>
+                        <div className="orbitz-edit-engagement-row">
+                            <span className="orbitz-edit-engagement-dot">2</span>
+                            <div><strong>Current enquiry position</strong><small>{editingLead.status || "New"} · Reflects current unsaved selection</small></div>
+                        </div>
+                        <div className="orbitz-edit-engagement-row">
+                            <span className="orbitz-edit-engagement-dot">3</span>
+                            <div><strong>Next follow-up</strong><small>{isFollowUpExemptStatus(editingLead.status) || editingLead.followUpStatus === "Service Completed" ? "Follow-up not required for this status" : followUpDateLabel}</small></div>
+                        </div>
+                        <div className="orbitz-edit-engagement-updated">
+                            <span>LAST SAVED UPDATE</span><strong>{updatedAtLabel}</strong>
+                        </div>
+                    </div>
+                    <p className="orbitz-edit-engagement-note">Live fields reflect your current edits. Historical timestamps show saved record data only.</p>
+                </section>
+            </aside>
 
-            
-
-            <div
-                style={{
-                    display: "grid",
-                    gridTemplateColumns: "1fr 1fr",
-                    gap: "12px"
-                }}
-            >
-                <div>
-                    <label style={labelStyle}>
-                        Travel From
-                    </label>
-                    <input
-                        type="date"
-                        value={editingLead.travelFrom || ""}
-                        onChange={e =>
-                            setEditingLead({
-                                ...editingLead,
-                                travelFrom: e.target.value
-                            })
-                        }
-                        style={fieldStyle}
-                    />
+            <div className="orbitz-edit-actions">
+                <div className="orbitz-edit-actions-copy">
+                    <strong>EDIT LEAD DETAILS</strong>
+                    <span>Review your changes before saving.</span>
                 </div>
-
-                <div>
-                    <label style={labelStyle}>
-                        Travel To
-                    </label>
-                    <input
-                        type="date"
-                        value={editingLead.travelTo || ""}
-                        onChange={e =>
-                            setEditingLead({
-                                ...editingLead,
-                                travelTo: e.target.value
-                            })
-                        }
-                        style={fieldStyle}
-                    />
+                <div className="orbitz-edit-actions-buttons">
+                    <button type="button" className="orbitz-edit-cancel" onClick={() => setEditingLead(null)}>Cancel</button>
+                    <button type="button" className="orbitz-edit-save" disabled={updatingLead} onClick={handleUpdateLead}>
+                        {updatingLead ? "Saving..." : "Save Changes"}
+                    </button>
                 </div>
-            </div>
-
-            <div
-                style={{
-                    display: "grid",
-                    gridTemplateColumns: "1fr 1fr",
-                    gap: "12px"
-                }}
-            >
-                <div>
-                    <label style={labelStyle}>
-                        Adults
-                    </label>
-                    <input
-                        type="number"
-                        min="1"
-                        value={editingLead.adults ?? 0}
-                        onChange={e =>
-                            setEditingLead({
-                                ...editingLead,
-                                adults: Number(e.target.value)
-                            })
-                        }
-                        style={fieldStyle}
-                    />
-                </div>
-
-                <div>
-                    <label style={labelStyle}>
-                        Children
-                    </label>
-                    <input
-                        type="number"
-                        min="0"
-                        value={editingLead.children ?? 0}
-                        onChange={e =>
-                            setEditingLead({
-                                ...editingLead,
-                                children: Number(e.target.value)
-                            })
-                        }
-                        style={fieldStyle}
-                    />
-                </div>
-            </div>
-
-            <div>
-                <label style={labelStyle}>
-                    Status
-                </label>
-                <select
-                    value={editingLead.status || "New"}
-                    onChange={e =>
-                        setEditingLead({
-                            ...editingLead,
-                            status: e.target.value
-                        })
-                    }
-                    style={fieldStyle}
-                >
-                    {LEAD_STATUSES.map(status => (
-                        <option
-                            key={status}
-                            value={status}
-                        >
-                            {status}
-                        </option>
-                    ))}
-                </select>
-            </div>
-
-            <div>
-                <label style={labelStyle}>
-                    Assigned To
-                </label>
-                <input
-                    value={editingLead.assignedTo || ""}
-                    onChange={e =>
-                        setEditingLead({
-                            ...editingLead,
-                            assignedTo: e.target.value
-                        })
-                    }
-                    style={fieldStyle}
-                />
-            </div>
-
-            <div>
-                <label style={labelStyle}>
-                    Budget
-                </label>
-                <input
-                    value={editingLead.budget || ""}
-                    onChange={e =>
-                        setEditingLead({
-                            ...editingLead,
-                            budget: e.target.value
-                        })
-                    }
-                    style={fieldStyle}
-                />
-            </div>
-
-
-            <div>
-    <label style={labelStyle}>
-        Campaign
-    </label>
-    <input
-        value={editingLead.campaign || ""}
-        onChange={e =>
-            setEditingLead({
-                ...editingLead,
-                campaign: e.target.value
-            })
-        }
-        style={fieldStyle}
-    />
-</div>
-
-<div>
-    <label style={labelStyle}>
-        UTM Source
-    </label>
-    <input
-        value={editingLead.utmSource || ""}
-        onChange={e =>
-            setEditingLead({
-                ...editingLead,
-                utmSource: e.target.value
-            })
-        }
-        style={fieldStyle}
-    />
-</div>
-
-<div>
-    <label style={labelStyle}>
-        UTM Medium
-    </label>
-    <input
-        value={editingLead.utmMedium || ""}
-        onChange={e =>
-            setEditingLead({
-                ...editingLead,
-                utmMedium: e.target.value
-            })
-        }
-        style={fieldStyle}
-    />
-</div>
-
-<div>
-    <label style={labelStyle}>
-        UTM Campaign
-    </label>
-    <input
-        value={editingLead.utmCampaign || ""}
-        onChange={e =>
-            setEditingLead({
-                ...editingLead,
-                utmCampaign: e.target.value
-            })
-        }
-        style={fieldStyle}
-    />
-</div>
-
-
-            <div>
-                <label style={labelStyle}>
-                    Next Follow-up
-                </label>
-                <input
-                    type="date"
-                    value={editingLead.nextFollowUp || ""}
-                    onChange={e =>
-                        setEditingLead({
-                            ...editingLead,
-                            nextFollowUp: e.target.value
-                        })
-                    }
-                    style={fieldStyle}
-                />
-            </div>
-
-            <div>
-                <label style={labelStyle}>
-                    Requirement
-                </label>
-                <textarea
-                    value={editingLead.requirement || ""}
-                    onChange={e =>
-                        setEditingLead({
-                            ...editingLead,
-                            requirement: e.target.value
-                        })
-                    }
-                    rows={4}
-                    style={{
-                        ...fieldStyle,
-                        resize: "vertical"
-                    }}
-                />
-            </div>
-
-            <div>
-                <label style={labelStyle}>
-                    Notes
-                </label>
-                <textarea
-                    value={editingLead.notes || ""}
-                    onChange={e =>
-                        setEditingLead({
-                            ...editingLead,
-                            notes: e.target.value
-                        })
-                    }
-                    rows={4}
-                    style={{
-                        ...fieldStyle,
-                        resize: "vertical"
-                    }}
-                />
-            </div>
-
-            <div
-                style={{
-                    display: "flex",
-                    justifyContent: "flex-end",
-                    gap: "8px",
-                    paddingTop: "4px",
-                    paddingBottom: "10px"
-                }}
-            >
-                <button
-                    type="button"
-                    onClick={() =>
-                        setEditingLead(null)
-                    }
-                    style={{
-                        background: "#e2e8f0",
-                        color: "#334155",
-                        border: "none",
-                        borderRadius: "7px",
-                        padding: "9px 16px",
-                        cursor: "pointer",
-                        fontWeight: 700
-                    }}
-                >
-                    Cancel
-                </button>
-
-                <button
-    type="button"
-    disabled={updatingLead}
-    onClick={handleUpdateLead}
-    style={{
-        background: "#0f766e",
-        color: "#fff",
-        border: "none",
-        borderRadius: "7px",
-        padding: "9px 16px",
-        cursor: updatingLead
-            ? "default"
-            : "pointer",
-        fontWeight: 700,
-        opacity: updatingLead ? 0.7 : 1
-    }}
->
-    {updatingLead
-        ? "Saving..."
-        : "Save Changes"}
-</button>
             </div>
         </div>
     );
@@ -3466,12 +3463,16 @@ export default function LeadManagement({
 
 
     const [leads, setLeads] = useState([]);
+    const [notePreviewLeadId, setNotePreviewLeadId] = useState(null);
 
     const [showForm, setShowForm] =
         useState(false);
 
     const [formData, setFormData] =
         useState(emptyLead);
+
+    // Captured New Lead Explorer context is persisted with the Lead record.
+    const [destinationExplorerSnapshot, setDestinationExplorerSnapshot] = useState(null);
 
     const [loading, setLoading] =
         useState(true);
@@ -3491,12 +3492,273 @@ const [sourceFilter, setSourceFilter] =
 const [statusFilter, setStatusFilter] =
     useState("All");
 
+const [destinationFilter, setDestinationFilter] =
+    useState("All");
+
     const [followUpFilter, setFollowUpFilter] =
     useState("All");
 
    const [selectedLead, setSelectedLead] =
     useState(null);
 
+    const [refreshingAirportEstimate, setRefreshingAirportEstimate] = useState(false);
+
+    const [refreshingDestinationInformation, setRefreshingDestinationInformation] = useState(false);
+
+    // Rebuild the destination snapshot for the Lead's CURRENT destination.
+    // The previous snapshot remains untouched until every required lookup succeeds.
+    const refreshLeadDestinationInformation = async () => {
+        const lead = selectedLead;
+        const oldSnapshot = lead?.destinationExplorerSnapshot;
+        if (!lead?.id || !String(lead.destination || "").trim()) {
+            alert("This Lead does not have a destination to refresh.");
+            return;
+        }
+        const savedOrigin = oldSnapshot?.selectedOrigin;
+        if (!savedOrigin || !Number.isFinite(Number(savedOrigin.lat)) || !Number.isFinite(Number(savedOrigin.lon))) {
+            alert("The saved origin location is missing. Please retain the original origin coordinates or select an origin before refreshing.");
+            return;
+        }
+
+        setRefreshingDestinationInformation(true);
+        try {
+            const destinationQuery = String(lead.destination).trim();
+            const params = new URLSearchParams({
+                format: "jsonv2",
+                q: destinationQuery,
+                limit: "8",
+                addressdetails: "1",
+                namedetails: "1"
+            });
+            const geoResponse = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`, {
+                headers: { Accept: "application/json" }
+            });
+            if (!geoResponse.ok) throw new Error("Destination lookup is temporarily unavailable. Your previous snapshot has been preserved.");
+            const geoResults = await geoResponse.json();
+            if (!Array.isArray(geoResults) || !geoResults.length) {
+                throw new Error(`No map location was found for "${destinationQuery}". Your previous snapshot has been preserved.`);
+            }
+
+            const normalizedQuery = destinationQuery.toLowerCase();
+            const bestPlace = geoResults.find(item =>
+                String(item.type || "").toLowerCase() === "country" ||
+                String(item.class || "").toLowerCase() === "boundary" &&
+                String(item.type || "").toLowerCase() === "administrative"
+            ) || geoResults.find(item =>
+                String(item.display_name || "").toLowerCase().split(",").some(part => part.trim() === normalizedQuery)
+            ) || geoResults[0];
+
+            const selectedDestination = {
+                name: bestPlace.name || bestPlace.display_name?.split(",")[0] || destinationQuery,
+                displayName: bestPlace.display_name || bestPlace.name || destinationQuery,
+                lat: Number(bestPlace.lat),
+                lon: Number(bestPlace.lon),
+                address: {
+                    country: bestPlace.address?.country || "",
+                    countryCode: bestPlace.address?.country_code || "",
+                    state: bestPlace.address?.state || "",
+                    city: bestPlace.address?.city || bestPlace.address?.town || bestPlace.address?.municipality || "",
+                    suburb: bestPlace.address?.suburb || ""
+                }
+            };
+            if (!Number.isFinite(selectedDestination.lat) || !Number.isFinite(selectedDestination.lon)) {
+                throw new Error("The destination lookup did not return usable coordinates. Your previous snapshot has been preserved.");
+            }
+
+            const originLat = Number(savedOrigin.lat), originLon = Number(savedOrigin.lon);
+            const destinationLat = selectedDestination.lat, destinationLon = selectedDestination.lon;
+            const toRadians = value => value * Math.PI / 180;
+            const dLat = toRadians(destinationLat - originLat);
+            const dLon = toRadians(destinationLon - originLon);
+            const haversine = Math.sin(dLat / 2) ** 2 +
+                Math.cos(toRadians(originLat)) * Math.cos(toRadians(destinationLat)) *
+                Math.sin(dLon / 2) ** 2;
+            const straightLineKm = 6371 * 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
+            const originCountry = String(savedOrigin.address?.countryCode || "").toLowerCase();
+            const destinationCountry = String(selectedDestination.address.countryCode || "").toLowerCase();
+            let route = {
+                straightLineKm: Math.round(straightLineKm * 10) / 10,
+                distanceKm: null,
+                durationHours: null,
+                isInternational: !!(originCountry && destinationCountry && originCountry !== destinationCountry)
+            };
+
+            if (!route.isInternational) {
+                try {
+                    const routeResponse = await fetch(`https://router.project-osrm.org/route/v1/driving/${originLon},${originLat};${destinationLon},${destinationLat}?overview=false&steps=false`);
+                    if (routeResponse.ok) {
+                        const routeData = await routeResponse.json();
+                        const bestRoute = routeData.routes?.[0];
+                        if (routeData.code === "Ok" && bestRoute) {
+                            route.distanceKm = Math.round((bestRoute.distance / 1000) * 10) / 10;
+                            route.durationHours = bestRoute.duration / 3600;
+                        }
+                    }
+                } catch (routeError) {
+                    console.warn("Road route refresh unavailable; keeping straight-line distance only.", routeError);
+                }
+            }
+
+            // Airport lookup is intentionally separate. Destination refresh must
+            // rebuild destination/map/route only; staff can then use the dedicated
+            // "Refresh airport estimate" action to run flight-airport lookup.
+            const previousAirportHistory = [
+                ...(oldSnapshot.airportDistanceHistory || []),
+                ...(oldSnapshot.airportDistance ? [{
+                    ...oldSnapshot.airportDistance,
+                    supersededAt: new Date().toISOString(),
+                    reason: "Destination changed"
+                }] : [])
+            ];
+
+            const refreshedAt = new Date().toISOString();
+            const nextSnapshot = {
+                ...oldSnapshot,
+                destinationQuery,
+                explorerDestination: selectedDestination.displayName,
+                selectedDestination,
+                selectedOrigin: savedOrigin,
+                route,
+                airportDistance: null,
+                airportDistanceHistory: previousAirportHistory,
+                airportDistanceRefreshedAt: null,
+                capturedAt: refreshedAt,
+                refreshedAt,
+                refreshStatus: "destination-refreshed-airport-pending"
+            };
+
+            await updateLead(lead.id, { destinationExplorerSnapshot: nextSnapshot });
+            setSelectedLead(previous => previous?.id === lead.id
+                ? { ...previous, destinationExplorerSnapshot: nextSnapshot }
+                : previous);
+            setLeads(previous => previous.map(item => item.id === lead.id
+                ? { ...item, destinationExplorerSnapshot: nextSnapshot }
+                : item));
+            alert("Destination and route information refreshed successfully. Use “Refresh airport estimate” separately to look up the flight airports for this destination.");
+        } catch (error) {
+            console.error("Destination information refresh failed:", error);
+            alert(error.message || "Unable to refresh destination information. The previous snapshot has been preserved.");
+        } finally {
+            setRefreshingDestinationInformation(false);
+        }
+    };
+
+    const refreshLeadAirportEstimate = async () => {
+        const lead = selectedLead;
+        const snapshot = lead?.destinationExplorerSnapshot;
+        const origin = snapshot?.selectedOrigin;
+        const destination = snapshot?.selectedDestination;
+        if (!lead?.id || !origin || !destination ||
+            !Number.isFinite(Number(origin.lat)) || !Number.isFinite(Number(origin.lon)) ||
+            !Number.isFinite(Number(destination.lat)) || !Number.isFinite(Number(destination.lon))) {
+            alert("Saved origin and destination coordinates are required to refresh the airport estimate.");
+            return;
+        }
+        setRefreshingAirportEstimate(true);
+        try {
+            const [fromAirport, toAirport] = await Promise.all([
+                findNearestPassengerAirport(origin),
+                findNearestPassengerAirport(destination)
+            ]);
+            if (!fromAirport || !toAirport) {
+                throw new Error("No suitable scheduled-service airport was found for the saved origin or destination.");
+            }
+            const dLat = (toAirport.lat - fromAirport.lat) * Math.PI / 180;
+            const dLon = (toAirport.lon - fromAirport.lon) * Math.PI / 180;
+            const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(fromAirport.lat * Math.PI / 180) *
+                Math.cos(toAirport.lat * Math.PI / 180) *
+                Math.sin(dLon / 2) ** 2;
+            const km = Math.round(6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+            const airportEstimate = {
+                fromAirport,
+                toAirport,
+                km,
+                refreshedAt: new Date().toISOString(),
+                source: "OurAirports"
+            };
+            const updatedSnapshot = {
+                ...snapshot,
+                airportDistance: airportEstimate,
+                airportDistanceHistory: [
+                    ...(Array.isArray(snapshot.airportDistanceHistory) ? snapshot.airportDistanceHistory : []),
+                    ...(snapshot.airportDistance ? [snapshot.airportDistance] : [])
+                ].slice(-19)
+            };
+            await updateLead(lead.id, { destinationExplorerSnapshot: updatedSnapshot });
+            setSelectedLead(current => current?.id === lead.id
+                ? { ...current, destinationExplorerSnapshot: updatedSnapshot }
+                : current);
+        } catch (error) {
+            console.error("Lead airport estimate refresh failed:", error);
+            alert(error.message || "Unable to refresh airport estimate.");
+        } finally {
+            setRefreshingAirportEstimate(false);
+        }
+    };
+
+    // Internal Notes are acknowledged automatically when a staff member opens Lead Details.
+    // Each staff member has an independent acknowledgement stored on the Lead.
+    const currentStaffUid = auth.currentUser?.uid || userProfile?.uid || "";
+
+    const acknowledgeInternalNoteOnOpen = async (lead) => {
+        const leadId = lead?.id;
+        const noteText = String(lead?.notes || "").trim();
+        const actor = auth.currentUser;
+        const staffUid = actor?.uid || userProfile?.uid || "";
+
+        if (!leadId || !noteText || !staffUid) return;
+
+        const existingAck = lead?.internalNotesAcknowledgements?.[staffUid];
+        if (existingAck?.noteText === noteText) return;
+
+        const acknowledgement = {
+            noteText,
+            acknowledgedAtISO: new Date().toISOString(),
+            acknowledgedByUid: staffUid,
+            acknowledgedByName:
+                actor?.displayName ||
+                actor?.email ||
+                userProfile?.username ||
+                userProfile?.userName ||
+                userProfile?.displayName ||
+                userProfile?.name ||
+                "Staff member"
+        };
+
+        // Update the UI immediately; persist the per-staff acknowledgement in the background.
+        const applyAcknowledgement = (item) => ({
+            ...item,
+            internalNotesAcknowledgements: {
+                ...(item.internalNotesAcknowledgements || {}),
+                [staffUid]: acknowledgement
+            }
+        });
+
+        setLeads(previous => previous.map(item =>
+            item.id === leadId ? applyAcknowledgement(item) : item
+        ));
+        setSelectedLead(previous =>
+            previous?.id === leadId ? applyAcknowledgement(previous) : previous
+        );
+
+        try {
+            await updateLead(leadId, {
+                [`internalNotesAcknowledgements.${staffUid}`]: acknowledgement
+            });
+        } catch (ackError) {
+            console.error("Unable to acknowledge Internal Notes on Lead open:", ackError);
+            // Restore the unread state if persistence failed so the staff member
+            // is prompted again on the next opening.
+            setLeads(previous => previous.map(item => {
+                if (item.id !== leadId) return item;
+                const nextAcks = { ...(item.internalNotesAcknowledgements || {}) };
+                if (existingAck) nextAcks[staffUid] = existingAck;
+                else delete nextAcks[staffUid];
+                return { ...item, internalNotesAcknowledgements: nextAcks };
+            }));
+        }
+    };
 
     const getAIProposalStorageKey = leadId =>
     leadId
@@ -3675,9 +3937,10 @@ const [showAIWhatsAppEditor, setShowAIWhatsAppEditor] = useState(false);
 const [clientLinkLoading, setClientLinkLoading] =
     useState(false);
 
-    const [clients, setClients] = useState([]);
-    
+const [pendingClientLink, setPendingClientLink] = useState(null);
 
+    const [clients, setClients] = useState([]);
+    const [serviceRecords, setServiceRecords] = useState([]);
 
     const clientMap = Object.fromEntries(
     clients
@@ -3730,6 +3993,24 @@ const [clientLinkLoading, setClientLinkLoading] =
 }, []);
 
 
+useEffect(() => {
+    let active = true;
+
+    async function loadClientServiceRecords() {
+        try {
+            const records = await getAllServiceRecords();
+            if (active) setServiceRecords(Array.isArray(records) ? records : []);
+        } catch (error) {
+            console.error("Failed to load Client service records:", error);
+            if (active) setServiceRecords([]);
+        }
+    }
+
+    loadClientServiceRecords();
+    return () => { active = false; };
+}, []);
+
+
 
 useEffect(() => {
     let active = true;
@@ -3767,6 +4048,7 @@ useEffect(() => {
     }
 
     setSelectedLead(initialLead);
+    acknowledgeInternalNoteOnOpen(initialLead);
 }, [initialLead]);
 
 
@@ -4018,6 +4300,13 @@ const getQuotationForLead = (lead) => {
 
 
 useEffect(() => {
+    // While the Client linker is open, linkedClient also carries its temporary
+    // possibleClients list. Do not let this background synchronization effect
+    // overwrite that list when handleOpenClientLinker refreshes Client Master.
+    if (showClientLinker) {
+        return;
+    }
+
     if (!selectedLead || clients.length === 0) {
         return;
     }
@@ -4050,118 +4339,243 @@ useEffect(() => {
     "existing"
         });
     }
-}, [selectedLead, clients]);
+}, [selectedLead, clients, showClientLinker]);
 
 
 
 
 
 const findPossibleClients = (lead) => {
-    if (!lead) {
-        return [];
-    }
+    if (!lead) return [];
 
     const normalizeName = value =>
-        String(value || "")
-            .trim()
-            .replace(/\s+/g, " ")
-            .toLowerCase();
-
+        String(value || "").trim().replace(/\s+/g, " ").toLowerCase();
     const normalizeEmail = value =>
-        String(value || "")
-            .trim()
-            .toLowerCase();
-
+        String(value || "").trim().toLowerCase();
     const normalizeMobile = value =>
-        String(value || "")
-            .replace(/\D/g, "");
+        String(value || "").replace(/\D/g, "");
 
-    const leadName =
-        normalizeName(lead.name);
+    const leadName = normalizeName(lead.name);
+    const leadEmail = normalizeEmail(lead.email);
+    const leadMobile = normalizeMobile(lead.mobile);
+    const retainedClientDocId = lead.previouslyLinkedClientDocId || "";
+    const retainedClientId = lead.previouslyLinkedClientId || "";
 
-    const leadEmail =
-        normalizeEmail(lead.email);
+    const matches = clients.map(client => {
+        const clientName = normalizeName(client.clientName);
+        const clientContactPerson = normalizeName(client.contactPerson);
+        const clientEmail = normalizeEmail(client.email);
+        const clientMobile = normalizeMobile(client.mobile);
+        const matchReasons = [];
+        let matchPriority = 99;
 
-    const leadMobile =
-        normalizeMobile(lead.mobile);
+        if (leadMobile && clientMobile && leadMobile === clientMobile) {
+            matchReasons.push("Exact mobile match");
+            matchPriority = 0;
+        }
+        if (leadEmail && clientEmail && leadEmail === clientEmail) {
+            matchReasons.push("Exact email match");
+            matchPriority = Math.min(matchPriority, 1);
+        }
+        if (leadName && clientName && leadName === clientName) {
+            matchReasons.push("Exact name match — verify identity");
+            matchPriority = Math.min(matchPriority, 2);
+        }
 
-    return clients
-        .map(client => {
-            const clientName =
-                normalizeName(client.clientName);
+        const isRetainedClient =
+            (retainedClientDocId && client.id === retainedClientDocId) ||
+            (retainedClientId && client.clientId === retainedClientId);
+        if (isRetainedClient) {
+            matchReasons.push("Previously linked Client");
+            matchPriority = Math.min(matchPriority, 3);
+        }
 
-            const clientContactPerson =
-                normalizeName(client.contactPerson);
+        // Contact-person matches remain weaker suggestions; they are not
+        // treated as an exact Client-name match.
+        if (leadName && clientContactPerson && leadName === clientContactPerson && !matchReasons.includes("Exact name match — verify identity")) {
+            matchReasons.push("Possible contact-name match — verify identity");
+            matchPriority = Math.min(matchPriority, 4);
+        }
 
-            const clientEmail =
-                normalizeEmail(client.email);
+        if (!matchReasons.length) return null;
+        return { ...client, matchReasons, matchPriority };
+    }).filter(Boolean);
 
-            const clientMobile =
-                normalizeMobile(client.mobile);
-
-            const matchReasons = [];
-
-            if (
-                leadMobile &&
-                clientMobile &&
-                leadMobile === clientMobile
-            ) {
-                matchReasons.push(
-                    "Mobile number matches"
-                );
-            }
-
-            if (
-                leadEmail &&
-                clientEmail &&
-                leadEmail === clientEmail
-            ) {
-                matchReasons.push(
-                    "Email matches"
-                );
-            }
-
-            if (
-                leadName &&
-                (
-                    leadName === clientName ||
-                    leadName === clientContactPerson
-                )
-            ) {
-                matchReasons.push(
-                    "Name matches"
-                );
-            }
-
-            if (matchReasons.length === 0) {
-                return null;
-            }
-
-            return {
-                ...client,
-                matchReasons
-            };
-        })
-        .filter(Boolean);
+    return matches.sort((a, b) =>
+        a.matchPriority - b.matchPriority ||
+        String(a.clientName || "").localeCompare(String(b.clientName || ""))
+    );
 };
 
 
+const handleOpenClientLinker = async () => {
+    if (!selectedLead) return;
 
-const handleOpenClientLinker = () => {
-    if (!selectedLead) {
-        return;
+    try {
+        // Always match against the latest Client Master records.
+        const latestClients = await getClients();
+        const indexedMobileClient = selectedLead.mobile
+            ? await getClientByMobile(selectedLead.mobile)
+            : null;
+        const completeClients = indexedMobileClient &&
+            !latestClients.some(client => client.id === indexedMobileClient.id)
+            ? [indexedMobileClient, ...latestClients]
+            : latestClients;
+        setClients(completeClients);
+
+        // Use the same priority rules for every entry point. Exact email and
+        // exact full-name matches are suggestions requiring explicit staff
+        // confirmation; neither triggers automatic linking.
+        const normalizeName = value =>
+            String(value || "").trim().replace(/\s+/g, " ").toLowerCase();
+        const normalizeEmail = value =>
+            String(value || "").trim().toLowerCase();
+        const normalizeMobile = value =>
+            String(value || "").replace(/\D/g, "");
+
+        const leadName = normalizeName(selectedLead.name);
+        const leadEmail = normalizeEmail(selectedLead.email);
+        const leadMobile = normalizeMobile(selectedLead.mobile);
+        const retainedDocId = selectedLead.previouslyLinkedClientDocId || "";
+        const retainedClientId = selectedLead.previouslyLinkedClientId || "";
+
+        const possibleClients = completeClients.map(client => {
+            const reasons = [];
+            const clientMobile = normalizeMobile(client.mobile);
+            const clientEmail = normalizeEmail(client.email);
+            const clientName = normalizeName(client.clientName);
+            const contactName = normalizeName(client.contactPerson);
+            let matchPriority = 99;
+
+            if (leadMobile && clientMobile && leadMobile === clientMobile) {
+                reasons.push("Exact mobile match");
+                matchPriority = 0;
+            }
+            if (leadEmail && clientEmail && leadEmail === clientEmail) {
+                reasons.push("Exact email match");
+                matchPriority = Math.min(matchPriority, 1);
+            }
+            if (leadName && clientName && leadName === clientName) {
+                reasons.push("Exact name match — verify identity");
+                matchPriority = Math.min(matchPriority, 2);
+            }
+
+            const retained =
+                (retainedDocId && client.id === retainedDocId) ||
+                (retainedClientId && client.clientId === retainedClientId);
+            if (retained) {
+                reasons.push("Previously linked Client");
+                matchPriority = Math.min(matchPriority, 3);
+            }
+
+            if (leadName && contactName && leadName === contactName && !reasons.some(reason => reason.startsWith("Exact name match"))) {
+                reasons.push("Possible contact-name match — verify identity");
+                matchPriority = Math.min(matchPriority, 4);
+            }
+
+            return reasons.length
+                ? { ...client, matchReasons: reasons, matchPriority }
+                : null;
+        }).filter(Boolean).sort((a, b) =>
+            a.matchPriority - b.matchPriority ||
+            String(a.clientName || "").localeCompare(String(b.clientName || ""))
+        );
+
+        setPendingClientLink(null);
+        setLinkedClient(previous => ({ ...(previous || {}), possibleClients }));
+        setShowClientLinker(true);
+    } catch (error) {
+        console.error("Unable to load Client Master matches:", error);
+        alert(`Unable to load existing clients: ${error?.message || error}`);
     }
+};
 
-    const possibleClients =
-        findPossibleClients(selectedLead);
 
-    setLinkedClient({
-        possibleClients
-    });
+const handleConfirmExistingClientLink = async (client, mobileChoice = "unchanged") => {
+    if (!selectedLead || !client) return;
 
-    
+    try {
+        let resolvedMobile = client.mobile || selectedLead.mobile || "";
 
-    setShowClientLinker(true);
+        if (mobileChoice === "lead") {
+            resolvedMobile = selectedLead.mobile || "";
+            const currentUser = auth.currentUser;
+            const actorUid = currentUser?.uid || userProfile?.uid || "";
+            const actorUsername = userProfile?.username || userProfile?.userName ||
+                userProfile?.staffUsername || userProfile?.loginUsername ||
+                currentUser?.displayName || currentUser?.email || "";
+            const actorRole = userProfile?.role || "unknown";
+
+            if (!actorUid || !actorUsername || actorRole === "unknown") {
+                alert("Unable to verify your staff identity. Please log in again and retry.");
+                return;
+            }
+
+            const { matchReasons, ...clientData } = client;
+            await updateClient(
+                client.id,
+                { ...clientData, mobile: resolvedMobile },
+                {
+                    uid: actorUid,
+                    username: actorUsername,
+                    role: actorRole,
+                    reason: "Mobile number reconciled while linking an existing Client to a Lead"
+                }
+            );
+        } else if (mobileChoice === "client") {
+            resolvedMobile = client.mobile || "";
+            await updateLead(selectedLead.id, { mobile: resolvedMobile });
+        }
+
+        const conversion = await recordLeadClientConversion(
+            { ...selectedLead, mobile: resolvedMobile },
+            client,
+            "existing"
+        );
+
+        const refreshedClients = await getClients();
+        setClients(refreshedClients);
+        const savedClient = refreshedClients.find(item => item.id === client.id) || {
+            ...client,
+            mobile: resolvedMobile
+        };
+
+        const leadPatch = {
+            mobile: resolvedMobile,
+            clientId: savedClient.clientId,
+            clientDocId: savedClient.id,
+            clientRelationshipType: "existing",
+            ...(conversion.isRelink ? {
+                clientRelinkedAtISO: conversion.convertedAtISO,
+                clientRelinkedByUid: conversion.actorUid,
+                clientRelinkedByName: conversion.actorName,
+                previouslyLinkedClientId: null,
+                previouslyLinkedClientDocId: null,
+                previouslyLinkedClientRelationshipType: null,
+                temporarilyUnlinkedFromClientAtISO: null
+            } : {
+                convertedAt: conversion.convertedAtISO,
+                convertedAtISO: conversion.convertedAtISO,
+                clientConvertedAt: conversion.convertedAtISO,
+                clientConvertedAtISO: conversion.convertedAtISO
+            })
+        };
+
+        setLeads(previous => previous.map(lead =>
+            lead.id === selectedLead.id ? { ...lead, ...leadPatch } : lead
+        ));
+        setSelectedLead(previous => previous ? { ...previous, ...leadPatch } : previous);
+        setLinkedClient({
+            client: { ...savedClient, mobile: resolvedMobile },
+            possibleClients: [],
+            relationshipType: "existing"
+        });
+        setPendingClientLink(null);
+        setShowClientLinker(false);
+    } catch (error) {
+        console.error("Failed to link existing client:", error);
+        alert("Unable to link existing client. Please try again.");
+    }
 };
 
 
@@ -4364,19 +4778,38 @@ const handleOpenClientLinker = () => {
 
     ...formData,
 
+    destinationExplorerSnapshot: destinationExplorerSnapshot
+        ? { ...destinationExplorerSnapshot, capturedAt: new Date().toISOString() }
+        : null,
+
     createdBy:
         userProfile?.uid ||
+        auth.currentUser?.uid ||
+        "",
+
+    createdByUsername:
+        userProfile?.username ||
+        userProfile?.userName ||
+        userProfile?.staffUsername ||
+        userProfile?.loginUsername ||
         "",
 
     createdByName:
         userProfile?.username ||
+        userProfile?.userName ||
+        userProfile?.staffUsername ||
+        userProfile?.loginUsername ||
         userProfile?.displayName ||
+        userProfile?.name ||
         userProfile?.email ||
-        ""
+        auth.currentUser?.displayName ||
+        auth.currentUser?.email ||
+        (String(userProfile?.role || "").toLowerCase() === "admin" ? "Admin" : "Original user unavailable")
 
 });
 
             resetForm();
+            setDestinationExplorerSnapshot(null);
 
             setShowForm(false);
 
@@ -4433,19 +4866,77 @@ const handleOpenClientLinker = () => {
             id,
             createdAt,
             updatedAt,
-            name,
-            mobile,
-            email,
             ...updates
         } = editingLead;
 
+        const previousLeadStatus = String(selectedLead?.status || "New").trim();
+        const isConvertedClient = isConvertedToClientLead(selectedLead);
+        const nextSelectedValue = String(
+            isConvertedClient && editingLead.followUpStatus === "Service Completed"
+                ? "Service Completed"
+                : (editingLead.status || "New")
+        ).trim();
+        const isServiceCompletedForClient =
+            isConvertedClient && nextSelectedValue === "Service Completed";
+        const previousFollowUpOutcome = String(selectedLead?.followUpStatus || "").trim();
+        const followUpStatusChanged = isServiceCompletedForClient
+            ? previousFollowUpOutcome !== "Service Completed"
+            : previousLeadStatus !== nextSelectedValue;
+        const nextLeadStatus = isServiceCompletedForClient
+            ? previousLeadStatus
+            : nextSelectedValue;
+        const currentUser = auth.currentUser;
+        const isServiceCompleted = isServiceCompletedForClient ||
+            (!isConvertedClient && ["Service Completed", "Tour Completed"].includes(nextSelectedValue));
+        const serviceCompletedAtISO =
+            followUpStatusChanged && isServiceCompleted ? new Date().toISOString() : null;
+        // Prefer the authenticated account identity over generic profile labels.
+        const actorName = currentUser?.email ||
+            userProfile?.email ||
+            (userProfile?.displayName && !["staff member", "staff", "user", "unknown"].includes(String(userProfile.displayName).trim().toLowerCase()) ? userProfile.displayName : "") ||
+            (userProfile?.username && !["staff member", "staff", "user", "unknown"].includes(String(userProfile.username).trim().toLowerCase()) ? userProfile.username : "") ||
+            currentUser?.displayName || "Staff member";
+        const actorUid = currentUser?.uid || userProfile?.uid || "";
+        // Record the actual successful Edit Lead save time separately from
+        // createdAt. This timestamp drives the "Last Saved Update" display.
+        const leadUpdatedAtISO = new Date().toISOString();
+
+        // Persist the real completion timestamp and actor on the Lead in the
+        // same write as the status transition. Backfill must never guess these
+        // values from the general updatedAt field.
         await updateLead(id, {
             ...updates,
-            adults:
-                Number(editingLead.adults || 0),
-            children:
-                Number(editingLead.children || 0)
+            updatedAt: leadUpdatedAtISO,
+            status: nextLeadStatus,
+            followUpStatus: isServiceCompletedForClient ? "Service Completed" : "",
+            adults: Number(editingLead.adults || 0),
+            children: Number(editingLead.children || 0),
+            ...(serviceCompletedAtISO ? {
+                serviceCompletedAtISO,
+                serviceCompletedAt: serviceCompletedAtISO,
+                serviceCompletedByUid: actorUid,
+                serviceCompletedByName: actorName
+            } : {})
         });
+
+        if (followUpStatusChanged) {
+            const previousValue = isServiceCompletedForClient
+                ? (previousFollowUpOutcome || (previousLeadStatus === "Confirmed" ? "Confirmed" : "Follow-up pending"))
+                : previousLeadStatus;
+            const newValue = isServiceCompletedForClient ? "Service Completed" : nextSelectedValue;
+            await appendLeadLifecycleEvent(id, {
+                eventType: isServiceCompleted ? "service_completed" : "follow_up_status_changed",
+                title: isServiceCompleted ? "Service Completed" : "Lead Progress Updated",
+                details: isServiceCompleted
+                    ? "Service Completed was recorded as the follow-up outcome for a converted Client. The Lead status remains Converted to Client."
+                    : `Lead progress changed from ${previousValue} to ${newValue} in Edit Lead.`,
+                previousValue,
+                newValue,
+                actorUid,
+                actorName,
+                ...(serviceCompletedAtISO ? { occurredAt: serviceCompletedAtISO } : {})
+            });
+        }
 
         // ------------------------------------------
         // 3. REFRESH LEADS
@@ -4459,13 +4950,16 @@ const handleOpenClientLinker = () => {
 
         setSelectedLead({
             ...editingLead,
-            adults:
-                Number(editingLead.adults || 0),
-            children:
-                Number(editingLead.children || 0)
+            updatedAt: leadUpdatedAtISO,
+            status: nextLeadStatus,
+            followUpStatus: isServiceCompletedForClient ? "Service Completed" : "",
+            adults: Number(editingLead.adults || 0),
+            children: Number(editingLead.children || 0)
         });
 
-        setEditingLead(null);
+        // Do not surface a newly edited note immediately after Save.
+        // It becomes eligible for alert on the next Lead Details opening.
+                setEditingLead(null);
 
     } catch (err) {
 
@@ -4572,7 +5066,7 @@ const handleDeleteLead = async (lead) => {
         ) {
             setSelectedLead(null);
             setEditingLead(null);
-        }
+                }
 
     } catch (error) {
 
@@ -4621,7 +5115,20 @@ const getFollowUpStatus = (dateValue) => {
     return "upcoming";
 };
 
+const isFollowUpExemptStatus = (status) =>
+    status === "Confirmed" || status === "Service Completed" || status === "Tour Completed";
 
+const isLeadFollowUpExempt = (lead) =>
+    isFollowUpExemptStatus(lead?.status) || (isConvertedToClientLead(lead) && isServiceCompletedFollowUp(lead));
+
+const getFollowUpDisplayLabel = (lead) => {
+    if (lead?.followUpStatus === "Service Completed") return "Service Completed";
+    if (lead?.status === "Confirmed") return "Confirmed";
+    if (lead?.status === "Service Completed" || lead?.status === "Tour Completed") return "Service Completed";
+    return lead?.nextFollowUp
+        ? formatLeadDateDisplay(lead.nextFollowUp)
+        : "Set date";
+};
 
 
     const filteredLeads = leads.filter(lead => {
@@ -4649,14 +5156,45 @@ const getFollowUpStatus = (dateValue) => {
         sourceFilter === "All" ||
         lead.source === sourceFilter;
 
+    // Normalize legacy status values for consistent matching.
+    const normalizedLeadStatus = String(
+        lead.status === "Tour Completed" ? "Service Completed" : (lead.status || "New")
+    ).trim().toLowerCase();
+
+    // Conversion and service completion are independent dimensions:
+    // a converted Client may also have a manually selected Service Completed
+    // follow-up outcome, so both filters must be able to include that record.
+    const isConvertedForStatusFilter =
+        Boolean(lead.clientId || lead.clientDocId);
+
+    const hasServiceCompletedOutcome =
+        isServiceCompletedFollowUp(lead) ||
+        normalizedLeadStatus === "service completed";
+
+    const normalizedStatusFilter = String(statusFilter || "All").trim().toLowerCase();
+    const hasInternalNote = Boolean(String(lead.notes || "").trim());
+
     const matchesStatus =
-        statusFilter === "All" ||
-        lead.status === statusFilter;
+        normalizedStatusFilter === "all" ||
+        (normalizedStatusFilter === "note" && hasInternalNote) ||
+        (normalizedStatusFilter === "converted to client" && isConvertedForStatusFilter) ||
+        (normalizedStatusFilter === "service completed" && hasServiceCompletedOutcome) ||
+        (
+            normalizedStatusFilter !== "converted to client" &&
+            normalizedStatusFilter !== "service completed" &&
+            !isConvertedForStatusFilter &&
+            normalizedLeadStatus === normalizedStatusFilter
+        );
+
+    const matchesDestination =
+        destinationFilter === "All" ||
+        String(lead.destination || "").trim().toLowerCase() ===
+            destinationFilter.trim().toLowerCase();
 
     const followUpStatus =
-        getFollowUpStatus(
-            lead.nextFollowUp
-        );
+        isLeadFollowUpExempt(lead)
+            ? "none"
+            : getFollowUpStatus(lead.nextFollowUp);
 
     const matchesFollowUp =
         followUpFilter === "All" ||
@@ -4673,6 +5211,7 @@ const getFollowUpStatus = (dateValue) => {
         matchesSearch &&
         matchesSource &&
         matchesStatus &&
+        matchesDestination &&
         matchesFollowUp
     );
 });
@@ -4714,70 +5253,40 @@ const getFollowUpStatus = (dateValue) => {
         justifyContent: "space-between",
         gap: "20px",
         marginBottom: "16px",
+        padding: "18px 22px",
+        minHeight: "82px",
+        borderRadius: "14px",
+        background: "linear-gradient(108deg, #063b53 0%, #087e8b 42%, #36c5c0 68%, #e8fbf8 100%)",
+        boxShadow: "0 5px 16px rgba(8, 91, 112, .16)",
+        boxSizing: "border-box",
         flexWrap: "wrap"
     }}
 >
-    <div
-        style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "12px"
-        }}
-    >
-
-
-        <div>
-
-            <h1
-                style={{
-                    margin: 0,
-                    fontSize: "23px",
-                    fontWeight: 700,
-                    color: "#172033"
-                }}
-            >
+    <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+        <div style={{
+            width: "52px", height: "52px", borderRadius: "12px",
+            display: "flex", alignItems: "center", justifyContent: "center",
+            background: "linear-gradient(145deg, rgba(28,190,199,.42), rgba(4,91,119,.72))",
+            border: "1px solid rgba(220,255,255,.58)",
+            boxShadow: "inset 0 1px 0 rgba(255,255,255,.22), 0 3px 10px rgba(0,25,45,.18)",
+            color: "#ffffff", flexShrink: 0
+        }}>
+            <svg width="31" height="31" viewBox="0 0 32 32" aria-hidden="true" style={{ display: "block" }}>
+                <circle cx="12" cy="10" r="5" fill="#ffffff" />
+                <circle cx="23" cy="12" r="4" fill="#ffffff" opacity=".96" />
+                <path d="M2.5 27c.3-5.4 4.1-9 9.5-9s9.2 3.6 9.5 9v1H2.5z" fill="#ffffff" />
+                <path d="M19.5 19.2c1-.8 2.2-1.2 3.6-1.2 4 0 6.4 2.8 6.4 7v1h-6.7c-.2-2.7-1.3-5-3.3-6.8z" fill="#ffffff" opacity=".96" />
+            </svg>
+        </div>
+        <div style={{ borderLeft: "2px solid rgba(255,255,255,.65)", paddingLeft: "16px" }}>
+            <h1 style={{ margin: 0, fontSize: "23px", fontWeight: 850, color: "#ffffff", letterSpacing: "-.35px" }}>
                 Lead Management
             </h1>
-
-            <p
-                style={{
-                    margin: "5px 0 0",
-                    fontSize: "13px",
-                    color: "#64748b"
-                }}
-            >
+            <p style={{ margin: "5px 0 0", fontSize: "13px", fontWeight: 700, color: "#fff2a8" }}>
                 Central record of Orbitz business enquiries.
             </p>
-
         </div>
-
     </div>
-
-
-    <button
-        type="button"
-        onClick={() => {
-
-            setError("");
-
-            resetForm();
-
-            setShowForm(true);
-
-        }}
-        style={{
-            background: "#0f766e",
-            color: "#fff",
-            border: "none",
-            borderRadius: "8px",
-            padding: "10px 18px",
-            cursor: "pointer",
-            fontWeight: 700,
-            fontSize: "13px"
-        }}
-    >
-        + New Lead
-    </button>
 
 </div>
 
@@ -4809,9 +5318,20 @@ const getFollowUpStatus = (dateValue) => {
            {/* NEW LEAD FORM */}
 
 {showForm && (
+    <div className="orbitz-lead-workspace-overlay orbitz-lead-create-workspace">
+      <div className="orbitz-lead-workspace-topline">
+        <div>
+          <div className="orbitz-lead-breadcrumb">Lead Management <span>›</span> Leads <span>›</span> <strong>New Lead</strong></div>
+          <h1 className="orbitz-new-lead-heading"><span className="orbitz-new-lead-heading-icon" aria-hidden="true">✈</span><span>New Lead</span></h1>
+          <p>Create and organize a new customer enquiry.</p>
+        </div>
+        <button type="button" className="orbitz-lead-workspace-back" onClick={() => { setShowForm(false); setError(""); }}>← Back to Leads</button>
+      </div>
+      <div className="orbitz-lead-workspace-content">
     <LeadForm
         formData={formData}
         setFormData={setFormData}
+        onDestinationSnapshotChange={setDestinationExplorerSnapshot}
         handleChange={handleChange}
         handleCreateLead={handleCreateLead}
         saving={saving}
@@ -4821,25 +5341,210 @@ const getFollowUpStatus = (dateValue) => {
         }}
         cardStyle={cardStyle}
     />
+      </div>
+    </div>
 )}
 
 
             {/* LEAD LIST */}
 
+            <style>{`
+                /* Only the Lead Grid search/filter toolbar remains visible while the page scrolls. */
+                .orbitz-lead-grid-filter-sticky{position:sticky;top:var(--orbitz-module-topbar-height,72px);z-index:80;background:#fbfdff!important;box-shadow:0 5px 12px rgba(16,55,75,.08);}
+                /* Give each of the five search/filter controls a crisp, consistent outline. */
+                .orbitz-lead-grid-filter-sticky>input,
+                .orbitz-lead-grid-filter-sticky>div{box-sizing:border-box;border:1px solid #8daab8!important;border-radius:9px!important;background-color:#fff!important;}
+                .orbitz-lead-grid-filter-sticky>input:hover,
+                .orbitz-lead-grid-filter-sticky>div:hover{border-color:#648b9c!important;}
+                .orbitz-lead-grid-filter-sticky>input:focus,
+                .orbitz-lead-grid-filter-sticky>div:focus-within{outline:none;border-color:#078b91!important;box-shadow:0 0 0 2px rgba(8,139,145,.12);}
+                @media(max-width:760px){.orbitz-lead-grid-filter-sticky{top:var(--orbitz-module-topbar-height,108px)}}
+                .orbitz-lead-edit-grid{max-width:1420px;margin:0 auto;padding:26px;background:#fff;border:1px solid #d8e6eb;border-radius:16px;box-shadow:0 8px 26px rgba(18,58,78,.07);gap:18px 22px!important}.orbitz-lead-edit-grid>div{padding:13px 14px;background:#f8fbfc;border:1px solid #e1ebef;border-radius:11px;min-width:0}.orbitz-lead-edit-grid input,.orbitz-lead-edit-grid select,.orbitz-lead-edit-grid textarea{min-height:42px;border-radius:8px!important;border:1px solid #cbdde4!important;background:#fff!important}.orbitz-lead-edit-grid input:focus,.orbitz-lead-edit-grid select:focus,.orbitz-lead-edit-grid textarea:focus{outline:none;border-color:#078b91!important;box-shadow:0 0 0 3px rgba(8,145,145,.12)}
+                .orbitz-lead-workspace-overlay{position:fixed;top:var(--orbitz-module-topbar-height,72px);left:0;right:0;bottom:0;z-index:1100;background:linear-gradient(145deg,#f3f8fa 0%,#edf4f7 52%,#e8f5f3 100%);overflow-y:auto;padding:28px clamp(18px,3vw,48px) 36px;box-sizing:border-box}.orbitz-lead-workspace-topline{max-width:1480px;margin:0 auto 20px;display:flex;justify-content:space-between;align-items:center;gap:20px;padding:5px 2px 18px;border-bottom:1px solid #d5e4e9}.orbitz-lead-breadcrumb{font-size:11px;color:#6c8290;font-weight:700;letter-spacing:.2px}.orbitz-lead-breadcrumb span{padding:0 7px;color:#a2b5bf}.orbitz-lead-breadcrumb strong{color:#087c70}.orbitz-new-lead-heading{display:flex!important;align-items:center;gap:12px!important;margin:9px 0 3px!important;color:#153b50!important;font-size:28px!important;font-weight:900!important;letter-spacing:-.65px!important}.orbitz-new-lead-heading-icon{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;border-radius:13px;background:linear-gradient(135deg,#087e8b 0%,#07506b 100%);color:#fff;font-size:21px;box-shadow:0 5px 13px rgba(7,82,105,.24);border:1px solid rgba(255,255,255,.72)}.orbitz-lead-workspace-topline h1{margin:9px 0 3px;color:#153b50;font-size:27px;font-weight:850;letter-spacing:-.6px}.orbitz-lead-workspace-topline p{margin:0;color:#6a8290;font-size:13px}.orbitz-lead-workspace-back{border:1px solid #c7d9e0;background:#fff;color:#31586b;padding:10px 15px;border-radius:9px;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 2px 6px rgba(16,55,75,.05)}.orbitz-lead-workspace-content{max-width:1480px;margin:0 auto}.orbitz-lead-create-workspace .orbitz-lead-form-shell{margin:0;border-radius:16px;box-shadow:0 12px 32px rgba(16,58,76,.09)}.orbitz-lead-create-workspace .orbitz-lead-form-heading{display:none}.orbitz-lead-create-workspace .orbitz-lead-form-body{padding:26px}.orbitz-lead-create-workspace .orbitz-lead-form-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}.orbitz-lead-create-workspace .orbitz-lead-form-actions{position:sticky;bottom:-26px;background:rgba(255,255,255,.96);backdrop-filter:blur(12px);margin:24px -26px -26px;padding:16px 26px;border-top:1px solid #dce9ed;z-index:4}.orbitz-lead-new-action{appearance:none;border:0;border-radius:0;background:transparent;color:#087b62;padding:9px 3px 8px;font-size:14px;font-weight:850;letter-spacing:.1px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;position:relative;box-shadow:none;transition:color .18s ease,transform .18s ease;white-space:nowrap}.orbitz-lead-new-action::after{content:"";position:absolute;left:0;right:0;bottom:1px;height:2px;background:linear-gradient(90deg,#087b62,#35c5a0);transform:scaleX(.42);transform-origin:left;transition:transform .2s ease}.orbitz-lead-new-action:hover{color:#045b49;transform:translateY(-1px)}.orbitz-lead-new-action:hover::after,.orbitz-lead-new-action:focus-visible::after{transform:scaleX(1)}.orbitz-lead-new-action:focus-visible{outline:2px solid #0d9488;outline-offset:5px}
+                .lead-table-scroll { width:100%; overflow:visible !important; }
+                .lead-table-grid { width:100%; box-sizing:border-box; }
+                .lead-table-header { display:none !important; }
+                .lead-card-list { width:100%; min-width:0 !important; box-sizing:border-box; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; padding:14px; background:linear-gradient(180deg,#f5fbfd 0%,#f8fafc 100%); align-items:stretch; }
+                .lead-table-row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; align-items:stretch; min-width:0; padding:10px; border:1px solid #b8cfd8; border-top:3px solid var(--lead-source-accent,#80cbc4); border-radius:15px; background:#fff; box-shadow:0 3px 12px rgba(18,57,78,.065); transition:box-shadow .16s ease,border-color .16s ease,transform .16s ease; position:relative; overflow:visible; }
+                .lead-table-row::after { content:none !important; display:none !important; }
+
+                .lead-table-row > div:nth-child(3) { position:relative; z-index:1; padding-top:23px !important; }
+                .lead-table-row > div:nth-child(3)::before { color:#eafff5 !important; font-size:9px !important; font-weight:950 !important; letter-spacing:.7px !important; text-shadow:0 1px 2px rgba(0,35,24,.55); }
+                .lead-table-row > div:nth-child(3) { color:#ffffff !important; }
+                .lead-table-row > div:nth-child(3) > * { color:#ffffff; }
+                /* NOTE star is anchored to the Lead card itself, not the first grid cell. */
+                .lead-table-row > .orbitz-lead-note-star {
+                    position:absolute !important;
+                    top:-14px !important;
+                    right:-13px !important;
+                    left:auto !important;
+                    bottom:auto !important;
+                    z-index:20 !important;
+                    width:54px !important;
+                    height:52px !important;
+                    min-width:54px !important;
+                    padding:0 !important;
+                    margin:0 !important;
+                    display:block !important;
+                    overflow:visible !important;
+                    border:0 !important;
+                    border-radius:0 !important;
+                    background:transparent !important;
+                    clip-path:none !important;
+                    box-shadow:none !important;
+                    filter:none;
+                    pointer-events:auto;
+                    cursor:pointer;
+                    transform-origin:50% 50%;
+                }
+                .lead-table-row > .orbitz-lead-note-star .orbitz-lead-note-preview {
+                    position:absolute;
+                    top:42px;
+                    right:8px;
+                    width:min(300px,calc(100vw - 48px));
+                    max-height:220px;
+                    overflow:auto;
+                    padding:12px 14px;
+                    box-sizing:border-box;
+                    border:1px solid rgba(20,67,88,.18);
+                    border-radius:11px;
+                    background:rgba(255,255,255,.98);
+                    color:#17384b !important;
+                    box-shadow:0 12px 30px rgba(10,39,57,.22);
+                    clip-path:none;
+                    z-index:80;
+                    text-align:left;
+                    white-space:normal;
+                    font-size:11px;
+                    line-height:1.5;
+                    font-weight:600;
+                    letter-spacing:0;
+                    text-shadow:none;
+                    transform:none;
+                }
+                .orbitz-lead-note-preview-title { color:#087b70; font-size:10px; font-weight:900; letter-spacing:.45px; text-transform:uppercase; margin-bottom:6px; }
+                .orbitz-lead-note-preview-body { color:#29495b; overflow-wrap:anywhere; white-space:pre-wrap; }
+                .orbitz-lead-note-star:focus-visible { outline:2px solid #0d9488; outline-offset:3px; }
+                .lead-table-row > .orbitz-lead-note-star::before {
+                    content:"";
+                    position:absolute;
+                    inset:5px;
+                    clip-path:polygon(50% 0%,62% 27%,91% 17%,78% 45%,100% 62%,70% 68%,67% 100%,50% 80%,31% 100%,29% 69%,0% 61%,22% 43%,10% 15%,40% 27%);
+                    background:linear-gradient(145deg,#68758f 0%,#35445f 100%);
+                    filter:drop-shadow(0 3px 4px rgba(35,48,73,.30));
+                }
+                .lead-table-row > .orbitz-lead-note-star span {
+                    position:absolute !important;
+                    inset:0 !important;
+                    z-index:2 !important;
+                    display:flex !important;
+                    align-items:center !important;
+                    justify-content:center !important;
+                    width:100% !important;
+                    height:100% !important;
+                    padding:0 !important;
+                    margin:0 !important;
+                    color:#fff !important;
+                    font-size:9px !important;
+                    font-weight:950 !important;
+                    letter-spacing:.2px !important;
+                    line-height:1 !important;
+                    text-align:center !important;
+                    text-shadow:0 1px 2px rgba(12,22,42,.75) !important;
+                    transform:translateY(1px) !important;
+                    white-space:nowrap !important;
+                }
+                .lead-table-row > .orbitz-lead-note-star.is-read {
+                    background:transparent !important;
+                    filter:none !important;
+                }
+                .lead-table-row > .orbitz-lead-note-star.is-read::before {
+                    background:linear-gradient(145deg,#17294b 0%,#030b1c 100%);
+                }
+                .lead-table-row > .orbitz-lead-note-star.is-empty {
+                    visibility:hidden !important;
+                    animation:none !important;
+                }
+                .lead-table-row > .orbitz-lead-note-star.is-unread {
+                    background:transparent !important;
+                    filter:none !important;
+                    animation:orbitzLeadNoteAdPulse 1.35s cubic-bezier(.45,0,.2,1) infinite;
+                }
+                .lead-table-row > .orbitz-lead-note-star.is-unread::before {
+                    background:linear-gradient(145deg,#ff5578 0%,#e3264f 52%,#9f1239 100%);
+                }
+                @keyframes orbitzLeadNoteAdPulse {
+                    0%,100% {
+                        transform:scale(.58) rotate(-8deg);
+                        filter:drop-shadow(0 1px 2px rgba(30,40,60,.18));
+                    }
+                    38% {
+                        transform:scale(1.16) rotate(5deg);
+                        filter:drop-shadow(0 0 11px rgba(227,38,79,.82));
+                    }
+                    58% { transform:scale(1.04) rotate(-2deg); }
+                    76% { transform:scale(1.12) rotate(2deg); }
+                }
+                @media (prefers-reduced-motion:reduce) {
+                    .lead-table-row > .orbitz-lead-note-star.is-unread { animation:none; }
+                }
+
+                .lead-table-row:hover { border-color:#20c982; box-shadow:0 7px 18px rgba(18,77,99,.12); transform:translateY(-1px); }
+                .lead-table-row > div { position:relative; min-width:0; box-sizing:border-box; padding:21px 8px 8px !important; border:1px solid transparent; border-radius:9px; overflow-wrap:anywhere; text-align:left !important; color:#12364f; font-size:11px; font-weight:750; }
+                .lead-table-row > div:nth-child(3) { background:#eaf5fa; border-color:#d8eaf2; }
+                .lead-table-row > div:nth-child(4) { background:#e5f5f2; border-color:#d1ece6; }
+                .lead-table-row > div:nth-child(5) { background:#f0edff; border-color:#e4defc; }
+                .lead-table-row > div:nth-child(6) { background:#e8f3fb; border-color:#d8e9f5; }
+                .lead-table-row > div:nth-child(7) { background:#e8f0ff; border-color:#d8e4fb; }
+                .lead-table-row > div:nth-child(8) { background:#e8f7ef; border-color:#d5eee0; }
+                .lead-table-row > div:nth-child(9) { background:#edf4f6; border-color:#dce8eb; }
+                .lead-table-row > div::before { position:absolute; top:7px; left:8px; color:#668092; font-size:8px; font-weight:850; letter-spacing:.45px; text-transform:uppercase; line-height:1; }
+                .lead-table-row > div:nth-child(2)::before { content:"SOURCE"; }
+                .lead-table-row > div:nth-child(3)::before { content:"NAME"; }
+                .lead-table-row > div:nth-child(4)::before { content:"MOBILE"; }
+                .lead-table-row > div:nth-child(5)::before { content:"DESTINATION"; }
+                .lead-table-row > div:nth-child(6)::before { content:"TRAVEL"; }
+                .lead-table-row > div:nth-child(7)::before { content:"STATUS"; }
+                .lead-table-row > div:nth-child(8)::before { content:"CREATED & FOLLOW-UP"; }
+                .lead-table-row > div:nth-child(9)::before { content:"ASSIGNED TO"; }
+                .lead-table-row > div:nth-child(7), .lead-table-row > div:nth-child(8) { display:flex; flex-direction:column; align-items:flex-start !important; justify-content:flex-start !important; gap:4px; }
+                .lead-table-row > div:nth-child(7) span, .lead-table-row > div:nth-child(8) span { display:inline-flex !important; align-items:center; justify-content:flex-start !important; align-self:flex-start; max-width:100%; padding:0 !important; border:0 !important; border-radius:0 !important; background:transparent !important; box-shadow:none !important; text-align:left !important; white-space:normal !important; line-height:1.25 !important; }
+                .lead-table-row > div:nth-child(10) { grid-column:1 / -1; display:flex; align-items:center; justify-content:flex-end; gap:6px; padding:3px 8px !important; min-height:34px; background:#103b43; border:1px solid #0d333a; border-radius:8px; }
+                .lead-table-row > div:nth-child(10)::before { content:"LEAD ACTIONS"; position:static; margin-right:auto; color:#b8d8d4; font-size:8px; letter-spacing:.55px; }
+                .lead-list-heading { display:flex !important; flex-direction:row !important; align-items:center !important; justify-content:space-between !important; gap:16px !important; padding:10px 18px !important; text-align:left !important; background:linear-gradient(90deg,#f0f8fb 0%,#ffffff 72%) !important; border-top:1px solid #e1edf2; border-bottom:1px solid #e1edf2; min-height:52px; box-sizing:border-box; }.lead-list-heading-summary{display:flex;align-items:center;gap:12px;min-width:0}.lead-list-heading .orbitz-lead-new-action{margin-left:auto;flex-shrink:0;padding:8px 2px 9px;font-size:13px}.lead-list-heading .orbitz-lead-new-action::after{bottom:2px}@media(max-width:480px){.lead-list-heading{padding:9px 11px!important;gap:8px!important}.lead-list-heading-summary{gap:7px}.lead-list-heading-count{font-size:10px!important;padding:4px 6px!important}.lead-list-heading .orbitz-lead-new-action{font-size:12px}}
+                .lead-list-heading-label { font-size:17px !important; font-weight:850 !important; color:#123b55 !important; letter-spacing:-.2px; }
+                .lead-list-heading-count { display:inline-flex !important; align-items:center; padding:4px 9px !important; border-radius:7px !important; background:#e5f2f7 !important; color:#24556d !important; font-size:11px !important; font-weight:800 !important; }
+                @media (max-width:1500px) { .lead-card-list { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+                @media (max-width:900px){.orbitz-lead-create-workspace .orbitz-lead-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.orbitz-lead-workspace-topline{align-items:flex-start;flex-direction:column}}@media (max-width:760px){.orbitz-lead-workspace-overlay{top:108px}}@media (max-width:620px){.orbitz-lead-create-workspace .orbitz-lead-form-grid{grid-template-columns:minmax(0,1fr)}.orbitz-lead-workspace-overlay{padding:18px 12px 24px}.orbitz-lead-create-workspace .orbitz-lead-form-body{padding:16px}.orbitz-lead-create-workspace .orbitz-lead-form-actions{margin:20px -16px -16px;padding:14px 16px}}
+                @media (max-width:1050px) { .lead-card-list { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+                @media (max-width:620px) { .lead-card-list { grid-template-columns:minmax(0,1fr); padding:9px; gap:9px; } .lead-table-row { padding:9px; gap:7px; } }
+
+                /* New Lead full-screen scenic workspace */
+                .orbitz-lead-create-workspace{top:var(--orbitz-module-topbar-height,72px)!important;left:0!important;right:0!important;bottom:0!important;width:100vw!important;max-width:none!important;padding:24px clamp(18px,2.5vw,38px) 28px!important;overflow-y:auto!important;box-sizing:border-box!important;background-image:linear-gradient(145deg,#edf7f8 0%,#e7f3f5 52%,#e5f3ef 100%)!important;background-size:cover!important;background-position:center!important;background-attachment:scroll!important;z-index:12000!important}
+                .orbitz-lead-create-workspace .orbitz-lead-workspace-topline{max-width:none!important;width:100%!important;margin:0 0 18px!important;padding:18px 22px!important;border:1px solid rgba(255,255,255,.88)!important;border-left:5px solid #087e8b!important;border-radius:17px!important;background:linear-gradient(105deg,rgba(231,245,249,.97) 0%,rgba(220,243,239,.94) 58%,rgba(239,248,250,.94) 100%)!important;backdrop-filter:blur(14px)!important;box-shadow:0 10px 28px rgba(13,55,73,.16)!important}
+                .orbitz-lead-create-workspace .orbitz-lead-workspace-content{width:100%!important;max-width:none!important;margin:0!important}
+                .orbitz-lead-create-workspace .orbitz-lead-form-shell{width:100%!important;max-width:none!important;margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;overflow:visible!important}
+                .orbitz-lead-create-workspace .orbitz-lead-form-body{padding:0!important;background:transparent!important}
+                .orbitz-lead-create-workspace .orbitz-lead-form-actions{position:static!important;bottom:auto!important;z-index:auto!important;width:calc((100% - 18px) * .65)!important;margin:16px 0 10px!important}
+                @media(max-width:760px){.orbitz-lead-create-workspace{padding:14px 12px 20px!important}.orbitz-lead-create-workspace .orbitz-lead-workspace-topline{align-items:flex-start!important;padding:14px!important}}
+            `}</style>
+
             <div
                 style={{
                     ...cardStyle,
-                    overflow: "hidden"
+                    // Keep overflow visible so the filter toolbar can stick to the page scroll.
+                    overflow: "visible"
                 }}
             >
 
 <div
+    className="orbitz-lead-grid-filter-sticky"
     style={{
         padding: "12px 14px",
         borderBottom: "1px solid #e2e8f0",
         display: "grid",
         gridTemplateColumns:
-    "minmax(260px, 1fr) 180px 180px 180px",
+    "minmax(220px, 1.6fr) repeat(4, minmax(145px, 1fr))",
         gap: "10px",
         background: "#fbfdff",
         boxSizing: "border-box"
@@ -4856,7 +5561,7 @@ const getFollowUpStatus = (dateValue) => {
         style={fieldStyle}
     />
 
-    <select
+    <OrbitzSelect
         value={sourceFilter}
         onChange={e =>
             setSourceFilter(e.target.value)
@@ -4875,9 +5580,9 @@ const getFollowUpStatus = (dateValue) => {
                 {source}
             </option>
         ))}
-    </select>
+    </OrbitzSelect>
 
-    <select
+    <OrbitzSelect
         value={statusFilter}
         onChange={e =>
             setStatusFilter(e.target.value)
@@ -4888,6 +5593,14 @@ const getFollowUpStatus = (dateValue) => {
             All Statuses
         </option>
 
+        <option value="Converted to Client">
+            Converted to Client
+        </option>
+
+        <option value="Note">
+            Note
+        </option>
+
         {LEAD_STATUSES.map(status => (
             <option
                 key={status}
@@ -4896,9 +5609,28 @@ const getFollowUpStatus = (dateValue) => {
                 {status}
             </option>
         ))}
-    </select>
+    </OrbitzSelect>
 
-        <select
+    <OrbitzSelect
+        value={destinationFilter}
+        onChange={e => setDestinationFilter(e.target.value)}
+        style={fieldStyle}
+    >
+        <option value="All">All Destinations</option>
+        {[...new Set(
+            leads
+                .map(lead => String(lead.destination || "").trim())
+                .filter(Boolean)
+        )]
+            .sort((a, b) => a.localeCompare(b))
+            .map(destination => (
+                <option key={destination} value={destination}>
+                    {destination}
+                </option>
+            ))}
+    </OrbitzSelect>
+
+        <OrbitzSelect
         value={followUpFilter}
         onChange={e =>
             setFollowUpFilter(e.target.value)
@@ -4924,48 +5656,26 @@ const getFollowUpStatus = (dateValue) => {
         <option value="No Follow-up">
             No Follow-up
         </option>
-    </select>
+    </OrbitzSelect>
 
 </div>
 
-                <div
-                    style={{
-                        padding:
-                            "14px 16px",
-                        borderBottom:
-                            "1px solid #e2e8f0",
-                        display: "flex",
-                        justifyContent:
-                            "space-between",
-                        alignItems:
-                            "center"
-                    }}
-                >
-
-                    <div
-                        style={{
-                            fontSize: "14px",
-                            fontWeight: 700,
-                            color: "#334155"
-                        }}
-                    >
-                        Leads
+                <div className="lead-list-heading">
+                    <div className="lead-list-heading-summary">
+                        <div className="lead-list-heading-label">Leads</div>
+                        <div className="lead-list-heading-count">
+                            {filteredLeads.length} of {leads.length} lead{leads.length === 1 ? "" : "s"}
+                        </div>
                     </div>
-
-                    <div
-                        style={{
-                            fontSize: "12px",
-                            color: "#64748b"
-                        }}
+                    <button
+                        type="button"
+                        onClick={() => { setError(""); resetForm(); setDestinationExplorerSnapshot(null); setShowForm(true); }}
+                        className="orbitz-lead-new-action"
+                        aria-label="Create a new lead"
                     >
-                       {filteredLeads.length} of {leads.length} lead
-{leads.length === 1
-    ? ""
-    : "s"}
-                    </div>
-
+                        <span aria-hidden="true">＋</span> New Lead
+                    </button>
                 </div>
-
 
                 {loading ? (
 
@@ -5000,67 +5710,33 @@ const getFollowUpStatus = (dateValue) => {
 
                 ) : (
 
-                    <div
-                        style={{
-                            overflowX: "auto"
-                        }}
-                    >
+                    <div className="lead-table-scroll" style={{ overflowX: "auto" }}>
 
-                        <div
-                            style={{
-                                minWidth:
-                                    "900px"
-                            }}
-                        >
+                        <div className="lead-card-list">
 
                             {/* TABLE HEADER */}
 
-                            <div
-                                style={{
-                                    display: "grid",
-                                    gridTemplateColumns:
-    "130px 1.4fr 120px 140px 150px 130px 130px 110px 70px",
-                                    gap: "10px",
-                                    padding:
-                                        "10px 14px",
-                                    background:
-                                        "#f8fafc",
-                                    borderBottom:
-                                        "1px solid #e2e8f0",
-                                    fontSize: "10px",
-                                    fontWeight: 800,
-                                    color: "#64748b",
-                                    textTransform:
-                                        "uppercase"
-                                }}
-                            >
+                            <div className="lead-table-grid lead-table-header">
 
-                                <div>Source</div>
-                               <div
-                                style={{
-                                    paddingLeft: "0px",
-                                    transform: "translateX(-35px)"
-                                        }}
-                                        >
-                                            Client
-                                                </div>
-                                <div>Mobile</div>
-                                <div>Destination</div>
-                                <div>Travel</div>
-                                <div>Status</div>
-                                <div>Follow-up</div>
-                                <div>ASSIGNED</div>
+                                <div>🔗 SOURCE</div>
+                                <div>👤 CLIENT</div>
+                                <div>📞 MOBILE</div>
+                                <div>📍 DESTINATION</div>
+                                <div>🧳 TRAVEL</div>
+                                <div>〽️ STATUS</div>
+                                <div>🗓️ FOLLOW-UP</div>
+                                <div>👤 ASSIGNED</div>
 
 <div
     style={{
         textAlign: "center",
         fontSize: "10px",
         fontWeight: 800,
-        color: "#64748b",
+        color: "#ffffff",
         textTransform: "uppercase"
     }}
 >
-    ACTION
+    ⚙️ ACTION
 </div>
 
                             </div>
@@ -5070,32 +5746,80 @@ const getFollowUpStatus = (dateValue) => {
 
     <div
         key={lead.id}
-        onClick={() => setSelectedLead(lead)}
+        className="lead-table-grid lead-table-row"
         style={{
-            display: "grid",
-            cursor: "pointer",
-                                        gridTemplateColumns:
-    "130px 1.4fr 120px 140px 150px 130px 130px 110px 70px",
-                                        gap: "10px",
-                                        padding:
-                                            "11px 14px",
-                                        borderBottom:
-                                            "1px solid #eef2f7",
-                                        alignItems:
-                                            "center",
-                                        fontSize:
-                                            "12px",
-                                        color:
-                                            "#334155"
-                                    }}
-                                >
+            fontSize: "12px",
+            color: "#263b50",
+            "--lead-source-accent": (() => { const x=(lead.source||"").toLowerCase(); return x.includes("website")?"#38bdf8":x.includes("whatsapp")?"#22c55e":x.includes("facebook")?"#6366f1":x.includes("instagram")?"#ec4899":x.includes("google")?"#eab308":x.includes("referral")?"#a78bfa":(x.includes("walk")||x.includes("direct")||x.includes("office"))?"#fb9877":x.includes("phone")?"#f59e0b":"#5bbdb4"; })()
+        }}
+    >
+        {String(lead.notes || "").trim() ? (() => {
+            const staffUid = auth.currentUser?.uid || userProfile?.uid || "";
+            const ack = staffUid ? lead.internalNotesAcknowledgements?.[staffUid] : null;
+            const unread = Boolean(staffUid && ack?.noteText !== String(lead.notes || "").trim());
+            return (
+                <div
+                    className={`orbitz-lead-note-star${unread ? " is-unread" : " is-read"}`}
+                    title={unread ? "Unread internal note — hover or tap to preview" : "Internal note — hover or tap to preview"}
+                    aria-label={unread ? "Unread internal note — hover or tap to preview" : "Internal note — hover or tap to preview"}
+                    role="button"
+                    tabIndex={0}
+                    aria-expanded={notePreviewLeadId === lead.id}
+                    onMouseEnter={() => {
+                        setNotePreviewLeadId(lead.id);
+                        if (unread) acknowledgeInternalNoteOnOpen(lead);
+                    }}
+                    onMouseLeave={() => setNotePreviewLeadId(current => current === lead.id ? null : current)}
+                    onFocus={() => {
+                        setNotePreviewLeadId(lead.id);
+                        if (unread) acknowledgeInternalNoteOnOpen(lead);
+                    }}
+                    onBlur={() => setNotePreviewLeadId(current => current === lead.id ? null : current)}
+                    onClick={(event) => {
+                        event.stopPropagation();
+                        setNotePreviewLeadId(current => current === lead.id ? null : lead.id);
+                        if (unread) acknowledgeInternalNoteOnOpen(lead);
+                    }}
+                    onKeyDown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            setNotePreviewLeadId(current => current === lead.id ? null : lead.id);
+                            if (unread) acknowledgeInternalNoteOnOpen(lead);
+                        }
+                        if (event.key === "Escape") setNotePreviewLeadId(null);
+                    }}
+                >
+                    <span>NOTE</span>
+                    {notePreviewLeadId === lead.id && (
+                        <div className="orbitz-lead-note-preview" role="status">
+                            <div className="orbitz-lead-note-preview-title">Internal Note</div>
+                            <div className="orbitz-lead-note-preview-body">{String(lead.notes || "").trim()}</div>
+                        </div>
+                    )}
+                </div>
+            );
+        })() : (
+            // Keep this first grid child reserved on every card so all CSS nth-child
+            // field labels and the Lead Actions panel retain identical positions.
+            <div className="orbitz-lead-note-star is-empty" aria-hidden="true">
+                <span>NOTE</span>
+            </div>
+        )}
 
                                    <div
     style={{
         minWidth: 0
     }}
 >
-    <div>
+    <div style={{
+        display: "inline-flex", alignItems: "center", justifyContent: "center",
+        gap: "6px", padding: "7px 10px", borderRadius: "999px",
+        background: (() => { const s=(lead.source || "").toLowerCase(); return s.includes("website") ? "#dff3ff" : s.includes("whatsapp") ? "#dcfce7" : s.includes("facebook") ? "#e0e7ff" : s.includes("instagram") ? "#fce7f3" : s.includes("google") ? "#fef3c7" : s.includes("referral") ? "#ede9fe" : (s.includes("walk") || s.includes("direct") || s.includes("office")) ? "#ffe4d6" : s.includes("phone") ? "#fef3c7" : "#e0f2f1"; })(),
+        border: `1px solid ${(() => { const s=(lead.source || "").toLowerCase(); return s.includes("website") ? "#7dd3fc" : s.includes("whatsapp") ? "#86efac" : s.includes("facebook") ? "#a5b4fc" : s.includes("instagram") ? "#f9a8d4" : s.includes("google") ? "#fcd34d" : s.includes("referral") ? "#c4b5fd" : (s.includes("walk") || s.includes("direct") || s.includes("office")) ? "#fdba9a" : s.includes("phone") ? "#fcd34d" : "#80cbc4"; })()}`,
+        color: "#12364f", fontWeight: 850, whiteSpace: "nowrap"
+    }}>
+        {(() => { const s=(lead.source || "").toLowerCase(); return s.includes("website") ? "🌐" : s.includes("whatsapp") ? "💬" : s.includes("facebook") ? "f" : s.includes("instagram") ? "◎" : s.includes("google") ? "G" : s.includes("referral") ? "🤝" : (s.includes("walk") || s.includes("direct") || s.includes("office")) ? "🏢" : s.includes("phone") ? "📞" : "✦"; })()}
         {lead.source || "—"}
     </div>
 
@@ -5119,7 +5843,19 @@ const getFollowUpStatus = (dateValue) => {
 
                                    <div
     style={{
-        minWidth: 0
+        minWidth: 0,
+        minHeight: "100%",
+        alignSelf: "stretch",
+        boxSizing: "border-box",
+        padding: "10px 11px",
+        borderRadius: "9px",
+        background: "linear-gradient(135deg, #087A50 0%, #066341 100%)",
+        border: "1px solid #0B8A5C",
+        boxShadow: "inset 0 1px 0 rgba(255,255,255,0.13), 0 2px 6px rgba(4, 73, 48, 0.20)",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "center",
+        gap: "5px"
     }}
 >
     <div
@@ -5128,17 +5864,18 @@ const getFollowUpStatus = (dateValue) => {
         overflow: "hidden",
         textOverflow: "ellipsis",
         whiteSpace: "nowrap",
-        fontWeight: 700
+        color: "#ffffff",
+        fontSize: "13px",
+        fontWeight: 950,
+        letterSpacing: ".12px",
+        textShadow: "0 1px 1px rgba(0, 38, 25, 0.38)"
     }}
     title={
-        clientMap?.[lead.clientId]?.clientName ||
         lead.name ||
         ""
     }
 >
-    {clientMap?.[lead.clientId]?.clientName ||
-        lead.name ||
-        "—"}
+    {lead.name || "—"}
 </div>
 
     {lead.leadId && (
@@ -5146,8 +5883,9 @@ const getFollowUpStatus = (dateValue) => {
             style={{
                 marginTop: "2px",
                 fontSize: "10px",
-                fontWeight: 500,
-                color: "#64748b",
+                fontWeight: 750,
+                color: "#D5FFE9",
+                letterSpacing: ".12px",
                 whiteSpace: "nowrap",
                 overflow: "hidden",
                 textOverflow: "ellipsis"
@@ -5172,192 +5910,246 @@ const getFollowUpStatus = (dateValue) => {
         </div>
     )}
 </div>
-                                    <div>
-                                        {lead.mobile ||
-                                            "—"}
+                                    <div style={{ color: "#082f56", fontWeight: 850, whiteSpace: "nowrap" }}>
+                                        <span style={{ color: "#087e8b", marginRight: "5px" }}>☎</span>{lead.mobile || "—"}
                                     </div>
 
-                                    <div>
-                                        {lead.destination ||
-                                            "—"}
+                                    <div style={{ color: "#082f56", fontWeight: 850 }}>
+                                        <span style={{ color: "#087e8b", marginRight: "5px" }}>📍</span>{lead.destination || "—"}
                                     </div>
 
-                                    <div>
-                                        {lead.travelFrom ||
-                                            lead.travelTo
-                                            ? `${lead.travelFrom || "—"} → ${lead.travelTo || "—"}`
-                                            : "—"}
-                                    </div>
-
-                                    <div>
-                                        <span
+                                    <div
+                                        style={{
+                                            minWidth: 0,
+                                            width: "100%",
+                                            minHeight: "42px",
+                                            position: "relative",
+                                            display: "flex",
+                                            alignItems: "center",
+                                            justifyContent: "flex-start",
+                                            padding: "9px 42px 5px 2px",
+                                            boxSizing: "border-box",
+                                            color: "#082f56",
+                                            fontWeight: 850,
+                                            lineHeight: 1.3,
+                                            fontSize: "10.5px",
+                                            textAlign: "left",
+                                            overflowWrap: "normal",
+                                            wordBreak: "normal"
+                                        }}
+                                    >
+                                        <div
                                             style={{
-                                                display:
-                                                    "inline-block",
-                                                padding:
-                                                    "4px 7px",
-                                                borderRadius:
-                                                    "999px",
-                                                background:
-                                                    "#ecfdf5",
-                                                color:
-                                                    "#047857",
-                                                fontSize:
-                                                    "10px",
-                                                fontWeight:
-                                                    700
+                                                display: "flex",
+                                                alignItems: "center",
+                                                justifyContent: "flex-start",
+                                                flexWrap: "wrap",
+                                                columnGap: "3px",
+                                                rowGap: "1px",
+                                                minWidth: 0
                                             }}
                                         >
-                                            {lead.status ||
-                                                "New"}
-                                        </span>
+                                            {lead.travelFrom || lead.travelTo ? (
+                                                <>
+                                                    {lead.travelFrom && <span style={{ whiteSpace: "nowrap" }}>{formatTravelDateCompact(lead.travelFrom)}</span>}
+                                                    {lead.travelFrom && lead.travelTo && <span style={{ whiteSpace: "nowrap", fontWeight:700 }}>–</span>}
+                                                    {lead.travelTo && <span style={{ whiteSpace: "nowrap" }}>{formatTravelDateCompact(lead.travelTo)}</span>}
+                                                    {lead.travelFrom && lead.travelTo && (() => {
+                                                        const parse = v => { const m=String(v).slice(0,10).match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/); return m ? Date.UTC(+m[1],+m[2]-1,+m[3]) : NaN; };
+                                                        const a=parse(lead.travelFrom), b=parse(lead.travelTo);
+                                                        if (!Number.isFinite(a) || !Number.isFinite(b) || b<a) return null;
+                                                        const n=Math.round((b-a)/86400000);
+                                                        return <span style={{ whiteSpace:"nowrap", color:"#24556d", background:"#d7eaf5", borderRadius:4, padding:"2px 4px", fontSize:9, fontWeight:900 }}>{n}n/{n+1}d</span>;
+                                                    })()}
+                                                </>
+                                            ) : (lead.preferredMonth || "—")}
+                                        </div>
+                                    </div>
+
+                                    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", justifyContent: "flex-start", gap: "4px", minWidth: 0 }}>
+                                        {(Boolean(lead.clientId) || Boolean(lead.clientDocId)) ? (
+                                            <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "flex-start", flexWrap: "wrap", gap: "4px", minWidth: 0, maxWidth: "100%" }}>
+                                                <span
+                                                    title="Lead lifecycle status: converted to a Client"
+                                                    style={{
+                                                        display: "inline-flex", alignItems: "center", justifyContent: "center",
+                                                        gap: "6px", padding: "7px 10px", borderRadius: "7px",
+                                                        background: "#d7e8ff",
+                                                        color: "#123b72", border: "1px solid #78a9ec",
+                                                        boxShadow: "0 2px 5px rgba(30, 75, 140, 0.12)",
+                                                        fontSize: "11px", fontWeight: 950, lineHeight: 1.25,
+                                                        textAlign: "center", whiteSpace: "normal", maxWidth: "100%",
+                                                        boxSizing: "border-box", letterSpacing: ".05px"
+                                                    }}
+                                                >
+                                                    <span aria-hidden="true" style={{ fontSize: "10px" }}>◆</span> Converted to Client
+                                                </span>
+                                                {lead.clientRelationshipType === "existing" && (
+                                                    <span
+                                                        title="This Lead is linked to a Client record that already existed in Client Master"
+                                                        style={{
+                                                            display: "inline-flex", alignItems: "center", justifyContent: "center",
+                                                            gap: "5px", padding: "7px 9px", borderRadius: "7px",
+                                                            background: "#d9f4e8", color: "#116447",
+                                                            border: "1px solid #78c9a8",
+                                                            boxShadow: "0 2px 5px rgba(22, 120, 82, 0.10)",
+                                                            fontSize: "10px", fontWeight: 900, lineHeight: 1.25,
+                                                            textAlign: "center", whiteSpace: "normal", maxWidth: "100%",
+                                                            boxSizing: "border-box", letterSpacing: ".05px"
+                                                        }}
+                                                    >
+                                                        <span aria-hidden="true" style={{ fontSize: "9px" }}>↗</span> Linked to Existing Client
+                                                    </span>
+                                                )}
+                                            </div>
+                                        ) : (
+                                            <span
+                                                title="Current Lead status"
+                                                style={{
+                                                    display: "inline-flex", alignItems: "center", justifyContent: "center",
+                                                    gap: "5px", padding: "7px 10px", borderRadius: "7px",
+                                                    ...getLeadStatusBadgeStyle(lead.status || "New"),
+                                                    color: "#173b63",
+                                                    border: "1px solid rgba(71, 119, 170, 0.42)",
+                                                    boxShadow: "0 2px 5px rgba(30, 64, 110, 0.10)",
+                                                    fontSize: "11px", fontWeight: 950, lineHeight: 1.25,
+                                                    textAlign: "center", whiteSpace: "normal", maxWidth: "100%",
+                                                    boxSizing: "border-box", letterSpacing: ".05px"
+                                                }}
+                                            >
+                                                {lead.status === "AI proposal sent" ? "AI proposal sent" : ((lead.status === "Service Completed" || lead.status === "Tour Completed") ? "Service Completed" : (lead.status || "New"))}
+                                            </span>
+                                        )}
                                     </div>
 
                                   <div
-    onClick={(e) => {
-        e.stopPropagation();
-    }}
+    onClick={(e) => e.stopPropagation()}
     style={{
-        fontWeight:
-            getFollowUpStatus(
-                lead.nextFollowUp
-            ) === "overdue" ||
-            getFollowUpStatus(
-                lead.nextFollowUp
-            ) === "today"
-                ? 700
-                : 400,
-
-        color:
-            getFollowUpStatus(
-                lead.nextFollowUp
-            ) === "overdue"
-                ? "#dc2626"
-                : getFollowUpStatus(
-                      lead.nextFollowUp
-                  ) === "today"
-                    ? "#d97706"
-                    : "#334155",
-
-        cursor: "pointer"
+        fontWeight: isLeadFollowUpExempt(lead) ? 800 :
+            (getFollowUpStatus(lead.nextFollowUp) === "overdue" ||
+             getFollowUpStatus(lead.nextFollowUp) === "today" ? 700 : 400),
+        color: lead.followUpStatus === "Service Completed"
+            ? "#0f766e"
+            : (lead.status === "Confirmed"
+            ? "#047857"
+             : (lead.status === "Service Completed" || lead.status === "Tour Completed")
+                ? "#0f766e"
+                : getFollowUpStatus(lead.nextFollowUp) === "overdue"
+                    ? "#dc2626"
+                    : getFollowUpStatus(lead.nextFollowUp) === "today"
+                        ? "#d97706"
+                        : "#334155"),
+        cursor: isLeadFollowUpExempt(lead) ? "default" : "pointer"
     }}
 >
-    {lead.nextFollowUp ? (
+    <div style={{ display:"flex", alignItems:"center", gap:4, color:"#167a52", fontSize:9, fontWeight:800, lineHeight:1.2 }}>
+        <span style={{ color:"#20a66b" }}>●</span>
+        <span>Created: {(() => {
+            const raw = lead.createdAt;
+            if (!raw) return "—";
+            let value = raw;
+            if (raw && typeof raw.toDate === "function") value = raw.toDate();
+            else if (raw && typeof raw === "object" && typeof raw.seconds === "number") value = new Date(raw.seconds * 1000);
+            if (value instanceof Date && !Number.isNaN(value.getTime())) {
+                return `${String(value.getDate()).padStart(2,"0")}-${String(value.getMonth()+1).padStart(2,"0")}-${value.getFullYear()}`;
+            }
+            return formatLeadDateDisplay(value);
+        })()}</span>
+    </div>
+    <div style={{ marginTop:"3px", color:"#36796d", fontSize:8, fontWeight:900, letterSpacing:".45px", textTransform:"uppercase", lineHeight:1.2 }}>FOLLOW-UP</div>
+    {isLeadFollowUpExempt(lead) ? (
         <span
-            onClick={(e) => {
-                e.stopPropagation();
-
-                const input =
-                    e.currentTarget
-                        .nextElementSibling;
-
-                if (input) {
-                    if (input.showPicker) {
-                        input.showPicker();
-                    } else {
-                        input.click();
-                    }
-                }
-            }}
             style={{
-                cursor: "pointer"
+                display: "inline-flex",
+                alignItems: "center",
+                padding: "7px 10px",
+                maxWidth: "100%",
+                minWidth: 0,
+                boxSizing: "border-box",
+                overflow: "visible",
+                borderRadius: "7px",
+                background: (isServiceCompletedFollowUp(lead) || lead.status === "Service Completed" || lead.status === "Tour Completed")
+                    ? "#c9f2e2"
+                    : "#c9f7d9",
+                border: (isServiceCompletedFollowUp(lead) || lead.status === "Service Completed" || lead.status === "Tour Completed")
+                    ? "1px solid #68c6a4"
+                    : "1px solid #70ce91",
+                color: (isServiceCompletedFollowUp(lead) || lead.status === "Service Completed" || lead.status === "Tour Completed")
+                    ? "#064e3b"
+                    : "#14532d",
+                boxShadow: "0 2px 5px rgba(16, 110, 75, 0.12)",
+                fontSize: "11px",
+                fontWeight: 950,
+                whiteSpace: "normal",
+                lineHeight: 1.25
             }}
         >
-            {(() => {
-                const [year, month, day] =
-                    lead.nextFollowUp.split("-");
-
-                return `${day}/${month}/${year}`;
-            })()}
+            {(isServiceCompletedFollowUp(lead) || lead.status === "Service Completed" || lead.status === "Tour Completed")
+                ? <><span aria-hidden="true" style={{ marginRight: "3px" }}>✓</span>Service Completed</>
+                : "Confirmed"}
         </span>
     ) : (
-        <span
-            onClick={(e) => {
-                e.stopPropagation();
+        <>
+            {lead.nextFollowUp ? (
+                <span
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        const input = e.currentTarget.nextElementSibling;
+                        if (input) {
+                            if (input.showPicker) input.showPicker();
+                            else input.click();
+                        }
+                    }}
+                    style={{ cursor: "pointer", display:"inline-flex", alignItems:"center", gap:"5px", padding:"6px 9px", borderRadius:"7px", background:"#c9f2e2", border:"1px solid #72c8a7", color:"#064e3b", boxShadow:"0 2px 5px rgba(16, 110, 75, 0.10)", fontSize:"11px", fontWeight:950, lineHeight:1.25 }}
+                >
+                    🗓️ {formatLeadDateDisplay(lead.nextFollowUp)}
+                </span>
+            ) : (
+                <span
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        const input = e.currentTarget.nextElementSibling;
+                        if (input) {
+                            if (input.showPicker) input.showPicker();
+                            else input.click();
+                        }
+                    }}
+                    style={{ cursor: "pointer", display:"inline-flex", alignItems:"center", gap:"5px", padding:"6px 9px", borderRadius:"7px", background:"#e0f2eb", border:"1px dashed #8db9a8", color:"#27624d", fontSize:"11px", fontWeight:900, lineHeight:1.25 }}
+                >
+                    🗓️ Set date
+                </span>
+            )}
 
-                const input =
-                    e.currentTarget
-                        .nextElementSibling;
+            <input
+                type="date"
+                value={lead.nextFollowUp || ""}
+                onChange={async (e) => {
+                    const newDate = e.target.value;
+                    if (!newDate || newDate === lead.nextFollowUp) return;
 
-                if (input) {
-                    if (input.showPicker) {
-                        input.showPicker();
-                    } else {
-                        input.click();
+                    try {
+                        await updateLead(lead.id, { nextFollowUp: newDate });
+                        setLeads(prev => prev.map(item =>
+                            item.id === lead.id
+                                ? { ...item, nextFollowUp: newDate }
+                                : item
+                        ));
+                    } catch (error) {
+                        console.error("Follow-up update failed:", error);
+                        alert("Unable to update follow-up date.");
                     }
-                }
-            }}
-            style={{
-                cursor: "pointer",
-                color: "#94a3b8"
-            }}
-        >
-            Set date
-        </span>
+                }}
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                    position: "absolute",
+                    width: "1px",
+                    height: "1px",
+                    opacity: 0,
+                    pointerEvents: "none"
+                }}
+            />
+        </>
     )}
-
-    <input
-        type="date"
-        value={lead.nextFollowUp || ""}
-        onChange={async (e) => {
-
-            const newDate =
-                e.target.value;
-
-            if (!newDate) return;
-
-            if (
-                newDate ===
-                lead.nextFollowUp
-            ) {
-                return;
-            }
-
-            try {
-
-                await updateLead(
-                    lead.id,
-                    {
-                        nextFollowUp:
-                            newDate
-                    }
-                );
-
-                setLeads(prev =>
-                    prev.map(item =>
-                        item.id === lead.id
-                            ? {
-                                ...item,
-                                nextFollowUp:
-                                    newDate
-                            }
-                            : item
-                    )
-                );
-
-            } catch (error) {
-
-                console.error(
-                    "Follow-up update failed:",
-                    error
-                );
-
-                alert(
-                    "Unable to update follow-up date."
-                );
-            }
-        }}
-        onClick={(e) =>
-            e.stopPropagation()
-        }
-        style={{
-            position: "absolute",
-            width: "1px",
-            height: "1px",
-            opacity: 0,
-            pointerEvents: "none"
-        }}
-    />
 </div>
 
                                     <div>
@@ -5368,31 +6160,66 @@ const getFollowUpStatus = (dateValue) => {
                                     <div
     style={{
         display: "flex",
-        justifyContent: "center"
+        alignItems: "center",
+        justifyContent: "center",
+        gap: "7px",
+        whiteSpace: "nowrap"
     }}
 >
     <button
         type="button"
-        onClick={(e) => {
-
-            e.stopPropagation();
-
-            handleDeleteLead(lead);
-
+        onClick={() => {
+            setSelectedLead(lead);
+            acknowledgeInternalNoteOnOpen(lead);
         }}
+        aria-label={`View ${lead.leadId || "Lead"}`}
+        title="View Lead Details"
         style={{
-            border: "1px solid #fecaca",
-            background: "#fff",
-            color: "#dc2626",
-            borderRadius: "6px",
-            padding: "4px 7px",
-            fontSize: "11px",
-            fontWeight: 700,
-            cursor: "pointer"
+            width: "27px", height: "27px", display: "inline-flex",
+            alignItems: "center", justifyContent: "center",
+            border: "1px solid rgba(112,229,197,.45)", background: "rgba(112,229,197,.12)",
+            color: "#70e5c5", borderRadius: "8px", cursor: "pointer",
+            fontSize: "15px", padding: 0
         }}
-        title="Delete Lead"
     >
-        Delete
+        👁️
+    </button>
+    <button
+        type="button"
+        onClick={() => {
+            const leadForEdit = {
+                ...lead,
+                name: lead.name || ""
+            };
+            setSelectedLead(leadForEdit);
+            setEditingLead(leadForEdit);
+        }}
+        aria-label={`Edit ${lead.leadId || "Lead"}`}
+        title="Edit Lead"
+        style={{
+            width: "27px", height: "27px", display: "inline-flex",
+            alignItems: "center", justifyContent: "center",
+            border: "1px solid rgba(168,201,255,.45)", background: "rgba(168,201,255,.12)",
+            color: "#a8c9ff", borderRadius: "8px", cursor: "pointer",
+            fontSize: "15px", padding: 0
+        }}
+    >
+        ✏️
+    </button>
+    <button
+        type="button"
+        onClick={() => handleDeleteLead(lead)}
+        aria-label={`Delete ${lead.leadId || "Lead"}`}
+        title="Delete Lead"
+        style={{
+            width: "27px", height: "27px", display: "inline-flex",
+            alignItems: "center", justifyContent: "center",
+            border: "1px solid rgba(255,183,183,.5)", background: "rgba(255,183,183,.12)",
+            color: "#ffb7b7", borderRadius: "8px", cursor: "pointer",
+            fontSize: "15px", padding: 0
+        }}
+    >
+        🗑️
     </button>
 </div>
 
@@ -5413,24 +6240,26 @@ const getFollowUpStatus = (dateValue) => {
 
             {selectedLead && (
                 <div
+                    onClick={(event) => event.stopPropagation()}
                     style={{
     position: "fixed",
-    top: "2vh",
-    left: "50%",
-    transform: "translateX(-50%)",
-   width: "96vw",
-    maxWidth: "1500px",
-    height: "96vh",
-    maxHeight: "96vh",
+    top: "var(--orbitz-module-topbar-height, 72px)",
+    left: 0,
+    transform: "none",
+   width: "100vw",
+    maxWidth: "none",
+    height: "calc(100vh - var(--orbitz-module-topbar-height, 72px))",
+    maxHeight: "calc(100vh - var(--orbitz-module-topbar-height, 72px))",
     background: "#fff",
     boxShadow:
         "0 20px 60px rgba(15, 23, 42, 0.22)",
     border:
         "1px solid #dbe3ea",
-    borderRadius: "18px",
-    zIndex: 1000,
+    borderRadius: 0,
+    zIndex: 1200,
     display: "flex",
     flexDirection: "column",
+    minHeight: 0,
     overflow: "hidden"
 }}
                 >
@@ -5438,16 +6267,20 @@ const getFollowUpStatus = (dateValue) => {
                     {/* DRAWER HEADER */}
 
                     <div
+                        className="orbitz-lead-details-header"
                         style={{
                             minHeight: "58px",
+                            position: "relative",
+                            zIndex: 2,
                             padding: "10px 16px",
                             boxSizing: "border-box",
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "space-between",
                             borderBottom:
-                                "1px solid #e2e8f0",
-                            background: "#f8fafc"
+                                "1px solid #dce7f2",
+                            boxShadow: "0 2px 10px rgba(22,54,86,.035)",
+                            background: "linear-gradient(105deg, #ffffff 0%, #f7fbff 62%, #edf8f6 100%)"
                         }}
                     >
 
@@ -5457,25 +6290,26 @@ const getFollowUpStatus = (dateValue) => {
 
                             <div
                                 style={{
-                                    fontSize: "15px",
-                                    fontWeight: 800,
-                                    color: "#172033"
+                                    fontSize: "18px",
+                                    fontWeight: 850,
+                                    color: "#123451",
+                                    letterSpacing: "0.1px"
                                 }}
                             >
                                {editingLead ? "Edit Lead" : "Lead Details"}
                             </div>
 
-                           {!editingLead && (
-    <div
+                           <div
         style={{
-            marginTop: "3px",
-            fontSize: "10px",
-            color: "#64748b"
+            marginTop: "4px",
+            fontSize: "11px",
+            color: "#d8edf0",
+            fontWeight: 650,
+            letterSpacing: "0.25px"
         }}
     >
-        {selectedLead.leadId || "Lead"}
+        Lead Management  ›  Leads  ›  {editingLead ? "Edit Lead" : (selectedLead.leadId || "Lead Details")}
     </div>
-)}
 
                         </div>
 
@@ -5489,30 +6323,36 @@ const getFollowUpStatus = (dateValue) => {
 >
 
     {!editingLead && (
-    <button
-        type="button"
-       onClick={() =>
-    setEditingLead({
-        ...selectedLead,
-        name:
-            clientMap?.[selectedLead.clientId]?.clientName ||
-            selectedLead.name ||
-            ""
-    })
-}
-        style={{
-            background: "#0f766e",
-            color: "#fff",
-            border: "none",
-            borderRadius: "7px",
-            padding: "7px 11px",
-            cursor: "pointer",
-            fontWeight: 700,
-            fontSize: "11px"
-        }}
-    >
-        ✎ Edit
-    </button>
+        <button
+            type="button"
+            onClick={() => {
+                const leadForEdit = {
+                    ...selectedLead,
+                    name: selectedLead.name || ""
+                };
+                setSelectedLead(leadForEdit);
+                setEditingLead(leadForEdit);
+            }}
+            aria-label="Edit Lead"
+            title="Edit Lead"
+            style={{
+                minHeight: "36px",
+                padding: "7px 12px",
+                border: "1px solid #dbeafe",
+                borderRadius: "9px",
+                background: "rgba(255,255,255,0.96)",
+                color: "#174a78",
+                cursor: "pointer",
+                fontSize: "12px",
+                fontWeight: 800,
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                whiteSpace: "nowrap"
+            }}
+        >
+            ✏️ Edit
+        </button>
     )}
 
     <button
@@ -5526,16 +6366,27 @@ const getFollowUpStatus = (dateValue) => {
         setClientBeforeLead(null);
     }
 }}
+        aria-label="Close lead details"
+        title="Close"
         style={{
-            width: "30px",
-            height: "30px",
-            border: "none",
-            borderRadius: "7px",
-            background: "#e2e8f0",
-            color: "#334155",
+            width: "38px",
+            height: "38px",
+            minWidth: "38px",
+            border: "2px solid #ffffff",
+            borderRadius: "10px",
+            background: "linear-gradient(145deg, #2864A5 0%, #173653 100%)",
+            color: "#ffffff",
             cursor: "pointer",
-            fontSize: "18px",
-            lineHeight: 1
+            fontSize: "25px",
+            fontWeight: 800,
+            lineHeight: 1,
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            boxShadow: "0 3px 9px rgba(14, 42, 72, 0.32)",
+            flexShrink: 0,
+            position: "relative",
+            zIndex: 3
         }}
     >
         ×
@@ -5548,13 +6399,29 @@ const getFollowUpStatus = (dateValue) => {
                     {/* DRAWER CONTENT */}
 
                     <div
+                        className={!editingLead ? "orbitz-lead-details-content" : undefined}
                         style={{
-                            flex: 1,
+                            flex: "1 1 0%",
+                            minHeight: 0,
+                            minWidth: 0,
+                            // A zero height is suitable for a simple flex scroller, but
+                            // collapses the implicit rows after this container becomes CSS Grid.
+                            // Let the grid retain its content height and let this flex item scroll.
+                            height: "auto",
                             overflowY: "auto",
-                            padding: "18px",
-                            boxSizing: "border-box"
+                            overflowX: "hidden",
+                            WebkitOverflowScrolling: "touch",
+                            overscrollBehaviorY: "contain",
+                            touchAction: "pan-y",
+                            position: "relative",
+                            padding: editingLead ? "clamp(18px, 2.4vw, 34px)" : "20px 22px 30px",
+                            boxSizing: "border-box",
+                            background: editingLead
+                                ? "linear-gradient(110deg, #F7FAFE 0%, #F2F6FC 52%, #EAF5F6 100%)"
+                                : "#f4f7fb"
                         }}
                     >
+
 {editingLead ? (
    <LeadEditForm
     editingLead={editingLead}
@@ -5570,15 +6437,19 @@ const getFollowUpStatus = (dateValue) => {
 />
 ) : (
   <>
+
+<div className="orbitz-lead-profile-card">
+
                       {/* LEAD CONTACT */}
 
-<div
+<div className="orbitz-lead-identity"
     style={{
         marginBottom: "14px",
-        padding: "12px 14px",
-        border: "1px solid #e2e8f0",
-        borderRadius: "10px",
-        background: "#f8fafc",
+        padding: "14px 16px",
+        border: "1px solid #d8e3ef",
+        borderRadius: "12px",
+        background: "linear-gradient(105deg, #ffffff 0%, #f0f6fc 100%)",
+        boxShadow: "0 3px 12px rgba(23,54,83,0.055)",
         display: "flex",
         alignItems: "center",
         gap: "14px"
@@ -5592,14 +6463,18 @@ const getFollowUpStatus = (dateValue) => {
             height: "42px",
             flexShrink: 0,
             borderRadius: "50%",
-            background: "#eff6ff",
+            background: "linear-gradient(145deg, #173653, #2864a5)",
+            color: "#ffffff",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
             fontSize: "21px"
         }}
     >
-        👤
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="12" cy="8" r="4" fill="white" />
+            <path d="M4.5 20c.7-4 3.3-6 7.5-6s6.8 2 7.5 6" fill="white" />
+        </svg>
     </div>
 
     {/* NAME / TITLE */}
@@ -5635,10 +6510,15 @@ const getFollowUpStatus = (dateValue) => {
             {selectedLead.leadTitle ||
                 "Travel Enquiry"}
         </div>
+        <div className="orbitz-lead-id-chip">
+            <span>LEAD ID</span>
+            <strong>{selectedLead.leadId || "—"}</strong>
+        </div>
     </div>
 
     {/* MOBILE */}
 
+    {selectedLead.mobile && (
     <div
         style={{
             display: "flex",
@@ -5647,19 +6527,23 @@ const getFollowUpStatus = (dateValue) => {
             paddingLeft: "18px",
 borderLeft: "1px solid #e2e8f0",
 marginLeft: "10px",
-            fontSize: "12px",
-            color: "#475569",
+            fontSize: "13px",
+            color: "#173653",
+            fontWeight: 800,
             whiteSpace: "nowrap"
         }}
     >
-        <span style={{ fontSize: "16px" }}>
+        <span style={{ fontSize: "17px", color: "#173653" }}>
             📞
         </span>
 
-        <span>
-            {selectedLead.mobile || "—"}
+        <span style={{ color: "#173653", fontWeight: 800 }}>
+            {selectedLead.mobile}
         </span>
     </div>
+    )}
+
+
 
     {/* EMAIL */}
 
@@ -5671,12 +6555,13 @@ marginLeft: "10px",
                 gap: "6px",
                 paddingLeft: "14px",
                 borderLeft: "1px solid #e2e8f0",
-                fontSize: "12px",
-                color: "#475569",
+                fontSize: "13px",
+                color: "#173653",
+                fontWeight: 800,
                 whiteSpace: "nowrap"
             }}
         >
-            <span style={{ fontSize: "15px" }}>
+            <span style={{ fontSize: "15px", color: "#2864A5" }}>
                 ✉️
             </span>
 
@@ -5690,13 +6575,14 @@ marginLeft: "10px",
 
 
 
-<div
+<div className="orbitz-detail-relationship-quotation"
     style={{
         display: "grid",
         gridTemplateColumns:
             "repeat(2, minmax(0, 1fr))",
-        gap: "12px",
-        marginBottom: "12px"
+        gap: "10px",
+        marginBottom: "12px",
+        alignItems: "stretch"
     }}
 >
 
@@ -5707,10 +6593,13 @@ marginLeft: "10px",
 <div
     style={{
         marginBottom: "0",
-        padding: "11px 14px",
-        border: "1px solid #e2e8f0",
-        borderRadius: "10px",
-        background: "#f8fafc"
+        minHeight: "82px",
+        boxSizing: "border-box",
+        padding: "9px 12px",
+        border: "1px solid #69cfc0",
+        borderRadius: "12px",
+        background: "linear-gradient(135deg, #e3faf4 0%, #f5fffc 100%)",
+        boxShadow: "0 3px 12px rgba(8, 126, 115, 0.08)"
     }}
 >
     <div
@@ -5718,7 +6607,8 @@ marginLeft: "10px",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: "14px"
+            gap: "9px",
+            minHeight: "60px"
         }}
     >
         {/* RELATIONSHIP INFO */}
@@ -5732,10 +6622,11 @@ marginLeft: "10px",
             <div
                 style={{
                     fontSize: "10px",
-                    fontWeight: 800,
-                    color: "#64748b",
+                    fontWeight: 850,
+                    color: "#2864A5",
                     textTransform: "uppercase",
-                    marginBottom: "6px"
+                    letterSpacing: "0.65px",
+                    marginBottom: "7px"
                 }}
             >
                 Client Relationship
@@ -5746,8 +6637,9 @@ marginLeft: "10px",
                     style={{
                         display: "flex",
                         alignItems: "center",
-                        gap: "14px",
-                        flexWrap: "wrap"
+                        gap: "8px",
+                        flexWrap: "wrap",
+                        alignItems: "center"
                     }}
                 >
                     <div
@@ -5782,14 +6674,14 @@ marginLeft: "10px",
                         {linkedClient.client.clientId}
                     </div>
 
-                    {linkedClient.client.mobile && (
+                    {selectedLead.mobile && (
                         <div
                             style={{
                                 fontSize: "11px",
                                 color: "#475569"
                             }}
                         >
-                            📞 {linkedClient.client.mobile}
+                            📞 {selectedLead.mobile}
                         </div>
                     )}
 
@@ -5843,12 +6735,12 @@ marginLeft: "10px",
         }
     }}
     style={{
-        padding: "7px 11px",
+        padding: "5px 8px",
         border: "1px solid #fecaca",
         borderRadius: "6px",
         background: "#fff7f7",
         color: "#b91c1c",
-        fontSize: "11px",
+        fontSize: "10px",
         fontWeight: 800,
         cursor: "pointer"
     }}
@@ -5873,51 +6765,52 @@ marginLeft: "10px",
 
         {/* ACTION */}
 
-        {linkedClient?.client ? (
+        <div style={{ display: "flex", alignItems: "center", gap: "5px", flexShrink: 0 }}>
+            {linkedClient?.client && (
+                <button
+                    type="button"
+                    onClick={e => {
+                        e.stopPropagation();
+                        setViewedClient(linkedClient.client);
+                    }}
+                    style={{
+                        flexShrink: 0,
+                        padding: "5px 8px",
+                        border: "1px solid #0f766e",
+                        borderRadius: "6px",
+                        background: "#fff",
+                        color: "#0f766e",
+                        fontSize: "10px",
+                        fontWeight: 800,
+                        cursor: "pointer",
+                        whiteSpace: "nowrap"
+                    }}
+                >
+                    View Client
+                </button>
+            )}
             <button
                 type="button"
                 onClick={e => {
-    e.stopPropagation();
-
-    setViewedClient(
-        linkedClient.client
-    );
-}}
-                style={{
-                    flexShrink: 0,
-                    padding: "6px 10px",
-                    border: "1px solid #0f766e",
-                    borderRadius: "6px",
-                    background: "#fff",
-                    color: "#0f766e",
-                    fontSize: "10px",
-                    fontWeight: 800,
-                    cursor: "pointer",
-                    whiteSpace: "nowrap"
+                    e.stopPropagation();
+                    handleOpenClientLinker();
                 }}
-            >
-                View Client
-            </button>
-        ) : (
-            <button
-                type="button"
-                onClick={handleOpenClientLinker}
                 style={{
                     flexShrink: 0,
                     background: "#0f766e",
                     color: "#fff",
                     border: "none",
                     borderRadius: "7px",
-                    padding: "7px 11px",
+                    padding: "6px 9px",
                     fontSize: "10px",
                     fontWeight: 800,
                     cursor: "pointer",
                     whiteSpace: "nowrap"
                 }}
             >
-                ＋ Create / Link Client
+                {linkedClient?.client ? "Change / Link Client" : "＋ Create / Link Client"}
             </button>
-        )}
+        </div>
     </div>
 </div>
 
@@ -5933,10 +6826,13 @@ marginLeft: "10px",
         <div
             style={{
                 marginBottom: "0",
-                padding: "11px 14px",
-                border: "1px solid #e2e8f0",
-                borderRadius: "10px",
-                background: "#f8fafc"
+                minHeight: "82px",
+                boxSizing: "border-box",
+                padding: "9px 12px",
+                border: "1px solid #a8a8ed",
+                borderRadius: "12px",
+                background: "linear-gradient(135deg, #eeefff 0%, #fafaff 100%)",
+                boxShadow: "0 3px 12px rgba(70, 70, 160, 0.08)"
             }}
         >
             <div
@@ -5944,7 +6840,8 @@ marginLeft: "10px",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "space-between",
-                    gap: "14px"
+                    gap: "9px",
+                    minHeight: "60px"
                 }}
             >
                 <div
@@ -5956,8 +6853,8 @@ marginLeft: "10px",
                     <div
                         style={{
                             fontSize: "10px",
-                            fontWeight: 800,
-                            color: "#64748b",
+                            fontWeight: 850,
+                            color: "#2864A5",
                             textTransform: "uppercase",
                             marginBottom: "6px"
                         }}
@@ -6008,6 +6905,14 @@ marginLeft: "10px",
                                 {leadQuotation.status ||
                                     "Draft"}
                             </div>
+                            {leadQuotation.totalAmountPayable !== undefined &&
+                             leadQuotation.totalAmountPayable !== null &&
+                             leadQuotation.totalAmountPayable !== "" && (
+                                <div style={{ marginTop: "0", fontSize: "15px", fontWeight: 950, color: "#ffffff", whiteSpace: "nowrap" }}>
+                                    {(leadQuotation.commonData?.currency || leadQuotation.originalData?.commonData?.currency) === "USD" ? "$" : "₹"}{" "}
+                                    {Number(leadQuotation.totalAmountPayable).toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+                                </div>
+                            )}
                         </div>
                     ) : (
                         <div
@@ -6036,11 +6941,11 @@ marginLeft: "10px",
 }}
                     style={{
                         flexShrink: 0,
-                        padding: "7px 11px",
+                        padding: "6px 9px",
                         border: "1px solid #cbd5e1",
                         borderRadius: "7px",
                         background: "#ffffff",
-                        color: "#334155",
+                        color: "#173653",
                         fontSize: "11px",
                         fontWeight: 800,
                         cursor: "pointer"
@@ -6061,174 +6966,544 @@ marginLeft: "10px",
 
 
 
+    {/* UNIFIED LEAD & TRAVEL OVERVIEW */}
+    <div className="orbitz-lead-overview-glass" style={{ width: "min(70%, 940px)", maxWidth: "940px", minWidth: 0, alignSelf: "flex-start", flex: "0 0 auto", boxSizing: "border-box", border: "1px solid rgba(177,224,230,.32)", borderRadius: "16px", background: "linear-gradient(118deg, rgba(5,30,45,.40) 0%, rgba(8,48,63,.30) 52%, rgba(12,57,70,.22) 100%)", backdropFilter: "blur(2px)", WebkitBackdropFilter: "blur(2px)", padding: "0 18px 16px", margin: "0 0 14px", overflow: "hidden", boxShadow: "inset 0 1px 0 rgba(255,255,255,.10)" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 11, minHeight: 52, margin: "0 -18px 12px", padding: "9px 18px", background: "linear-gradient(90deg, rgba(114,196,202,.25), rgba(114,196,202,.09) 62%, transparent)", borderBottom: "1px solid rgba(196,235,236,.18)" }}>
+        <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 31, height: 31, borderRadius: 9, color: "#baf7ee", background: "rgba(17,139,143,.42)", border: "1px solid rgba(151,231,222,.36)" }}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="m3 7.5 9 4.7 9-4.7M12 12.2V21"/></svg></span>
+        <div><div style={{ color: "#efffff", fontSize: 13, fontWeight: 950, letterSpacing: ".9px" }}>LEAD &amp; TRAVEL OVERVIEW</div><div style={{ color: "#a9d4d9", fontSize: 9, fontWeight: 700, letterSpacing: ".35px", marginTop: 2 }}>COMPLETE ENQUIRY INFORMATION</div></div>
+      </div>
     {/* STATUS */}
 
-                        <div
+                        <div className="orbitz-overview-section orbitz-overview-status-section">
+<div className="orbitz-overview-section-title orbitz-overview-status-title">
+                            <span className="orbitz-overview-title-icon"><LeadDetailIcon name="clipboard" /></span>
+                            <span>Lead Status &amp; Attribution</span>
+                        </div>
+
+                        <div className="orbitz-lead-quick-summary"
                             style={{
     display: "grid",
-    gridTemplateColumns: "180px 180px",
-    columnGap: "60px",
-    rowGap: "12px"
+    gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+    alignItems: "stretch",
+    gap: "8px 18px",
+    padding: "8px 4px 10px",
+    marginBottom: "0",
+    border: "0",
+    borderRadius: 0,
+    background: "transparent",
+    boxShadow: "none"
 }}
                         >
 
-                            <div>
+                            <div className="orbitz-summary-source-cell">
 
-                                <div
-                                    style={labelStyle}
-                                >
-                                    🗃️ Source
+                                <div className="orbitz-summary-label orbitz-summary-source-label" style={{ ...labelStyle, color: "#a9e7e0", WebkitTextFillColor: "#a9e7e0", display: "flex", alignItems: "center", justifyContent: "flex-start", gap: "5px", textAlign: "left"}}>
+                                    <span className="orbitz-summary-label-icon" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", filter: "grayscale(1) sepia(1) saturate(9) hue-rotate(285deg) brightness(1.12)" }}>🗃️</span> Source
                                 </div>
 
-                                <div
+                                <div className="orbitz-optional-value"
                                     style={{
                                         fontSize: "12px",
-                                        fontWeight: 700,
-                                        color: "#334155"
+                                        fontWeight: 750,
+                                        color: "#ffffff"
                                     }}
                                 >
-                                    {selectedLead.source ||
-                                        "—"}
+                                    {selectedLead.source || ""}
                                 </div>
 
                             </div>
 
 
-                            <div>
+                            <div className="orbitz-summary-metric">
 
-                                <div
-                                    style={labelStyle}
-                                >
-                                   🏷️ Status
+                                <div className="orbitz-summary-label orbitz-summary-status-label" style={{ ...labelStyle, color: "#a9e7e0", WebkitTextFillColor: "#a9e7e0", display: "flex", alignItems: "center", justifyContent: "flex-start", gap: "5px", textAlign: "left"}}>
+                                   <span className="orbitz-summary-label-icon" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", filter: "grayscale(1) sepia(1) saturate(9) hue-rotate(285deg) brightness(1.12)" }}>🏷️</span> Status
                                 </div>
 
-                                <div
-                                    style={{
-                                        fontSize: "12px",
-                                        fontWeight: 700,
-                                        color: "#047857"
-                                    }}
-                                >
-                                    {selectedLead.status ||
-                                        "New"}
-                                </div>
+                                {(() => {
+                                    // Converted Leads show their current follow-up outcome here;
+                                    // ordinary Leads continue to show their Lead List STATUS value.
+                                    const detailsStatus = isConvertedToClientLead(selectedLead)
+                                        ? (selectedLead.followUpStatus || selectedLead.status || "New")
+                                        : (selectedLead.status || "New");
+                                    const isCompletedStatus = ["service completed", "tour completed"].includes(
+                                        String(detailsStatus).trim().toLowerCase()
+                                    );
+
+                                    return isCompletedStatus ? (
+                                        <div title="Service completion follow-up milestone" style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "11px", fontWeight: 900, color: "#ffffff", background: "linear-gradient(120deg, #075240 0%, #08745f 100%)", border: "1px solid #42cdb5", borderRadius: "999px", padding: "6px 12px", marginTop: "5px", boxShadow: "0 2px 6px rgba(7, 82, 64, 0.28)" }}>
+                                            <span aria-hidden="true">✓</span> Service Completed
+                                        </div>
+                                    ) : (
+                                        <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "5px", fontSize: "10px", fontWeight: 900, color: getLeadStatusBadgeStyle(detailsStatus).color, background: getLeadStatusBadgeStyle(detailsStatus).background, border: getLeadStatusBadgeStyle(detailsStatus).border, borderRadius: "999px", padding: "6px 11px", marginTop: "5px", boxShadow: getLeadStatusBadgeStyle(detailsStatus).boxShadow || "0 2px 5px rgba(15,23,42,0.10)", boxSizing: "border-box" }}>
+                                            {detailsStatus}
+                                        </div>
+                                    );
+                                })()}
+                                {selectedLead.status === "AI proposal sent" && (
+                                    <div style={{ marginTop: 6, maxWidth: 420, color: "#53657a", fontSize: 10, lineHeight: 1.4 }}>
+                                        Records the Delivery Status change to Sent in Proposal Library; it does not confirm actual WhatsApp delivery.
+                                    </div>
+                                )}
 
                             </div>
+
+                            <div className="orbitz-summary-metric">
+                                <div className="orbitz-summary-label orbitz-summary-client-status-label" style={{ ...labelStyle, color: "#a9e7e0", WebkitTextFillColor: "#a9e7e0", display: "flex", alignItems: "center", justifyContent: "flex-start", gap: "5px", textAlign: "left"}}><span className="orbitz-summary-label-icon" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", filter: "grayscale(1) sepia(1) saturate(9) hue-rotate(285deg) brightness(1.12)" }}>👤</span> Client Status</div>
+                                <div className="orbitz-summary-value">
+                                    {selectedLead.clientRelationshipType === "created" || selectedLead.convertedToClient === true
+                                        ? "Converted"
+                                        : linkedClient?.client
+                                            ? "Linked"
+                                            : "Not linked"}
+                                </div>
+                            </div>
+
+                            <div className="orbitz-summary-metric">
+                                <div style={labelStyle}>💰 Quotation Value</div>
+                                <div className="orbitz-summary-value orbitz-optional-value">
+                                    {(() => {
+                                        const quotation = getQuotationForLead(selectedLead);
+                                        const amount = quotation?.totalAmountPayable;
+                                        const currency = quotation?.commonData?.currency || quotation?.originalData?.commonData?.currency || "INR";
+                                        const symbol = currency === "USD" ? "$" : "₹";
+                                        return amount !== undefined && amount !== null && amount !== "" && Number.isFinite(Number(amount))
+                                            ? `${symbol} ${Number(amount).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`
+                                            : "";
+                                    })()}
+                                </div>
+                            </div>
+
+                            {(isLeadFollowUpExempt(selectedLead) || selectedLead.nextFollowUp) && <div className="orbitz-summary-metric">
+                                <div className="orbitz-summary-label orbitz-summary-next-followup-label" style={{ ...labelStyle, color: "#a9e7e0", WebkitTextFillColor: "#a9e7e0", display: "flex", alignItems: "center", justifyContent: "flex-start", gap: "5px", textAlign: "left"}}><span className="orbitz-summary-label-icon" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", filter: "grayscale(1) sepia(1) saturate(9) hue-rotate(285deg) brightness(1.12)" }}>📅</span> Next Follow-up</div>
+                                <div className="orbitz-summary-value">
+                                    {isLeadFollowUpExempt(selectedLead)
+                                        ? (selectedLead.followUpStatus === "Service Completed"
+                                            ? "Service Completed"
+                                            : (selectedLead.status === "Confirmed" ? "Confirmed" : "Service Completed"))
+                                        : selectedLead.nextFollowUp
+                                            ? String(selectedLead.nextFollowUp).split("-").reverse().join("-")
+                                            : "—"}
+                                </div>
+                            </div>}
 
                         </div>
 
 
                         {/* TRAVEL */}
 
-                        <div
-                            style={{
-                                borderTop:
-                                    "1px solid #e2e8f0",
-                                paddingTop: "12px",
-                                marginBottom: "12px"
-                            }}
+                        <div className="orbitz-detail-other-information orbitz-locked-lead-information"
+                           style={{ border: "0", borderRadius: 0, background: "transparent", backdropFilter: "none", WebkitBackdropFilter: "none", padding: "0 4px", marginBottom: "0", overflow: "visible", boxShadow: "none" }}
                         >
 
-                            <div
-                                style={{
-                                    fontSize: "10px",
-                                    fontWeight: 800,
-                                    color: "#64748b",
-                                    textTransform:
-                                        "uppercase",
-                                    marginBottom: "10px"
-                                }}
-                            >
-                                Travel Requirement
+                            
+
+
+                           <div className="orbitz-other-info-grid"
+    style={{
+        display: "grid",
+        gridTemplateColumns:
+            "repeat(auto-fit, minmax(140px, 1fr))",
+        columnGap: "20px",
+        alignItems: "stretch"
+    }}
+>
+
+                              
+
+                              <div
+    style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "flex-start",
+        justifyContent: "flex-start",
+        gap: "5px",
+        minWidth: 0,
+        whiteSpace: "normal",
+        padding: "7px 5px 9px",
+        minHeight: "76px",
+        height: "100%",
+        boxSizing: "border-box",
+        borderBottom: "1px solid rgba(224,247,250,.24)"
+    }}
+>
+    <div
+        style={{
+            fontSize: "11px",
+            fontWeight: 650,
+            color: "#9fe7e0",
+            letterSpacing: "0.2px",
+            lineHeight: 1.4,
+            textShadow: "0 1px 3px rgba(0,0,0,.92)"
+        }}
+    >
+        <LeadDetailIcon name="person" /> Assigned To:
+    </div>
+
+    <div className="orbitz-optional-value"
+        style={{
+            fontSize: "14px",
+            fontWeight: 900,
+            color: "#ffffff",
+            lineHeight: 1.45,
+            minHeight: "20px",
+            width: "100%",
+            boxSizing: "border-box",
+            textShadow: "0 1px 4px rgba(0,0,0,.95)"
+        }}
+    >
+        {selectedLead.assignedTo || ""}
+    </div>
+</div>
+
+<div
+    style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "flex-start",
+        justifyContent: "flex-start",
+        gap: "5px",
+        minWidth: 0,
+        whiteSpace: "normal",
+        padding: "7px 5px 9px",
+        minHeight: "76px",
+        height: "100%",
+        boxSizing: "border-box",
+        borderBottom: "1px solid rgba(224,247,250,.24)"
+    }}
+>
+    <div
+        style={{
+            fontSize: "11px",
+            fontWeight: 650,
+            color: "#9fe7e0",
+            letterSpacing: "0.2px",
+            lineHeight: 1.4,
+            textShadow: "0 1px 3px rgba(0,0,0,.92)"
+        }}
+    >
+        <LeadDetailIcon name="wallet" /> Budget:
+    </div>
+
+    <div className="orbitz-optional-value"
+        style={{
+            fontSize: "14px",
+            fontWeight: 900,
+            color: "#ffffff",
+            lineHeight: 1.45,
+            minHeight: "20px",
+            width: "100%",
+            boxSizing: "border-box",
+            textShadow: "0 1px 4px rgba(0,0,0,.95)"
+        }}
+    >
+        {selectedLead.budget || ""}
+    </div>
+</div>
+
+
+
+
+                               
+
+
+                                <div className="orbitz-source-detail-cell"
+    style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "flex-start",
+        justifyContent: "flex-start",
+        gap: "5px",
+        minWidth: 0,
+        whiteSpace: "normal",
+        padding: "7px 5px 9px",
+        minHeight: "76px",
+        height: "100%",
+        boxSizing: "border-box",
+        borderBottom: "1px solid rgba(224,247,250,.24)"
+    }}
+>
+    <div
+        style={{
+            fontSize: "11px",
+            fontWeight: 700,
+            color: "#a9e7e0",
+            letterSpacing: "0.2px",
+            lineHeight: 1.4,
+            textShadow: "0 1px 3px rgba(0,0,0,.92)"
+        }}
+    >
+        <LeadDetailIcon name="tag" /> Source Detail:
+    </div>
+
+    <div className="orbitz-optional-value"
+        style={{
+            fontSize: "14px",
+            fontWeight: 900,
+            color: "#ffffff",
+            lineHeight: 1.45,
+            minHeight: "20px",
+            width: "100%",
+            boxSizing: "border-box",
+            textShadow: "0 1px 4px rgba(0,0,0,.95)"
+        }}
+    >
+        {selectedLead.sourceDetail || ""}
+    </div>
+</div>
                             </div>
 
-                            <div
+                        </div>
+
+
+                        {/* MARKETING ATTRIBUTION */}
+
+<div className="orbitz-detail-marketing"
+    style={{ border: "0", borderRadius: 0, background: "transparent", padding: "0 4px", marginTop: "0", marginBottom: "0", overflow: "visible", boxShadow: "none" }}
+>
+
+   
+
+    <div className="orbitz-marketing-grid"
+        style={{
+            display: "grid",
+            gridTemplateColumns:
+    "repeat(4, minmax(0, 1fr))",
+columnGap: "20px",
+alignItems: "center"
+        }}
+    >
+
+        
+
+       
+
+<div
+    style={{
+        display: "flex",
+        alignItems: "center",
+        gap: "5px",
+        minWidth: 0,
+        whiteSpace: "nowrap"
+    }}
+>
+    <div
+        style={{
+            fontSize: "10px",
+            fontWeight: 800,
+            color: "#a9d4d9"
+        }}
+    >
+        UTM Source: 
+    </div>
+
+    <div className="orbitz-optional-value"
+        style={{
+            fontSize: "11px",
+            fontWeight: 700,
+            color: "#ffffff",
+            fontWeight: 600,
+            overflow: "hidden",
+            textOverflow: "ellipsis"
+        }}
+    >
+       {selectedLead.utmSource || ""}
+    </div>
+</div>
+
+        
+
+<div
+    style={{
+        display: "flex",
+        alignItems: "center",
+        gap: "5px",
+        minWidth: 0,
+        whiteSpace: "nowrap"
+    }}
+>
+    <div
+        style={{
+            fontSize: "10px",
+            fontWeight: 800,
+            color: "#a9d4d9"
+        }}
+    >
+        UTM Medium: 
+    </div>
+
+    <div className="orbitz-optional-value"
+        style={{
+            fontSize: "11px",
+            fontWeight: 700,
+            color: "#ffffff",
+            fontWeight: 600,
+            overflow: "hidden",
+            textOverflow: "ellipsis"
+        }}
+    >
+       {selectedLead.utmMedium || ""}
+    </div>
+</div>
+
+       
+
+<div
+    style={{
+        display: "flex",
+        alignItems: "center",
+        gap: "5px",
+        minWidth: 0,
+        whiteSpace: "nowrap"
+    }}
+>
+    <div
+        style={{
+            fontSize: "10px",
+            fontWeight: 800,
+            color: "#a9d4d9"
+        }}
+    >
+        UTM Campaign: 
+    </div>
+
+    <div className="orbitz-optional-value"
+        style={{
+            fontSize: "11px",
+            fontWeight: 700,
+            color: "#ffffff",
+            fontWeight: 600,
+            overflow: "hidden",
+            textOverflow: "ellipsis"
+        }}
+    >
+       {selectedLead.utmCampaign || ""}
+    </div>
+</div>
+
+    </div>
+
+</div>
+
+
+
+                        </div>
+                        <div className="orbitz-overview-section orbitz-overview-travel-section">
+                            <div className="orbitz-overview-section-title orbitz-overview-travel-title">
+                                <span className="orbitz-overview-title-icon"><LeadDetailIcon name="plane" /></span>
+                                <span>Travel Requirement</span>
+                            </div>
+<div className="orbitz-detail-travel-profile"
+                            style={{
+                                border: "0",
+                                borderRadius: 0,
+                                background: "transparent",
+                                padding: "0 4px 8px",
+                                marginBottom: "0",
+                                overflowX: "hidden",
+                                overflowY: "visible",
+                                boxShadow: "none"
+                            }}
+                        >
+                            
+
+                            <div className="orbitz-travel-grid"
                                 style={{
     display: "grid",
-   gridTemplateColumns:
-    "repeat(6, minmax(0, 1fr))",
-    columnGap: "22px",
-    rowGap: "12px"
+    gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+    columnGap: "0px",
+    rowGap: "0px",
+    alignItems: "center",
+    justifyItems: "stretch",
+    justifyContent: "start",
+    textAlign: "left",
+    marginLeft: 0,
+    marginRight: "auto",
+    minWidth: 0,
+    width: "100%"
 }}
                             >
 
-                                <div>
+                                <div style={{ padding: "0 10px 0 2px", borderRight: "1px solid #8acbd0", minWidth: 0 }}>
 
                                     <div
-                                        style={labelStyle}
+                                        style={{ ...labelStyle, color: "#9fe7e0", fontWeight: 650, fontSize: "11px", letterSpacing: "0.2px", textShadow: "0 1px 3px rgba(0,0,0,.92)" }}
                                     >
-                                        📍 Destination
+                                        <LeadDetailIcon name="pin" /> Destination
                                     </div>
 
-                                    <div
+                                    <div className="orbitz-optional-value"
                                         style={{
-                                            fontSize: "13px",
-                                            fontWeight: 700,
-                                            color: "#334155"
+                                            fontSize: "14px",
+                                            fontWeight: 900,
+                                            color: "#ffffff",
+                                            textShadow: "0 1px 4px rgba(0,0,0,.95)"
                                         }}
                                     >
-                                        {selectedLead.destination ||
-                                            "—"}
+                                        {selectedLead.destination || ""}
                                     </div>
 
                                 </div>
 
 
-                               <div>
+                               <div style={{ padding: "0 10px", borderRight: "1px solid #8acbd0", minWidth: 0 }}>
 
     <div
-        style={labelStyle}
+        style={{ ...labelStyle, color: "#9fe7e0", fontWeight: 650, fontSize: "11px", letterSpacing: "0.2px", textShadow: "0 1px 3px rgba(0,0,0,.92)" }}
     >
-        📅 Preferred Month
+        <LeadDetailIcon name="calendar" /> Preferred Month
     </div>
 
-    <div
+    <div className="orbitz-optional-value"
         style={{
-            fontSize: "13px",
-            color: "#334155"
+            fontSize: "14px",
+            fontWeight: 900,
+            color: "#ffffff",
+            textShadow: "0 1px 4px rgba(0,0,0,.95)"
         }}
     >
-        {selectedLead.preferredMonth ||
-            "—"}
+        {selectedLead.preferredMonth || ""}
     </div>
 
 </div>
 
 
-<div>
+<div style={{ padding: "0 10px", borderRight: "1px solid #8acbd0", minWidth: 0 }}>
 
     <div
-        style={labelStyle}
+        style={{ ...labelStyle, color: "#9fe7e0", fontWeight: 650, fontSize: "11px", letterSpacing: "0.2px", textShadow: "0 1px 3px rgba(0,0,0,.92)" }}
     >
-        👥 Travellers
+        <LeadDetailIcon name="users" /> Travellers
     </div>
 
-    <div
+    <div className="orbitz-optional-value"
         style={{
-            fontSize: "13px",
-            color: "#334155"
+            fontSize: "14px",
+            fontWeight: 900,
+            color: "#ffffff",
+            textShadow: "0 1px 4px rgba(0,0,0,.95)"
         }}
     >
-        {selectedLead.travellers ||
-            "—"}
+        {selectedLead.travellers || ""}
     </div>
 
 </div>
 
 
-<div>
+<div style={{ padding: "0 10px", borderRight: "1px solid #8acbd0", minWidth: 0 }}>
 
     <div
-        style={labelStyle}
+        style={{ ...labelStyle, color: "#9fe7e0", fontWeight: 650, fontSize: "11px", letterSpacing: "0.2px", textShadow: "0 1px 3px rgba(0,0,0,.92)" }}
     >
-       🧑‍🤝‍🧑 Pax
+       <LeadDetailIcon name="users" /> Pax
     </div>
 
     <div
         style={{
-            fontSize: "13px",
-            fontWeight: 700,
-            color: "#334155"
+            fontSize: "14px",
+            fontWeight: 900,
+            color: "#ffffff",
+            textShadow: "0 1px 4px rgba(0,0,0,.95)"
         }}
     >
         {selectedLead.adults ||
@@ -6255,96 +7530,102 @@ marginLeft: "10px",
 </div>
 
 
-                                <div>
+                                {selectedLead.travelFrom && selectedLead.travelTo && <div style={{ padding: "0 10px", borderLeft: "1px solid #8acbd0", display: "flex", flexDirection: "column", justifyContent: "flex-start", alignItems: "flex-start", minWidth: 0 }}>
+                                    <div style={{ ...labelStyle, textAlign: "left", color: "#9fe7e0", fontWeight: 650, fontSize: "11px", letterSpacing: "0.2px", textShadow: "0 1px 3px rgba(0,0,0,.92)" }}><span className="orbitz-field-label-icon"><LeadDetailIcon name="calendar" /></span> Duration</div>
+                                    {selectedLead.travelFrom && selectedLead.travelTo ? (() => {
+                                        const parseDate = value => {
+                                            const parts = String(value).slice(0, 10).split("-").map(Number);
+                                            if (parts.length !== 3 || parts.some(part => !Number.isFinite(part))) return null;
+                                            return Date.UTC(parts[0], parts[1] - 1, parts[2]);
+                                        };
+                                        const from = parseDate(selectedLead.travelFrom);
+                                        const to = parseDate(selectedLead.travelTo);
+                                        if (from === null || to === null || to < from) return <span style={{ color: "#a9d4d9", fontSize: "12px" }}>—</span>;
+                                        const nights = Math.round((to - from) / 86400000);
+                                        return <span title={`${nights} Nights / ${nights + 1} Days`} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minWidth: "56px", height: "34px", padding: "0 9px", borderRadius: "999px", background: "#d8f5eb", border: "2px solid #079889", color: "#075b50", fontSize: "12px", fontWeight: 950, letterSpacing: "0.1px", lineHeight: 1, whiteSpace: "nowrap", textShadow: "none", boxShadow: "0 1px 2px rgba(0, 90, 80, .10)" }}>{nights}N/{nights + 1}D</span>;
+                                    })() : null}
+                                </div>}
+
+                                {selectedLead.travelFrom && <div style={{ padding: "0 10px", borderLeft: "1px solid #8acbd0", minWidth: 0 }}>
 
                                     <div
-                                        style={labelStyle}
+                                        style={{ ...labelStyle, color: "#9fe7e0", fontWeight: 650, fontSize: "11px", letterSpacing: "0.2px", textShadow: "0 1px 3px rgba(0,0,0,.92)" }}
                                     >
-                                        🛫 Travel From
+                                        <LeadDetailIcon name="plane" /> Travel From
                                     </div>
 
-                                    <div
+                                    <div className="orbitz-optional-value"
                                         style={{
-                                            fontSize: "13px",
-                                            color: "#334155"
+                                            fontSize: "14px",
+                                            fontWeight: 900,
+                                            color: "#ffffff",
+                                            textShadow: "0 1px 4px rgba(0,0,0,.95)"
                                         }}
                                     >
-                                        {selectedLead.travelFrom ||
-                                            "—"}
+                                        {selectedLead.travelFrom
+                                            ? formatLeadDateDisplay(selectedLead.travelFrom)
+                                            : ""}
                                     </div>
 
-                                </div>
+                                </div>}
 
-
-                                <div>
+                                {selectedLead.travelTo && <div>
 
                                     <div
-                                        style={labelStyle}
+                                        style={{ ...labelStyle, color: "#9fe7e0", fontWeight: 650, fontSize: "11px", letterSpacing: "0.2px", textShadow: "0 1px 3px rgba(0,0,0,.92)" }}
                                     >
-                                       🛬 Travel To
+                                       <LeadDetailIcon name="plane" /> Travel To
                                     </div>
 
-                                    <div
+                                    <div className="orbitz-optional-value"
                                         style={{
-                                            fontSize: "13px",
-                                            color: "#334155"
+                                            fontSize: "14px",
+                                            fontWeight: 900,
+                                            color: "#ffffff",
+                                            textShadow: "0 1px 4px rgba(0,0,0,.95)"
                                         }}
                                     >
-                                        {selectedLead.travelTo ||
-                                            "—"}
+                                        {selectedLead.travelTo
+                                            ? formatLeadDateDisplay(selectedLead.travelTo)
+                                            : ""}
                                     </div>
 
-                                </div>
+                                </div>}
 
                             </div>
 
                         </div>
 
 
+                        </div>
+                        <div className="orbitz-overview-section orbitz-overview-requirements-section">
+<div className="orbitz-overview-section-title orbitz-overview-requirements-title">
+                            <span className="orbitz-overview-title-icon"><LeadDetailIcon name="file" /></span>
+                            <span>Requirements &amp; Notes</span>
+                        </div>
+
                         {/* REQUIREMENT */}
 
-                        <div
-                            style={{
-                                borderTop:
-                                    "1px solid #e2e8f0",
-                                paddingTop: "12px",
-                                marginBottom: "12px"
-                            }}
+                        {String(selectedLead.requirement || "").trim() && (
+
+<div className="orbitz-detail-requirement"
+                            style={{ border: "0", borderRadius: 0, background: "transparent", padding: "8px 5px 10px", marginBottom: "0", overflow: "visible", boxShadow: "none", width: "calc(50% - 8px)", display: "inline-flex", verticalAlign: "top" }}
                         >
 
-                            <div
-    style={{
-        display: "flex",
-        alignItems: "center",
-        gap: "7px",
-        marginBottom: "7px",
-        fontSize: "11px",
-        fontWeight: 800,
-        color: "#475569",
-        textTransform: "uppercase"
-    }}
->
-    <span
-        style={{
-            fontSize: "15px",
-            lineHeight: 1
-        }}
-    >
-        📝
-    </span>
-    Requirement
-</div>
+                            <div className="orbitz-requirement-heading-compact" style={{ color: "#f5d34f", fontSize: "11px", fontWeight: 750, marginBottom: "6px" }}>Requirement</div>
 
                            <div
     style={{
-        padding: "9px 11px",
-        border: "1px solid #e2e8f0",
-        borderRadius: "8px",
-        background: "#f8fafc",
+        padding: "2px 0 0",
+        border: 0,
+        borderRadius: 0,
+        background: "transparent",
         fontSize: "12px",
-        lineHeight: 1.5,
-        color: "#334155",
-        textAlign: "left"
+        lineHeight: 1.6,
+        color: "#f1fbfc",
+        textAlign: "left",
+        minHeight: "42px",
+        boxSizing: "border-box"
     }}
 >
     {selectedLead.requirement ||
@@ -6353,417 +7634,35 @@ marginLeft: "10px",
 
                         </div>
 
+)}
 
                         {/* OTHER INFORMATION */}
-
-                        <div
-                           style={{
-    borderTop: "1px solid #e2e8f0",
-    paddingTop: "12px",
-    marginBottom: "12px"
-}}
-                        >
-
-                            <div
-    style={{
-        display: "flex",
-        alignItems: "center",
-        gap: "7px",
-        fontSize: "10px",
-        fontWeight: 800,
-        color: "#64748b",
-        textTransform: "uppercase",
-        marginBottom: "8px"
-    }}
->
-    <span
-        style={{
-            fontSize: "15px",
-            lineHeight: 1
-        }}
-    >
-        📋
-    </span>
-
-    Lead Information
-</div>
-
-
-                           <div
-    style={{
-        display: "grid",
-        gridTemplateColumns:
-            "repeat(4, minmax(0, 1fr))",
-        columnGap: "20px",
-        alignItems: "center"
-    }}
->
-
-                              <div
-    style={{
-        display: "flex",
-        alignItems: "center",
-        gap: "5px",
-        minWidth: 0,
-        whiteSpace: "nowrap"
-    }}
->
-    <div
-        style={{
-            fontSize: "10px",
-            fontWeight: 800,
-            color: "#64748b"
-        }}
-    >
-        Assigned To:
-    </div>
-
-    <div
-        style={{
-            fontSize: "11px",
-            color: "#334155",
-            fontWeight: 600
-        }}
-    >
-        {selectedLead.assignedTo || "—"}
-    </div>
-</div>
-
-<div
-    style={{
-        display: "flex",
-        alignItems: "center",
-        gap: "5px",
-        minWidth: 0,
-        whiteSpace: "nowrap"
-    }}
->
-    <div
-        style={{
-            fontSize: "10px",
-            fontWeight: 800,
-            color: "#64748b"
-        }}
-    >
-        Budget:
-    </div>
-
-    <div
-        style={{
-            fontSize: "11px",
-            color: "#334155",
-            fontWeight: 600
-        }}
-    >
-        {selectedLead.budget || "—"}
-    </div>
-</div>
-
-
-
-
-                               <div
-    style={{
-        display: "flex",
-        alignItems: "center",
-        gap: "5px",
-        minWidth: 0,
-        whiteSpace: "nowrap"
-    }}
->
-    <div
-        style={{
-            fontSize: "10px",
-            fontWeight: 800,
-            color: "#64748b"
-        }}
-    >
-        Follow-up:
-    </div>
-
-    <div
-        style={{
-            fontSize: "11px",
-            color: "#334155",
-            fontWeight: 600
-        }}
-    >
-        {selectedLead.nextFollowUp
-    ? String(selectedLead.nextFollowUp)
-        .split("-")
-        .reverse()
-        .join("-")
-    : "—"}
-    </div>
-</div>
-
-
-                                <div
-    style={{
-        display: "flex",
-        alignItems: "center",
-        gap: "5px",
-        minWidth: 0,
-        whiteSpace: "nowrap"
-    }}
->
-    <div
-        style={{
-            fontSize: "10px",
-            fontWeight: 800,
-            color: "#64748b"
-        }}
-    >
-        Source Detail:
-    </div>
-
-    <div
-        style={{
-            fontSize: "11px",
-            color: "#334155",
-            fontWeight: 600
-        }}
-    >
-        {selectedLead.sourceDetail || "—"}
-    </div>
-</div>
-                            </div>
-
-                        </div>
-
-
-                        {/* MARKETING ATTRIBUTION */}
-
-<div
-    style={{
-    borderTop: "1px solid #e2e8f0",
-    paddingTop: "12px",
-    marginTop: "12px",
-    marginBottom: "12px"
-}}
->
-
-   <div
-    style={{
-        display: "flex",
-        alignItems: "center",
-        gap: "7px",
-        fontSize: "10px",
-        fontWeight: 800,
-        color: "#64748b",
-        textTransform: "uppercase",
-        marginBottom: "8px"
-    }}
->
-    <span
-        style={{
-            fontSize: "15px",
-            lineHeight: 1
-        }}
-    >
-        📣
-    </span>
-
-    Marketing Attribution
-</div>
-
-    <div
-        style={{
-            display: "grid",
-            gridTemplateColumns:
-    "repeat(4, minmax(0, 1fr))",
-columnGap: "20px",
-alignItems: "center"
-        }}
-    >
-
-        <div
-    style={{
-        display: "flex",
-        alignItems: "center",
-        gap: "5px",
-        minWidth: 0,
-        whiteSpace: "nowrap"
-    }}
->
-    <div
-        style={{
-            fontSize: "10px",
-            fontWeight: 800,
-            color: "#64748b"
-        }}
-    >
-        Campaign:
-    </div>
-
-    <div
-        style={{
-            fontSize: "11px",
-            color: "#334155",
-            fontWeight: 600,
-            overflow: "hidden",
-            textOverflow: "ellipsis"
-        }}
-    >
-        {selectedLead.campaign || "—"}
-    </div>
-</div>
-
-       
-
-<div
-    style={{
-        display: "flex",
-        alignItems: "center",
-        gap: "5px",
-        minWidth: 0,
-        whiteSpace: "nowrap"
-    }}
->
-    <div
-        style={{
-            fontSize: "10px",
-            fontWeight: 800,
-            color: "#64748b"
-        }}
-    >
-        UTM Source: 
-    </div>
-
-    <div
-        style={{
-            fontSize: "11px",
-            color: "#334155",
-            fontWeight: 600,
-            overflow: "hidden",
-            textOverflow: "ellipsis"
-        }}
-    >
-       {selectedLead.utmSource || "—"}
-    </div>
-</div>
-
-        
-
-<div
-    style={{
-        display: "flex",
-        alignItems: "center",
-        gap: "5px",
-        minWidth: 0,
-        whiteSpace: "nowrap"
-    }}
->
-    <div
-        style={{
-            fontSize: "10px",
-            fontWeight: 800,
-            color: "#64748b"
-        }}
-    >
-        UTM Medium: 
-    </div>
-
-    <div
-        style={{
-            fontSize: "11px",
-            color: "#334155",
-            fontWeight: 600,
-            overflow: "hidden",
-            textOverflow: "ellipsis"
-        }}
-    >
-       {selectedLead.utmMedium || "—"}
-    </div>
-</div>
-
-       
-
-<div
-    style={{
-        display: "flex",
-        alignItems: "center",
-        gap: "5px",
-        minWidth: 0,
-        whiteSpace: "nowrap"
-    }}
->
-    <div
-        style={{
-            fontSize: "10px",
-            fontWeight: 800,
-            color: "#64748b"
-        }}
-    >
-        UTM Campaign: 
-    </div>
-
-    <div
-        style={{
-            fontSize: "11px",
-            color: "#334155",
-            fontWeight: 600,
-            overflow: "hidden",
-            textOverflow: "ellipsis"
-        }}
-    >
-       {selectedLead.utmCampaign || "—"}
-    </div>
-</div>
-
-    </div>
-
-</div>
-
 
 
                         {/* NOTES */}
 
-                        <div
-                            style={{
-    borderTop: "1px solid #e2e8f0",
-    paddingTop: "12px",
-    marginTop: "12px",
-    marginBottom: "12px"
-}}
+                        {String(selectedLead.notes || "").trim() && (
+<div className="orbitz-detail-notes"
+                            style={{ border: "0", borderRadius: 0, background: "transparent", padding: "8px 5px 10px", marginTop: "0", marginBottom: "0", overflow: "visible", boxShadow: "none", width: "calc(50% - 8px)", display: "inline-flex", verticalAlign: "top" }}
                         >
 
-                            <div
-    style={{
-        display: "flex",
-        alignItems: "center",
-        gap: "7px",
-        fontSize: "10px",
-        fontWeight: 800,
-        color: "#64748b",
-        textTransform: "uppercase",
-        marginBottom: "7px"
-    }}
->
-    <span
-        style={{
-            fontSize: "15px",
-            lineHeight: 1
-        }}
-    >
-        🗒️
-    </span>
-
-    Internal Notes
-</div>
+                            <div className="orbitz-notes-heading-compact" style={{ color: "#f5d34f", fontSize: "11px", fontWeight: 750, marginBottom: "6px" }}>Internal Notes</div>
 
 
                             <div
     style={{
-        padding: "8px 11px",
-        border: "1px solid #e2e8f0",
-        borderRadius: "8px",
-        background: "#f8fafc",
-        fontSize: "11px",
-        lineHeight: 1.5,
-        color: "#334155",
+        padding: "2px 0 0",
+        border: 0,
+        borderRadius: 0,
+        background: "transparent",
+        fontSize: "12px",
+        fontWeight: 600,
+        lineHeight: 1.6,
+        color: "#f1fbfc",
         whiteSpace: "pre-wrap",
-        textAlign: "left"
+        textAlign: "left",
+        minHeight: "42px",
+        boxSizing: "border-box"
     }}
 >
     {selectedLead.notes ||
@@ -6772,40 +7671,146 @@ alignItems: "center"
 
 
 
+
+</div>
+)}
+
+</div>
+</div>
+
+{/* DESTINATION EXPLORER REMAINS OUTSIDE THE CONSOLIDATED INFORMATION PANEL */}
+                            {(() => {
+                                const snapshot = selectedLead.destinationExplorerSnapshot;
+                                if (!snapshot?.selectedDestination) {
+                                    return (
+                                        <div style={{ marginTop: 10, padding: "11px 13px", borderRadius: 10, border: "1px solid rgba(190,220,226,.28)", background: "rgba(7,45,58,.34)", color: "#d8e9ed", fontSize: 11, lineHeight: 1.5 }}>
+                                            <strong style={{ display: "block", color: "#a9e7e0", fontSize: 10, letterSpacing: ".55px", marginBottom: 3 }}>DESTINATION EXPLORER & INTELLIGENCE</strong>
+                                            No saved Explorer snapshot is available for this Lead. This may be an older Lead or one saved without a selected map location.
+                                        </div>
+                                    );
+                                }
+                                // Compare the Lead destination with the selected map place,
+                                // not the Explorer's formatted search string (e.g. "Bali, Indonesia"
+                                // versus the Lead field "bali"). The Explorer search text is
+                                // intentionally independent and may include country/region labels.
+                                const normalizeDestination = value => String(value || "")
+                                    .trim().toLowerCase().split(",")[0]
+                                    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                                    .replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
+                                const place = snapshot.selectedDestination;
+                                const leadDestinationKey = normalizeDestination(selectedLead.destination);
+                                const snapshotDestinationKey = normalizeDestination(snapshot.destinationQuery || place.name || place.displayName);
+                                const selectedPlaceKey = normalizeDestination(place.name || place.displayName);
+                                const leadDestinationChanged = !!leadDestinationKey && !!snapshotDestinationKey &&
+                                    leadDestinationKey !== snapshotDestinationKey && leadDestinationKey !== selectedPlaceKey;
+                                const isStale = leadDestinationChanged;
+                                const lat = Number(place.lat), lon = Number(place.lon);
+                                const hasCoordinates = Number.isFinite(lat) && Number.isFinite(lon);
+                                const route = snapshot.route;
+                                const airports = snapshot.airportDistance;
+                                return (
+                                    <div className="orbitz-detail-destination-explorer" style={{ width: "min(70%, 940px)", maxWidth: "940px", minWidth: 0, alignSelf: "flex-start", flex: "0 0 auto", boxSizing: "border-box", marginTop: 11, padding: 12, borderRadius: 11, border: `1px solid ${isStale ? "rgba(245,190,95,.62)" : "rgba(117,210,202,.42)"}`, background: "linear-gradient(135deg,rgba(5,43,57,.56),rgba(8,75,81,.42))", color: "#f3fbfc" }}>
+                                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginBottom: 9 }}>
+                                            <strong style={{ color: "#a9e7e0", fontSize: 10, letterSpacing: ".6px" }}>DESTINATION EXPLORER & INTELLIGENCE</strong>
+                                            <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
+                                                {isStale && <button type="button" onClick={refreshLeadDestinationInformation} disabled={refreshingDestinationInformation} style={{ border: "1px solid rgba(245,190,95,.65)", borderRadius: 18, padding: "5px 10px", background: "rgba(125,79,20,.42)", color: "#ffe8b7", fontSize: 9, fontWeight: 900, cursor: refreshingDestinationInformation ? "wait" : "pointer", opacity: refreshingDestinationInformation ? .65 : 1 }}>
+                                                    {refreshingDestinationInformation ? "Refreshing destination…" : "↻ Refresh destination information"}
+                                                </button>}
+                                                <button type="button" onClick={refreshLeadAirportEstimate} disabled={refreshingAirportEstimate || isStale} style={{ border: "1px solid rgba(142,218,211,.55)", borderRadius: 18, padding: "5px 9px", background: "rgba(10,93,103,.42)", color: "#d8fffb", fontSize: 10, fontWeight: 950, letterSpacing: ".12px", textShadow: "none", filter: "none", WebkitFontSmoothing: "antialiased", cursor: refreshingAirportEstimate || isStale ? "not-allowed" : "pointer", opacity: refreshingAirportEstimate || isStale ? .72 : 1 }}>
+                                                    {refreshingAirportEstimate ? "Refreshing airport…" : airports ? "✈ Refresh airport estimate" : "↻ Get airport estimate"}
+                                                </button>
+                                                <span style={{ fontSize: 9, fontWeight: 850, borderRadius: 20, padding: "4px 8px", color: isStale ? "#ffe2a8" : "#b9f5e8", background: isStale ? "rgba(153,91,22,.34)" : "rgba(12,112,91,.32)", border: `1px solid ${isStale ? "rgba(245,190,95,.5)" : "rgba(117,210,202,.35)"}` }}>{isStale ? "OUTDATED · DESTINATION CHANGED" : "SAVED ENQUIRY SNAPSHOT"}</span>
+                                            </div>
+                                        </div>
+                                        {isStale && <p style={{ margin: "0 0 9px", color: "#ffe2a8", fontSize: 10, lineHeight: 1.45 }}>The Lead destination is now <strong>{selectedLead.destination || "not specified"}</strong>, but this saved Explorer snapshot was captured for <strong>{snapshot.destinationQuery || place.name}</strong>. The saved map and route are retained as historical context and are not presented as current.</p>}
+                                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 8 }}>
+                                            <div style={{ padding: "9px 10px", borderRadius: 8, background: "rgba(255,255,255,.09)" }}><small style={{ display: "block", color: "#a9d8dc", fontSize: 8, letterSpacing: ".45px", marginBottom: 3 }}>SELECTED PLACE</small><strong style={{ fontSize: 11 }}>{place.name || place.displayName || "—"}</strong></div>
+                                            <div style={{ padding: "9px 10px", borderRadius: 8, background: "rgba(255,255,255,.09)" }}><small style={{ display: "block", color: "#a9d8dc", fontSize: 8, letterSpacing: ".45px", marginBottom: 3 }}>COUNTRY / REGION</small><strong style={{ fontSize: 11 }}>{[place.address?.state, place.address?.country].filter(Boolean).join(", ") || "Not available"}</strong></div>
+                                            <div style={{ padding: "9px 10px", borderRadius: 8, background: "rgba(255,255,255,.09)" }}><small style={{ display: "block", color: "#a9d8dc", fontSize: 8, letterSpacing: ".45px", marginBottom: 3 }}>COORDINATES</small><strong style={{ fontSize: 11 }}>{hasCoordinates ? `${lat.toFixed(4)}, ${lon.toFixed(4)}` : "Not available"}</strong></div>
+                                            <div style={{ padding: "9px 10px", borderRadius: 8, background: "rgba(255,255,255,.09)" }}><small style={{ display: "block", color: "#a9d8dc", fontSize: 8, letterSpacing: ".45px", marginBottom: 3 }}>TIME ZONE</small><strong style={{ fontSize: 11 }}><OrbitzTimeZoneInfo latitude={lat} longitude={lon} /></strong></div>
+                                        </div>
+                                        {hasCoordinates && !isStale && <>
+                                            <style>{`.orbitz-lead-map-fullscreen:fullscreen{width:100vw!important;height:100vh!important;max-width:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:#f5faf9!important;z-index:2147483000!important}.orbitz-lead-map-fullscreen:fullscreen .orbitz-maplibre-root{width:100%!important;height:100%!important}.orbitz-lead-map-fullscreen:fullscreen .orbitz-lead-map-fullscreen-button{top:16px!important;right:16px!important}`}</style>
+                                            <div className="orbitz-lead-map-fullscreen" style={{ position: "relative", marginTop: 9, height: 185, overflow: "hidden", borderRadius: 9, border: "1px solid rgba(255,255,255,.25)" }}>
+                                                <button type="button" className="orbitz-lead-map-fullscreen-button" aria-label="Toggle full-screen map" title="Toggle full-screen map" onClick={event => { const shell = event.currentTarget.parentElement; if (document.fullscreenElement === shell) document.exitFullscreen?.(); else shell.requestFullscreen?.(); }} style={{ position: "absolute", zIndex: 5, top: 8, right: 8, border: "1px solid rgba(255,255,255,.8)", borderRadius: 8, padding: "6px 9px", background: "rgba(7,42,54,.88)", color: "#fff", fontSize: 10, fontWeight: 800, cursor: "pointer" }}>⛶ Full screen</button>
+                                                <OrbitzDestinationMap
+                                                    latitude={lat}
+                                                    longitude={lon}
+                                                    label={place.name || place.displayName || selectedLead.destination}
+                                                    title={`Saved destination map: ${place.name || selectedLead.destination}`}
+                                                    style={{ width: "100%", height: "100%", minHeight: 185 }}
+                                                />
+                                            </div>
+                                        </>}
+                                        {snapshot.selectedOrigin && <div style={{ marginTop: 9, fontSize: 10, color: "#d8eef0" }}><strong style={{ color: "#a9e7e0" }}>Selected origin:</strong> {snapshot.selectedOrigin.displayName || snapshot.selectedOrigin.name}</div>}
+                                        {route && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 8, marginTop: 10 }}>
+                                            {route.straightLineKm != null && <div style={{ padding: "10px 12px", borderRadius: 10, background: "linear-gradient(135deg,rgba(37,112,151,.38),rgba(27,75,112,.48))", border: "0", boxShadow: "none" }}><small style={{ display: "block", color: "#bcecff", fontSize: 8, fontWeight: 900, letterSpacing: ".55px", marginBottom: 4 }}>STRAIGHT-LINE DISTANCE</small><strong style={{ color: "#fff", fontSize: 16, fontWeight: 950 }}>{Number(route.straightLineKm).toLocaleString("en-IN", { maximumFractionDigits: 1 })} km</strong></div>}
+                                            {route.distanceKm != null && <div style={{ padding: "10px 12px", borderRadius: 10, background: "linear-gradient(135deg,rgba(19,123,94,.38),rgba(12,83,70,.48))", border: "0", boxShadow: "none" }}><small style={{ display: "block", color: "#baf4dc", fontSize: 8, fontWeight: 900, letterSpacing: ".55px", marginBottom: 4 }}>ROAD DISTANCE</small><strong style={{ color: "#fff", fontSize: 16, fontWeight: 950 }}>{Number(route.distanceKm).toLocaleString("en-IN", { maximumFractionDigits: 1 })} km</strong></div>}
+                                            {route.durationHours != null && <div style={{ padding: "10px 12px", borderRadius: 10, background: "linear-gradient(135deg,rgba(105,72,145,.4),rgba(65,48,103,.52))", border: "0", boxShadow: "none" }}><small style={{ display: "block", color: "#e0d0ff", fontSize: 8, fontWeight: 900, letterSpacing: ".55px", marginBottom: 4 }}>ESTIMATED DRIVE</small><strong style={{ color: "#fff", fontSize: 16, fontWeight: 950 }}>{Math.floor(route.durationHours)}h {Math.round((route.durationHours % 1) * 60)}m</strong></div>}
+                                            {route.isInternational && <div style={{ padding: "10px 12px", borderRadius: 10, background: "rgba(42,91,119,.38)", border: "1px solid rgba(130,202,232,.32)", color: "#e8f7ff", fontSize: 10, fontWeight: 800 }}>International air-distance estimate</div>}
+                                        </div>}
+                                        {route && !route.isInternational && Number.isFinite(Number(snapshot.selectedOrigin?.lat)) && Number.isFinite(Number(snapshot.selectedOrigin?.lon)) && Number.isFinite(Number(place.lat)) && Number.isFinite(Number(place.lon)) && <details style={{ marginTop: 9, fontSize: 10 }}>
+                                            <summary style={{ color: "#9fe8df", fontWeight: 800, textDecoration: "underline", cursor: "pointer" }}>View road route map</summary>
+                                            <div style={{ marginTop: 9 }}>
+                                                <OrbitzRoadRouteMap
+                                                    origin={{ lat: Number(snapshot.selectedOrigin.lat), lon: Number(snapshot.selectedOrigin.lon), name: snapshot.selectedOrigin.name || snapshot.selectedOrigin.displayName || "Starting location" }}
+                                                    destination={{ lat: Number(place.lat), lon: Number(place.lon), name: place.name || place.displayName || "Destination" }}
+                                                    height={300}
+                                                />
+                                            </div>
+                                        </details>}
+                                        {airports && <div style={{ marginTop: 8, padding: "8px 10px", borderRadius: 10, background: "linear-gradient(112deg,rgba(10,28,38,.08),rgba(25,48,55,.06))", border: "1px solid rgba(151,220,220,.18)", boxShadow: "none", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(10px)" }}>
+                                            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "nowrap", gap: 8, marginBottom: 7, minWidth: 0 }}>
+                                                <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0, whiteSpace: "nowrap", flex: "0 1 auto", padding: "4px 9px", borderRadius: 18, background: "rgba(83,169,164,.16)", border: "0", color: "#e5fffa", fontSize: 9, lineHeight: 1.2, fontWeight: 950, letterSpacing: ".25px", textShadow: "none", filter: "none", WebkitFontSmoothing: "antialiased" }}><span style={{ display: "inline-grid", flex: "0 0 15px", placeItems: "center", width: 15, height: 15, color: "#a9f0e4", fontSize: 12, lineHeight: 1 }}>✈</span><span>PRIMARY AIRPORT ESTIMATE</span></span>
+                                                <span style={{ flex: "0 0 auto", padding: "3px 7px", border: "0", borderRadius: 20, background: "rgba(87,167,164,.12)", color: "#e0f7f3", fontSize: 8, lineHeight: 1.2, fontWeight: 950, letterSpacing: ".18px", whiteSpace: "nowrap", textShadow: "none", filter: "none", WebkitFontSmoothing: "antialiased" }}>DIRECT AIR DISTANCE</span>
+                                            </div>
+                                            <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(108px,.48fr) minmax(0,1fr)", alignItems: "center", gap: 12 }}>
+                                                <div style={{ minWidth: 0 }}><small style={{ display: "block", color: "#a9d8d6", fontSize: 8, fontWeight: 900, letterSpacing: ".6px", marginBottom: 4 }}>ORIGIN AIRPORT</small><strong style={{ display: "block", color: "#fff", fontSize: 10, fontWeight: 850, lineHeight: 1.35, overflowWrap: "anywhere" }}>{airports.fromAirport?.name || airports.fromAirport?.iata || "Origin airport"}{airports.fromAirport?.iata ? ` (${airports.fromAirport.iata})` : ""}</strong></div>
+                                                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, minHeight: 52, padding: "5px 7px", borderRadius: 9, background: "rgba(87,166,164,.13)", border: "0", boxShadow: "none", textAlign: "center" }}><span style={{ color: "#a6eee3", fontSize: 13, lineHeight: 1 }}>✈</span><strong style={{ display: "block", color: "#fff", fontSize: 13, fontWeight: 950, whiteSpace: "nowrap" }}>{Number(airports.km).toLocaleString("en-IN")} km</strong><small style={{ color: "#d5f4ef", fontSize: 8, fontWeight: 950, letterSpacing: ".15px", textShadow: "none", filter: "none", WebkitFontSmoothing: "antialiased" }}>DIRECT DISTANCE</small></div>
+                                                <div style={{ minWidth: 0 }}><small style={{ display: "block", color: "#a9d8d6", fontSize: 8, fontWeight: 900, letterSpacing: ".6px", marginBottom: 4 }}>DESTINATION AIRPORT</small><strong style={{ display: "block", color: "#fff", fontSize: 10, fontWeight: 850, lineHeight: 1.35, overflowWrap: "anywhere" }}>{airports.toAirport?.name || airports.toAirport?.iata || "Destination airport"}{airports.toAirport?.iata ? ` (${airports.toAirport.iata})` : ""}</strong></div>
+                                            </div>
+                                            {!!airports.toAirportAlternates?.length && <div style={{ marginTop: 10, paddingTop: 8, borderTop: "1px solid rgba(197,229,231,.14)", color: "#c2dce0", fontSize: 9 }}>Other passenger gateways: {airports.toAirportAlternates.map(airport => `${airport.name} (${airport.iata})`).join(" · ")}</div>}
+                                        </div>}
+                                        {!airports && !isStale && <div style={{ marginTop: 8, fontSize: 10, color: "#d8eef0" }}>Airport estimate has not been saved yet. Use “Get airport estimate” to look it up now.</div>}
+                                        <div style={{ marginTop: 8, color: "#a8cbd0", fontSize: 9 }}>Captured {snapshot.capturedAt ? new Date(snapshot.capturedAt).toLocaleString("en-IN") : "at enquiry creation"}. Map and distance values are the saved enquiry snapshot.</div>
+                                    </div>
+                                );
+                            })()}
+
 {/* QUICK ACTIONS */}
 
-<div
+<div className="orbitz-detail-actions"
     style={{
-    borderTop: "1px solid #e2e8f0",
-    paddingTop: "12px",
-    marginTop: "12px"
+    border: "1px solid #42aeb9", borderBottom: "3px solid #15999a", borderRadius: "13px", background: "linear-gradient(110deg, #f0fbfd 0%, #f8fdff 100%)", padding: "0 14px 14px", marginTop: "14px", marginBottom: "18px", overflow: "hidden", boxShadow: "0 2px 7px rgba(8, 89, 110, 0.06)"
 }}
 >
     <div
-    style={{
-        display: "flex",
-        alignItems: "center",
-        gap: "7px",
-        fontSize: "10px",
-        fontWeight: 800,
-        color: "#64748b",
-        textTransform: "uppercase",
-        marginBottom: "8px"
-    }}
+    className="orbitz-detail-actions-heading orbitz-unified-section-heading"
+    style={{ display: "flex", alignItems: "center", gap: "10px", fontSize: "12px", fontWeight: 900, color: "#D9D2FF", letterSpacing: "0.65px", textTransform: "uppercase", background: "linear-gradient(90deg, rgba(174, 207, 211, .30) 0%, rgba(174, 207, 211, .27) 34%, rgba(174, 207, 211, .19) 48%, rgba(174, 207, 211, .09) 64%, rgba(174, 207, 211, .025) 79%, rgba(174, 207, 211, 0) 100%)", padding: "9px 24px 9px 14px", margin: "0 -14px 13px -14px", borderRadius: 0, minWidth: "210px", width: "calc(100% + 28px)",
+        boxSizing: "border-box", boxShadow: "0 2px 5px rgba(0, 105, 110, 0.14)", justifyContent: "flex-start", textAlign: "left", minHeight: "42px", paddingLeft: "14px"}}
 >
-    <span
+    <span className="orbitz-section-icon-tile"
         style={{
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            width: "27px",
+            height: "27px",
+            borderRadius: "8px",
+            background: "#087f83",
+            color: "#ffffff",
             fontSize: "15px",
-            lineHeight: 1
-        }}
-    >
+            lineHeight: 1,
+            boxShadow: "0 2px 5px rgba(0,52,62,.18)"
+        , minWidth: "27px", minHeight: "27px", flex: "0 0 27px", filter: "none", margin: 0, padding: 0}}
+    ><span className="orbitz-section-icon-glyph" style={{ color: "#FF78C8", WebkitTextFillColor: "#FF78C8", filter: "none", display: "inline-block", lineHeight: 1 }}>
         ⚡
-    </span>
+    </span></span>
 
     Quick Actions
 </div>
 
-    <div
+    <div className="orbitz-quick-actions-grid"
         style={{
             display: "grid",
          gridTemplateColumns: "repeat(6, 1fr)",
@@ -6836,9 +7841,9 @@ alignItems: "center"
                 );
             }}
             style={{
-                border: "1px solid #dbe3ea",
-                background: "#f8fafc",
-                color: "#334155",
+                border: "1px solid #cbd9e8",
+                background: "linear-gradient(135deg, #ffffff, #edf4fb)",
+                color: "#173653",
                 borderRadius: "7px",
                 padding: "9px 6px",
                 cursor: selectedLead.mobile
@@ -6906,9 +7911,9 @@ setShowAIWhatsAppEditor(false);
 
     
     style={{
-        border: "1px solid #dbe3ea",
-        background: "#f8fafc",
-        color: "#334155",
+        border: "1px solid #cbd9e8",
+        background: "linear-gradient(135deg, #ffffff, #edf4fb)",
+        color: "#173653",
         borderRadius: "7px",
         padding: "9px 6px",
         cursor: "pointer",
@@ -7171,9 +8176,11 @@ Create Proposal
     </div>
 </div>
 
-                            
- 
-                        </div>
+</div>
+
+            <div className="orbitz-detail-lifecycle" style={{ marginTop: "18px" }}>
+                <LeadLifecycleHistory leadId={selectedLead.id} />
+            </div>
 
                         </>  
 
@@ -7185,44 +8192,32 @@ Create Proposal
             )}
 
 
-            {showClientLinker && selectedLead && (
-    <div
-        style={{
-            position: "fixed",
-            top: 0,
-            right: 0,
-            bottom: 0,
-            width: "420px",
-            maxWidth: "90vw",
-            background: "#fff",
-            boxShadow:
-                "-8px 0 30px rgba(15, 23, 42, 0.16)",
-            borderLeft: "1px solid #dbe3ea",
-            zIndex: 1002,
-            display: "flex",
-            flexDirection: "column"
-        }}
-    >
+            {showClientLinker && selectedLead && createPortal((
+    <div role="presentation" onClick={() => setShowClientLinker(false)} style={{ position: "fixed", inset: 0, zIndex: 9998, display: "flex", justifyContent: "flex-end", background: "rgba(10, 25, 48, 0.48)", backdropFilter: "blur(3px)", WebkitBackdropFilter: "blur(3px)" }}>
+    <div role="dialog" aria-modal="true" aria-label="Link Existing Client or Create New Client" onClick={event => event.stopPropagation()} style={{ position: "relative", height: "100%", width: "480px", maxWidth: "min(94vw, 520px)", background: "linear-gradient(180deg, #f8fbff 0%, #ffffff 28%)", boxShadow: "-16px 0 48px rgba(8, 25, 54, 0.28)", borderLeft: "1px solid #d5e1f0", display: "flex", flexDirection: "column", overflow: "hidden" }}>
         <div
+            onClick={(event) => event.stopPropagation()}
             style={{
-                minHeight: "58px",
-                padding: "10px 16px",
+                minHeight: "76px",
+                padding: "14px 22px",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
-                borderBottom: "1px solid #e2e8f0",
-                background: "#f8fafc"
+                borderBottom: "1px solid #d7e4f2",
+                background: "linear-gradient(105deg, #17365f 0%, #315b91 58%, #7fc8c4 100%)",
+                color: "#ffffff",
+                boxShadow: "0 4px 14px rgba(23, 54, 95, 0.14)"
             }}
         >
             <div>
                 <div
                     style={{
-                        fontSize: "15px",
-                        fontWeight: 800,
-                        color: "#172033"
+                        fontSize: "18px",
+                        fontWeight: 900,
+                        color: "#ffffff"
                     }}
                 >
-                    Create / Link Client
+                    Link / Add Client
                 </div>
 
                <div
@@ -7248,31 +8243,58 @@ Create Proposal
 </div>
             </div>
 
-            <button
-                type="button"
-                onClick={() =>
-                    setShowClientLinker(false)
-                }
+            <div
                 style={{
-                    width: "30px",
-                    height: "30px",
-                    border: "none",
-                    borderRadius: "7px",
-                    background: "#e2e8f0",
-                    color: "#334155",
-                    cursor: "pointer",
-                    fontSize: "18px"
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "8px",
+                    flexShrink: 0
                 }}
             >
-                ×
-            </button>
+                <button
+                    type="button"
+                    onClick={(event) => { event.preventDefault(); event.stopPropagation(); setShowClientLinker(false); }}
+                    style={{
+                        minHeight: "32px",
+                        padding: "6px 13px",
+                        border: "1px solid #cbd5e1",
+                        borderRadius: "7px",
+                        background: "#ffffff",
+                        color: "#475569",
+                        cursor: "pointer",
+                        fontSize: "11px",
+                        fontWeight: 800
+                    }}
+                >
+                    Cancel
+                </button>
+                <button
+                    type="button"
+                    aria-label="Close Client linker"
+                    title="Close"
+                    onClick={(event) => { event.preventDefault(); event.stopPropagation(); setShowClientLinker(false); }}
+                    style={{
+                        width: "30px",
+                        height: "30px",
+                        border: "none",
+                        borderRadius: "7px",
+                        background: "#e2e8f0",
+                        color: "#334155",
+                        cursor: "pointer",
+                        fontSize: "18px"
+                    }}
+                >
+                    ×
+                </button>
+            </div>
         </div>
 
         <div
             style={{
                 flex: 1,
                 overflowY: "auto",
-                padding: "18px"
+                padding: "22px",
+                background: "#f7faff"
             }}
         >
 
@@ -7287,7 +8309,7 @@ Create Proposal
                             marginBottom: "8px"
                         }}
                     >
-                        Possible Existing Client
+                        Link Existing Client
                     </div>
 
                     <div
@@ -7352,58 +8374,14 @@ Create Proposal
 
 <button
     type="button"
-    onClick={async () => {
-        try {
-            await updateLead(
-    selectedLead.id,
-    {
-        clientId: client.clientId,
-        clientDocId: client.id,
-        clientRelationshipType:
-            "existing"
-    }
-);
-
-            setLeads(previous =>
-                previous.map(lead =>
-                    lead.id === selectedLead.id
-                        ? {
-                            ...lead,
-                            clientId: client.clientId,
-                            clientDocId: client.id
-                        }
-                        : lead
-                )
-            );
-
-            setSelectedLead(previous =>
-                previous
-                    ? {
-                        ...previous,
-                        clientId: client.clientId,
-                        clientDocId: client.id
-                    }
-                    : previous
-            );
-
-            setLinkedClient({
-                client,
-                possibleClients: [],
-                relationshipType: "existing"
-            });
-
-            setShowClientLinker(false);
-
-        } catch (error) {
-            console.error(
-                "Failed to link existing client:",
-                error
-            );
-
-            alert(
-                "Unable to link existing client. Please try again."
-            );
+    onClick={() => {
+        const leadMobile = String(selectedLead?.mobile || "").replace(/\D/g, "");
+        const clientMobile = String(client?.mobile || "").replace(/\D/g, "");
+        if (leadMobile && clientMobile && leadMobile !== clientMobile) {
+            setPendingClientLink(client);
+            return;
         }
+        handleConfirmExistingClientLink(client, "unchanged");
     }}
     style={{
         marginTop: "10px",
@@ -7425,6 +8403,52 @@ Create Proposal
                             )
                         )}
                     </div>
+
+                    {pendingClientLink && (
+                        <div
+                            style={{
+                                marginTop: "14px",
+                                padding: "14px",
+                                border: "1px solid #f59e0b",
+                                borderRadius: "9px",
+                                background: "#fffbeb"
+                            }}
+                        >
+                            <div style={{ fontSize: "13px", fontWeight: 800, color: "#92400e" }}>
+                                Mobile number mismatch — choose which number to keep
+                            </div>
+                            <div style={{ marginTop: "8px", fontSize: "12px", color: "#475569", lineHeight: 1.6 }}>
+                                <div><strong>Lead number:</strong> {selectedLead?.mobile || "—"}</div>
+                                <div><strong>Existing Client number:</strong> {pendingClientLink.mobile || "—"}</div>
+                                <div style={{ marginTop: "7px" }}>
+                                    Your choice will update both the Lead and Client records so their contact details remain consistent.
+                                </div>
+                            </div>
+                            <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginTop: "12px" }}>
+                                <button
+                                    type="button"
+                                    onClick={() => handleConfirmExistingClientLink(pendingClientLink, "lead")}
+                                    style={{ padding: "9px 11px", border: "1px solid #0f766e", borderRadius: "7px", background: "#0f766e", color: "#fff", fontSize: "11px", fontWeight: 800, cursor: "pointer" }}
+                                >
+                                    Use Lead number — update Client Master
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => handleConfirmExistingClientLink(pendingClientLink, "client")}
+                                    style={{ padding: "9px 11px", border: "1px solid #64748b", borderRadius: "7px", background: "#fff", color: "#334155", fontSize: "11px", fontWeight: 800, cursor: "pointer" }}
+                                >
+                                    Use Client number — update Lead
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setPendingClientLink(null)}
+                                    style={{ padding: "7px 10px", border: "none", background: "transparent", color: "#64748b", fontSize: "11px", fontWeight: 700, cursor: "pointer" }}
+                                >
+                                    Cancel — do not link
+                                </button>
+                            </div>
+                        </div>
+                    )}
                 </div>
            ) : (
     <div>
@@ -7444,53 +8468,28 @@ Create Proposal
             using the Lead mobile number.
         </div>
 
-        <button
-            type="button"
-            onClick={() => {
-                setEditingClient({
-                    clientId: "",
-                   clientName:
-    linkedClient?.client?.clientName ||
-    selectedLead.name ||
-    "",
 
-contactPerson:
-    linkedClient?.client?.clientName ||
-    selectedLead.name ||
-    "",
-                    mobile:
-                        selectedLead.mobile || "",
-                    email:
-                        selectedLead.email || "",
-                    clientType:
-                        "Individual",
-                    status:
-                        "Active",
-                    city: "",
-                    address: "",
-                    source:
-                        selectedLead.source || "",
-                    notes: ""
-                });
-
-                setShowClientLinker(false);
-            }}
-            style={{
-                width: "100%",
-                background: "#0f766e",
-                color: "#fff",
-                border: "none",
-                borderRadius: "7px",
-                padding: "10px 14px",
-                cursor: "pointer",
-                fontSize: "12px",
-                fontWeight: 700
-            }}
-        >
-            ＋ Create New Client
-        </button>
     </div>
 )}
+
+            <button type="button" onClick={() => {
+                setEditingClient({
+                    clientId: "",
+                    clientName: selectedLead?.name || "",
+                    contactPerson: selectedLead?.name || "",
+                    mobile: selectedLead?.mobile || "",
+                    email: selectedLead?.email || "",
+                    clientType: "Individual",
+                    status: "Active",
+                    city: "",
+                    address: "",
+                    source: selectedLead?.source || "",
+                    notes: ""
+                });
+                setShowClientLinker(false);
+            }} style={{ width: "100%", marginTop: "14px", background: "linear-gradient(105deg, #17365f 0%, #315b91 58%, #4aaaa5 100%)", color: "#fff", border: "none", borderRadius: "9px", padding: "12px 14px", cursor: "pointer", fontSize: "13px", fontWeight: 800 }}>
+                ＋ Create New Client
+            </button>
 
 
 
@@ -7498,7 +8497,8 @@ contactPerson:
 
         </div>
     </div>
-)}
+    </div>
+), document.body)}
 
 
 
@@ -7520,7 +8520,8 @@ contactPerson:
             borderRadius: "16px",
             boxShadow:
                 "0 20px 60px rgba(15, 23, 42, 0.24)",
-            zIndex: 1005,
+            // Client create/edit form must remain above the sticky application topbar.
+            zIndex: 1601,
             display: "flex",
             flexDirection: "column",
             overflow: "hidden"
@@ -8074,7 +9075,7 @@ contactPerson:
         Traveller Type
     </div>
 
-    <select
+    <OrbitzSelect
         value={aiProposalInputs?.travellerType || ""}
         onChange={e =>
             setAIProposalInputs(prev => ({
@@ -8107,7 +9108,7 @@ contactPerson:
             Corporate / Group
         </option>
         <option value="Other">Other</option>
-    </select>
+    </OrbitzSelect>
 </div>
 
 {/* TRAVEL THEME / OCCASION */}
@@ -8123,7 +9124,7 @@ contactPerson:
         Travel Theme / Occasion
     </div>
 
-    <select
+    <OrbitzSelect
         value={aiProposalInputs?.travelTheme || ""}
         onChange={e =>
             setAIProposalInputs(prev => ({
@@ -8172,7 +9173,7 @@ contactPerson:
             Luxury Experience
         </option>
         <option value="Custom">Custom</option>
-    </select>
+    </OrbitzSelect>
 </div>
 
 {/* TRAVEL PACE */}
@@ -8188,7 +9189,7 @@ contactPerson:
         Travel Pace
     </div>
 
-    <select
+    <OrbitzSelect
         value={aiProposalInputs?.travelPace || "AI Recommended"}
         onChange={e =>
             setAIProposalInputs(prev => ({
@@ -8213,7 +9214,7 @@ contactPerson:
         <option value="Relaxed">Relaxed</option>
         <option value="Balanced">Balanced</option>
         <option value="Active">Active</option>
-    </select>
+    </OrbitzSelect>
 </div>
 
 
@@ -8230,7 +9231,7 @@ contactPerson:
         Accommodation Preference
     </div>
 
-    <select
+    <OrbitzSelect
         value={
             aiProposalInputs?.accommodationPreference ||
             "AI Recommended"
@@ -8262,7 +9263,7 @@ contactPerson:
         <option value="Villa / Resort">
             Villa / Resort
         </option>
-    </select>
+    </OrbitzSelect>
 </div>
 
 {/* TRANSPORT PREFERENCE */}
@@ -8278,7 +9279,7 @@ contactPerson:
         Transport Preference
     </div>
 
-    <select
+    <OrbitzSelect
         value={
             aiProposalInputs?.transportPreference ||
             "AI Recommended"
@@ -8309,7 +9310,7 @@ contactPerson:
         <option value="Flight + Road">
             Flight + Road
         </option>
-    </select>
+    </OrbitzSelect>
 </div>
 
 
@@ -8335,7 +9336,7 @@ contactPerson:
         Must Visit
     </div>
 
-    <select
+    <OrbitzSelect
         value=""
         onChange={e => {
             const value = e.target.value;
@@ -8404,7 +9405,7 @@ contactPerson:
         {place}
     </option>
 ))}
-    </select>
+    </OrbitzSelect>
 
     {aiProposalInputs?.mustVisit?.length > 0 && (
         <div
@@ -8507,7 +9508,7 @@ contactPerson:
         Special Preferences
     </div>
 
-    <select
+    <OrbitzSelect
         value=""
         onChange={e => {
             const value = e.target.value;
@@ -8588,7 +9589,7 @@ contactPerson:
         <option value="Child Friendly">
             👶 Child Friendly
         </option>
-    </select>
+    </OrbitzSelect>
 
     {aiProposalInputs?.specialPreferences?.length > 0 && (
         <div
@@ -8689,7 +9690,7 @@ contactPerson:
         Avoid / Not Interested In
     </div>
 
-    <select
+    <OrbitzSelect
         value=""
         onChange={e => {
             const value = e.target.value;
@@ -8764,7 +9765,7 @@ contactPerson:
         <option value="Theme parks">
             Theme parks
         </option>
-    </select>
+    </OrbitzSelect>
 
     {aiProposalInputs?.avoidPreferences?.length > 0 && (
         <div
@@ -10290,41 +11291,28 @@ onDownloadDocx={async (proposal) => {
 
 
 
-{editingClient && (
-    <div
-        style={{
-            position: "fixed",
-            top: 0,
-            right: 0,
-            bottom: 0,
-            width: "420px",
-            maxWidth: "90vw",
-            background: "#fff",
-            boxShadow:
-                "-8px 0 30px rgba(15, 23, 42, 0.16)",
-            borderLeft: "1px solid #dbe3ea",
-            zIndex: 1003,
-            display: "flex",
-            flexDirection: "column"
-        }}
-    >
+{editingClient && createPortal((
+    <div role="presentation" onClick={() => setEditingClient(null)} style={{ position: "fixed", inset: 0, zIndex: 9999, display: "flex", justifyContent: "flex-end", background: "rgba(10, 25, 48, 0.48)", backdropFilter: "blur(3px)", WebkitBackdropFilter: "blur(3px)" }}>
+    <div role="dialog" aria-modal="true" aria-label="Add Client" onClick={event => event.stopPropagation()} style={{ position: "relative", height: "100%", width: "480px", maxWidth: "min(94vw, 520px)", background: "linear-gradient(180deg, #f8fbff 0%, #ffffff 28%)", boxShadow: "-16px 0 48px rgba(8, 25, 54, 0.28)", borderLeft: "1px solid #d5e1f0", display: "flex", flexDirection: "column", overflow: "hidden" }}>
         <div
             style={{
-                minHeight: "58px",
-                padding: "10px 16px",
+                minHeight: "76px",
+                padding: "14px 22px",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
-                borderBottom: "1px solid #e2e8f0",
-                background: "#f8fafc"
+                borderBottom: "1px solid #d7e4f2",
+                background: "linear-gradient(105deg, #17365f 0%, #315b91 58%, #7fc8c4 100%)",
+                color: "#ffffff",
+                boxShadow: "0 4px 14px rgba(23, 54, 95, 0.14)"
             }}
         >
             <div>
                 <div
                     style={{
-                        fontSize: "15px",
-                        fontWeight: 800,
-                        color: "#172033"
+                        fontSize: "18px",
+                        fontWeight: 900,
+                        color: "#ffffff"
                     }}
                 >
                     Add Client
@@ -10334,7 +11322,7 @@ onDownloadDocx={async (proposal) => {
                     style={{
                         marginTop: "2px",
                         fontSize: "11px",
-                        color: "#64748b"
+                        color: "rgba(255,255,255,0.86)"
                     }}
                 >
                     From Lead: {selectedLead?.name || "—"}
@@ -10347,12 +11335,12 @@ onDownloadDocx={async (proposal) => {
                     setEditingClient(null)
                 }
                 style={{
-                    width: "30px",
-                    height: "30px",
-                    border: "none",
-                    borderRadius: "7px",
-                    background: "#e2e8f0",
-                    color: "#334155",
+                    width: "36px",
+                    height: "36px",
+                    border: "1px solid rgba(255,255,255,0.55)",
+                    borderRadius: "10px",
+                    background: "#ffffff",
+                    color: "#17365f",
                     cursor: "pointer",
                     fontSize: "18px"
                 }}
@@ -10365,7 +11353,8 @@ onDownloadDocx={async (proposal) => {
             style={{
                 flex: 1,
                 overflowY: "auto",
-                padding: "18px"
+                padding: "22px",
+                background: "#f7faff"
             }}
         >
             <div
@@ -10479,7 +11468,7 @@ onDownloadDocx={async (proposal) => {
                             Client Type
                         </label>
 
-                        <select
+                        <OrbitzSelect
                             value={
                                 editingClient.clientType ||
                                 "Individual"
@@ -10502,7 +11491,7 @@ onDownloadDocx={async (proposal) => {
                             <option value="Corporate">
                                 Corporate
                             </option>
-                        </select>
+                        </OrbitzSelect>
                     </div>
 
                     <div>
@@ -10510,7 +11499,7 @@ onDownloadDocx={async (proposal) => {
                             Status
                         </label>
 
-                        <select
+                        <OrbitzSelect
                             value={
                                 editingClient.status ||
                                 "Active"
@@ -10530,7 +11519,7 @@ onDownloadDocx={async (proposal) => {
                             <option value="Inactive">
                                 Inactive
                             </option>
-                        </select>
+                        </OrbitzSelect>
                     </div>
                 </div>
 
@@ -10663,67 +11652,83 @@ onDownloadDocx={async (proposal) => {
                             }
 
                            try {
-    const newClient =
-        await createClient(
-            editingClient
+    // The same editor is used for both new and existing Clients.
+    // Existing records must go through updateClient so mobile indexes and
+    // permanent clientChangeHistory remain consistent with Client Master.
+    if (editingClient.id) {
+        const currentUser = auth.currentUser;
+        const actorUid = currentUser?.uid || userProfile?.uid || "";
+        const actorUsername = userProfile?.username || userProfile?.userName ||
+            userProfile?.staffUsername || userProfile?.loginUsername ||
+            currentUser?.displayName || currentUser?.email || "";
+        const actorRole = userProfile?.role || "unknown";
+
+        if (!actorUid || !actorUsername || actorRole === "unknown") {
+            alert("Unable to verify your staff identity. Please log in again and retry.");
+            return;
+        }
+
+        await updateClient(
+            editingClient.id,
+            { ...editingClient },
+            {
+                uid: actorUid,
+                username: actorUsername,
+                role: actorRole,
+                reason: "Client details updated from Lead Management"
+            }
         );
 
-    const savedClients =
-        await getClients();
+        const savedClients = await getClients();
+        setClients(savedClients);
+        const savedClient = savedClients.find(client => client.id === editingClient.id) || editingClient;
 
-    setClients(
-        savedClients
+        setLinkedClient(previous => previous?.client?.id === savedClient.id
+            ? { ...previous, client: savedClient }
+            : previous);
+        setEditingClient(null);
+        alert("Client details updated successfully.");
+        return;
+    }
+
+    const newClient = await createClient(editingClient);
+    const savedClients = await getClients();
+    setClients(savedClients);
+
+    const conversion = await recordLeadClientConversion(
+        selectedLead,
+        newClient,
+        "created"
     );
 
-    await updateLead(
-    selectedLead.id,
-    {
-        clientId:
-            newClient.clientId,
-        clientDocId:
-            newClient.id,
-        clientRelationshipType:
-            "created"
-    }
-);
-
-    setLeads(previous =>
-    previous.map(lead =>
+    setLeads(previous => previous.map(lead =>
         lead.id === selectedLead.id
             ? {
                 ...lead,
-                clientId:
-                    newClient.clientId,
-                clientDocId:
-                    newClient.id,
-                clientRelationshipType:
-                    "created"
+                clientId: newClient.clientId,
+                clientDocId: newClient.id,
+                clientRelationshipType: "created",
+                convertedAt: conversion.convertedAtISO,
+                convertedAtISO: conversion.convertedAtISO,
+                clientConvertedAt: conversion.convertedAtISO,
+                clientConvertedAtISO: conversion.convertedAtISO
             }
             : lead
-    )
-);
+    ));
 
-    setSelectedLead(previous =>
-    previous
-        ? {
-            ...previous,
-            clientId:
-                newClient.clientId,
-            clientDocId:
-                newClient.id,
-            clientRelationshipType:
-                "created"
-        }
-        : previous
-);
+    setSelectedLead(previous => previous ? {
+        ...previous,
+        clientId: newClient.clientId,
+        clientDocId: newClient.id,
+        clientRelationshipType: "created",
+        convertedAt: conversion.convertedAtISO,
+        convertedAtISO: conversion.convertedAtISO,
+        clientConvertedAt: conversion.convertedAtISO,
+        clientConvertedAtISO: conversion.convertedAtISO
+    } : previous);
 
-   setLinkedClient({
-    client: newClient,
-    possibleClients: [],
-    relationshipType: "created"
-});
-
-setEditingClient(null);
+    setLinkedClient({ client: newClient, possibleClients: [], relationshipType: "created" });
+    setEditingClient(null);
 
 } catch (error) {
 
@@ -10732,9 +11737,39 @@ setEditingClient(null);
                                     error
                                 );
 
-                                alert(
-                                    "Unable to create client. Please try again."
-                                );
+                                const message = String(error?.message || error || "Unknown error");
+                                if (message.includes("DUPLICATE_MOBILE")) {
+                                    try {
+                                        // Resolve directly through the mobile index first. The ordinary
+                                        // getClients() query is ordered by createdAt and can omit legacy
+                                        // Client documents that predate that field.
+                                        const duplicateByIndex = await getClientByMobile(editingClient.mobile);
+                                        const latestClients = await getClients();
+                                        const duplicate = duplicateByIndex || latestClients.find(client =>
+                                            String(client.mobile || "").replace(/\D/g, "") ===
+                                            String(editingClient.mobile || "").replace(/\D/g, "")
+                                        );
+                                        const refreshedClients = duplicate && !latestClients.some(client => client.id === duplicate.id)
+                                            ? [duplicate, ...latestClients]
+                                            : latestClients;
+                                        setClients(refreshedClients);
+                                        setEditingClient(null);
+                                        setPendingClientLink(null);
+                                        setLinkedClient(previous => ({
+                                            ...(previous || {}),
+                                            possibleClients: duplicate
+                                                ? [{ ...duplicate, matchReasons: ["Mobile number matches (duplicate protection)"] }]
+                                                : findPossibleClients(selectedLead)
+                                        }));
+                                        setShowClientLinker(true);
+                                        if (!duplicate) alert("The mobile number is already registered, but its Client record could not be loaded. Please check Client Master permissions and the mobile-number index.");
+                                    } catch (refreshError) {
+                                        console.error("Unable to refresh duplicate Client match:", refreshError);
+                                        alert(`Mobile number is already registered. Could not load matching clients: ${refreshError?.message || refreshError}`);
+                                    }
+                                } else {
+                                    alert(`Unable to create client: ${message}`);
+                                }
                             }
                         }}
                         style={{
@@ -10759,7 +11794,8 @@ setEditingClient(null);
             </div>
         </div>
     </div>
-)}
+    </div>
+), document.body)}
 
 
  {viewedClient && (
@@ -10778,26 +11814,78 @@ setEditingClient(null);
             )
         )}
 
-            quotations={quotations.filter(
-        quotation =>
-            viewedClient.clientId &&
-            quotation.clientId ===
-                viewedClient.clientId
-    )}
+            quotations={quotations.filter(quotation => {
+                if (!quotation) {
+                    return false;
+                }
 
-    
+                // Match the same association rules used by Client Agency Master.
+                // A Travel Package quotation may be linked through the Client,
+                // the Lead's public ID, or the Lead's Firestore document ID.
+                const relatedLeads = leads.filter(lead =>
+                    (
+                        viewedClient.clientDocId &&
+                        lead.clientDocId === viewedClient.clientDocId
+                    ) ||
+                    (
+                        viewedClient.clientId &&
+                        lead.clientId === viewedClient.clientId
+                    )
+                );
+
+                const relatedLeadIds = relatedLeads
+                    .map(lead => lead.leadId)
+                    .filter(Boolean);
+
+                const relatedLeadDocIds = relatedLeads
+                    .map(lead => lead.id)
+                    .filter(Boolean);
+
+                return (
+                    (
+                        viewedClient.clientId &&
+                        quotation.clientId === viewedClient.clientId
+                    ) ||
+                    (
+                        quotation.leadId &&
+                        relatedLeadIds.includes(quotation.leadId)
+                    ) ||
+                    (
+                        quotation.leadDocId &&
+                        relatedLeadDocIds.includes(quotation.leadDocId)
+                    )
+                );
+            })}
+
+        serviceRecords={serviceRecords.filter(record =>
+            (viewedClient.id && record.clientDocId === viewedClient.id) ||
+            (viewedClient.clientId && record.clientId === viewedClient.clientId)
+        )}
+
         onClose={() =>
             setViewedClient(null)
         }
         onEdit={client => {
+            // Route edits launched from Lead Details through the same
+            // Client Master editor used by the standalone Client Master view.
+            // This avoids mounting the edit drawer beneath the Lead Details
+            // overlay and preserves the full-height Client Master edit UI.
             setViewedClient(null);
-            setEditingClient(client);
+
+            if (typeof onEditClient === "function") {
+                onEditClient(client);
+            } else {
+                // Keep the existing in-context fallback for hosts that do not
+                // provide the Client Master navigation callback.
+                setEditingClient(client);
+            }
         }}
 
         onOpenLead={lead => {
     setClientBeforeLead(viewedClient);
     setViewedClient(null);
     setSelectedLead(lead);
+    acknowledgeInternalNoteOnOpen(lead);
 }}
 
         showDelete={false}

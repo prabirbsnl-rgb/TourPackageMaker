@@ -1,3 +1,4 @@
+import OrbitzSelect from "../OrbitzSelect.jsx";
 
 
 
@@ -90,7 +91,7 @@ const GuestHouseAccommodationForm = ({
           alignItems: "start",
         }}
       >
-        <select
+        <OrbitzSelect
           value={room.roomEntryMode || "NAMES"}
           onChange={(e) => {
             const mode = e.target.value;
@@ -108,7 +109,7 @@ const GuestHouseAccommodationForm = ({
         >
           <option value="NAMES">Room Names / Numbers</option>
           <option value="COUNT">Enter Room Count</option>
-        </select>
+        </OrbitzSelect>
 
         <div
           style={{
@@ -518,7 +519,7 @@ const GuestHouseAccommodationForm = ({
 
                 <div style={fieldStyle}>
                   <label style={labelStyle}>Extra Bed Availability</label>
-                  <select
+                  <OrbitzSelect
                     value={room.extraBedAvailable || ""}
                     onChange={(e) =>
                       update(room.id, "extraBedAvailable", e.target.value)
@@ -529,12 +530,12 @@ const GuestHouseAccommodationForm = ({
                     <option value="Available">Available</option>
                     <option value="Not Available">Not Available</option>
                     <option value="On Request">On Request</option>
-                  </select>
+                  </OrbitzSelect>
                 </div>
 
                 <div style={fieldStyle}>
                   <label style={labelStyle}>Bathroom Type</label>
-                  <select
+                  <OrbitzSelect
                     value={room.bathroomType || ""}
                     onChange={(e) =>
                       update(room.id, "bathroomType", e.target.value)
@@ -546,7 +547,7 @@ const GuestHouseAccommodationForm = ({
                     <option value="Shared">Shared</option>
                     <option value="Common">Common</option>
                     <option value="Other">Other</option>
-                  </select>
+                  </OrbitzSelect>
                 </div>
 
                 {room.bathroomType === "Other" && (

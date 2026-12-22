@@ -6,6 +6,7 @@ import {
     collection,
     doc,
     getDocs,
+    getDoc,
     addDoc,
     updateDoc,
     deleteDoc,
@@ -15,7 +16,8 @@ import {
     runTransaction
 } from "firebase/firestore";
 
-import { db } from "../firebase";
+import { db, auth } from "../firebase";
+import { appendLeadLifecycleEvent } from "./leadStorage";
 
 const SERVICE_RECORDS_COLLECTION =
     "clientServiceRecords";
@@ -100,6 +102,38 @@ function sortServiceRecords(records) {
 }
 
 
+function isCompletedStatus(value) {
+    return ["completed", "service completed", "tour completed"].includes(
+        String(value || "").trim().toLowerCase()
+    );
+}
+
+function currentServiceActor() {
+    return {
+        actorUid: auth?.currentUser?.uid || "",
+        actorName: auth?.currentUser?.displayName || auth?.currentUser?.email || "Staff member"
+    };
+}
+
+async function appendLinkedLeadCompletionEvent(record, completionAt, actor) {
+    let leadDocId = record?.leadDocId || "";
+    if (!leadDocId && record?.leadId) {
+        const leadsQuery = query(collection(db, "leads"), where("leadId", "==", record.leadId));
+        const leadsSnapshot = await getDocs(leadsQuery);
+        leadDocId = leadsSnapshot.docs[0]?.id || "";
+    }
+    if (!leadDocId) return;
+    await appendLeadLifecycleEvent(leadDocId, {
+        eventType: "service_completed",
+        title: "Service Completed",
+        details: `Service record ${record.serviceRecordId || record.id || ""} marked as completed.`,
+        quotationNo: record.quotationNo || "",
+        newValue: record.serviceRecordId || record.id || "Completed",
+        occurredAt: completionAt,
+        ...actor
+    });
+}
+
 /*
 =====================================================
 CREATE SERVICE RECORD
@@ -131,11 +165,19 @@ export async function createServiceRecord(
     const serviceRecordId =
         await generateServiceRecordId();
 
+    const createdAtISO = new Date().toISOString();
+    const actor = currentServiceActor();
+    const startsCompleted = [recordData.status, recordData.serviceStatus, recordData.bookingStatus,
+        recordData.tourStatus, recordData.completionStatus].some(isCompletedStatus);
     const record = {
         ...recordData,
-
         serviceRecordId,
-
+        ...(startsCompleted ? {
+            completedAtISO: recordData.completedAtISO || createdAtISO,
+            serviceCompletedAtISO: recordData.serviceCompletedAtISO || createdAtISO,
+            completedByUid: recordData.completedByUid || actor.actorUid,
+            completedByName: recordData.completedByName || actor.actorName
+        } : {}),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp()
     };
@@ -148,11 +190,18 @@ export async function createServiceRecord(
         record
     );
 
-    return {
+    const savedRecord = {
         ...record,
         id: docRef.id,
         serviceRecordId
     };
+    if (startsCompleted) {
+        await appendLinkedLeadCompletionEvent(savedRecord, record.completedAtISO || createdAtISO, {
+            actorUid: record.completedByUid || actor.actorUid,
+            actorName: record.completedByName || actor.actorName
+        });
+    }
+    return savedRecord;
 }
 
 
@@ -291,13 +340,38 @@ export async function updateServiceRecord(
         firestoreId
     );
 
-    await updateDoc(
-        recordRef,
-        {
-            ...safeUpdates,
-            updatedAt: serverTimestamp()
-        }
-    );
+    const existingSnapshot = await getDoc(recordRef);
+    if (!existingSnapshot.exists()) {
+        throw new Error("Service record not found.");
+    }
+    const existingRecord = { id: existingSnapshot.id, ...existingSnapshot.data() };
+    const statusKeys = ["status", "serviceStatus", "bookingStatus", "tourStatus", "completionStatus"];
+    const wasCompleted = statusKeys.some(key => isCompletedStatus(existingRecord[key]));
+    const isNowCompleted = statusKeys.some(key => isCompletedStatus(safeUpdates[key] ?? existingRecord[key]));
+    const completionTransition = !wasCompleted && isNowCompleted;
+    const completionAtISO = completionTransition ? new Date().toISOString() :
+        (existingRecord.completedAtISO || existingRecord.serviceCompletedAtISO || existingRecord.completedAt || "");
+    const actor = currentServiceActor();
+    const completionFields = completionTransition ? {
+        completedAtISO: completionAtISO,
+        serviceCompletedAtISO: completionAtISO,
+        completedByUid: safeUpdates.completedByUid || actor.actorUid,
+        completedByName: safeUpdates.completedByName || actor.actorName
+    } : {};
+
+    await updateDoc(recordRef, {
+        ...safeUpdates,
+        ...completionFields,
+        updatedAt: serverTimestamp()
+    });
+
+    if (completionTransition) {
+        await appendLinkedLeadCompletionEvent(
+            { ...existingRecord, ...safeUpdates, ...completionFields },
+            completionAtISO,
+            { actorUid: completionFields.completedByUid, actorName: completionFields.completedByName }
+        );
+    }
 }
 
 

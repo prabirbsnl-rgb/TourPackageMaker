@@ -1,3 +1,4 @@
+import OrbitzSelect from "../OrbitzSelect.jsx";
 
 
 
@@ -160,7 +161,7 @@ const HomestayAccommodationForm = ({
       }}
     >
       {/* Left: Entry Method */}
-      <select
+      <OrbitzSelect
         value={room.roomEntryMode || "NAMES"}
         onChange={(e) => {
           const mode = e.target.value;
@@ -178,7 +179,7 @@ const HomestayAccommodationForm = ({
       >
         <option value="NAMES">Room Names / Numbers</option>
         <option value="COUNT">Enter Room Count</option>
-      </select>
+      </OrbitzSelect>
 
       {/* Right: Consistent Inventory Tray */}
       <div
@@ -654,7 +655,7 @@ style={{
 
                       <div style={fieldStyle}>
                         <label style={labelStyle}>Extra Bed Availability</label>
-                        <select
+                        <OrbitzSelect
                           value={room.extraBedAvailable || ""}
                           onChange={(e) =>
                             update(room.id, "extraBedAvailable", e.target.value)
@@ -665,7 +666,7 @@ style={{
                           <option value="Available">Available</option>
                           <option value="Not Available">Not Available</option>
                           <option value="On Request">On Request</option>
-                        </select>
+                        </OrbitzSelect>
                       </div>
 
                       <div style={fieldStyle}>

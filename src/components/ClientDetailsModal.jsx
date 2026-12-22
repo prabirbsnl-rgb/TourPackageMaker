@@ -22,6 +22,7 @@ export default function ClientDetailsModal({
     onDelete,
     onCreateLead,
     onOpenLead,
+    onOpenServiceRecord,
     showDelete = false
 }) {
 
@@ -108,8 +109,54 @@ const pdfBlob =
     }, [previewPdfUrl]);
 
 
+    // One quick-view entry per saved quotation identity. Revisions are
+    // retained inside revisionHistory and are deliberately not expanded
+    // into separate package entries; the top-level quotation is the latest
+    // saved/final version.
+    const finalTravelPackages = (() => {
+        const byQuotation = new Map();
+
+        (Array.isArray(quotations) ? quotations : []).forEach(quotation => {
+            if (!quotation) return;
+
+            const key = String(
+                quotation.quotationNo ||
+                quotation.id ||
+                quotation.displayQuotationNo ||
+                ""
+            ).trim();
+
+            if (!key) return;
+
+            const current = byQuotation.get(key);
+            const currentTime = current?.savedAt
+                ? new Date(current.savedAt).getTime() || 0
+                : 0;
+            const nextTime = quotation.savedAt
+                ? new Date(quotation.savedAt).getTime() || 0
+                : 0;
+            const currentRevision = Number(current?.revisionNo || 0);
+            const nextRevision = Number(quotation.revisionNo || 0);
+
+            if (
+                !current ||
+                nextRevision > currentRevision ||
+                (nextRevision === currentRevision && nextTime >= currentTime)
+            ) {
+                byQuotation.set(key, quotation);
+            }
+        });
+
+        return Array.from(byQuotation.values()).sort((a, b) => {
+            const dateA = a?.savedAt ? new Date(a.savedAt).getTime() || 0 : 0;
+            const dateB = b?.savedAt ? new Date(b.savedAt).getTime() || 0 : 0;
+            return dateB - dateA;
+        });
+    })();
+
+
     const serviceAssociations = [
-    ...(leads.length > 0 ? ["Travel Package"] : []),
+    ...(finalTravelPackages.length > 0 ? ["Travel Package"] : []),
     ...new Set(
         serviceRecords.map(record => record.serviceType)
     )
@@ -117,17 +164,18 @@ const pdfBlob =
 
 
 const transactionHistory = [
-    ...leads.map(lead => ({
-        id: lead.id,
-        recordId: lead.leadId || "—",
+    ...finalTravelPackages.map(quotation => ({
+        id: quotation.id || quotation.quotationNo,
+        recordId: quotation.displayQuotationNo || quotation.quotationNo || "—",
         serviceType: "Travel Package",
-        recordDate: lead.createdAt || null,
+        recordDate: quotation.savedAt || quotation.quotationDate || null,
         description:
-            lead.leadTitle ||
-            lead.destination ||
+            quotation.commonData?.customDestination?.trim() ||
+            quotation.commonData?.destination ||
+            quotation.destination ||
             "Travel Package",
-        source: "lead",
-        originalRecord: lead
+        source: "quotation",
+        originalRecord: quotation
     })),
 
     ...serviceRecords.map(record => ({
@@ -163,25 +211,30 @@ const transactionHistory = [
         <div
             style={{
     position: "fixed",
-    inset: 0,
-    background: "rgba(15, 23, 42, 0.48)",
+    top: "72px",
+    right: 0,
+    bottom: 0,
+    left: 0,
+    background: "#ffffff",
     display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: "16px",
-    zIndex: 1100
+    alignItems: "stretch",
+    justifyContent: "stretch",
+    padding: 0,
+    // Start below the sticky 72px application navigation, like Lead Details.
+    zIndex: 1400
 }}
             onClick={onClose}
         >
             <div
                 style={{
     width: "100%",
-    maxWidth: "1450px",
-    height: "90vh",
-    maxHeight: "90vh",
+    maxWidth: "none",
+    height: "calc(100dvh - 72px)",
+    minHeight: 0,
+    maxHeight: "calc(100dvh - 72px)",
     background: "#ffffff",
-    borderRadius: "16px",
-    boxShadow: "0 24px 70px rgba(15, 23, 42, 0.24)",
+    borderRadius: 0,
+    boxShadow: "none",
     overflow: "hidden",
     display: "flex",
     flexDirection: "column"
@@ -202,7 +255,11 @@ const transactionHistory = [
 backgroundSize: "100% 100%",
 backgroundPosition: "center center",
 backgroundRepeat: "no-repeat",
-minHeight: "76px"
+minHeight: "76px",
+                        flexShrink: 0,
+                        position: "sticky",
+                        top: 0,
+                        zIndex: 2
                     }}
                 >
                     <div
@@ -307,8 +364,12 @@ minHeight: "76px"
                 {/* BODY */}
                 <div
                     style={{
+                        flex: "1 1 auto",
+                        minHeight: 0,
                         padding: "22px",
-                        overflowY: "auto"
+                        overflowY: "auto",
+                        overflowX: "hidden",
+                        overscrollBehavior: "contain"
                     }}
                 >
                     
@@ -423,239 +484,6 @@ minHeight: "76px"
 </div>
 
 
-
-                   {/* PREMIUM SERVICE ASSOCIATIONS */}
-
-{(() => {
-   
-const serviceMeta = [
-    {
-       name: "Travel Package",
-icon: "🌍",
-image: "/images/client-details/travel-package.jpg"
-    },
-    {
-        name: "Flight Ticket",
-        icon: "✈️",
-        image: "/images/client-details/service-flight-ticket.jpg"
-    },
-    {
-        name: "Visa Services",
-        icon: "🛂",
-        image: "/images/client-details/visa-services.jpg"
-    },
-    {
-        name: "Hotel Services",
-        icon: "🏨",
-        image: "/images/client-details/hotel-services.jpg"
-    },
-    {
-        name: "Train Ticket",
-        icon: "🚆",
-        image: "/images/client-details/train-ticket.jpg"
-    },
-    {
-        name: "Forex",
-        icon: "💱",
-        image: "/images/client-details/forex-currency-exchange.jpg"
-    },
-    {
-        name: "Cruise Services",
-        icon: "🚢",
-        image: "/images/client-details/cruise-services.jpg"
-    },
-    {
-        name: "Passport Services",
-        icon: "🛃",
-        image: "/images/client-details/passport-services.jpg"
-    },
-    {
-        name: "Travel Insurance",
-        icon: "🛡️",
-        image: "/images/client-details/travel-insurance.jpg"
-    }
-];
-
-
-    const associatedServices = serviceMeta
-        .map(service => {
-            const records = service.name === "Travel Package"
-                ? leads
-                : serviceRecords.filter(record =>
-                    record.serviceType === service.name ||
-                    (
-                        service.name === "Forex" &&
-                        record.serviceType === "Forex / Currency Exchange"
-                    )
-                );
-
-            return {
-                ...service,
-                records,
-                count: records.length
-            };
-        })
-        .filter(service => service.count > 0);
-
-    return (
-        <div style={{
-            background: "linear-gradient(135deg, #f8fbff, #eef5ff)",
-            border: "1px solid #d5e3f5",
-            borderRadius: "13px",
-            padding: "18px 20px",
-            marginBottom: "20px"
-        }}>
-            {/* SERVICE ASSOCIATIONS GRADIENT HEADER */}
-
-<div
-    style={{
-        minHeight: "60px",
-        padding: "8px 14px",
-        marginBottom: "12px",
-        borderRadius: "11px",
-        background: "linear-gradient(105deg, #35c9c2 0%, #75d8d3 30%, #c8eeec 58%, #eaf5ff 82%, #f5f9ff 100%)",
-        display: "flex",
-        alignItems: "center",
-        gap: "12px",
-        boxShadow: "0 3px 9px rgba(24,126,145,0.08)"
-    }}
->
-    <div
-        style={{
-            width: "36px",
-            height: "36px",
-            flexShrink: 0,
-            borderRadius: "50%",
-            background: "rgba(255,255,255,0.9)",
-            border: "1px solid #ffffff",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            fontSize: "19px",
-            color: "#087e75"
-        }}
-    >
-        ◈
-    </div>
-
-    <div
-        style={{
-            borderLeft: "2px solid rgba(255,255,255,0.9)",
-            paddingLeft: "13px"
-        }}
-    >
-        <div
-            style={{
-                fontSize: "14px",
-                fontWeight: 900,
-                color: "#12345b"
-            }}
-        >
-            Service Associations
-        </div>
-
-        <div
-            style={{
-                fontSize: "10px",
-                color: "#385d7c",
-                marginTop: "3px"
-            }}
-        >
-            Services linked to this client
-        </div>
-    </div>
-</div>
-
-            <div style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fill, minmax(245px, 1fr))",
-                gap: "12px"
-            }}>
-                {associatedServices.map(service => (
-                    <div
-                        key={service.name}
-                        style={{
-                            position: "relative",
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "12px",
-                            padding: "10px",
-                            background: "#ffffff",
-                            border: "1px solid #9de7d3",
-                            borderRadius: "11px",
-                            boxShadow: "0 3px 10px rgba(15, 118, 110, 0.07)"
-                        }}
-                    >
-                        <div style={{
-                            width: "76px",
-                            height: "62px",
-                            flexShrink: 0,
-                            borderRadius: "8px",
-                            overflow: "hidden",
-                            background: "linear-gradient(135deg, #dbeafe, #eff6ff)",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            fontSize: "30px"
-                        }}>
-                            {service.image ? (
-                                <img
-                                    src={service.image}
-                                    alt={service.name}
-                                    style={{
-                                        width: "100%",
-                                        height: "100%",
-                                        objectFit: "cover"
-                                    }}
-                                />
-                            ) : service.icon}
-                        </div>
-
-                        <div style={{ minWidth: 0 }}>
-                            <div style={{
-                                fontSize: "12px",
-                                fontWeight: 800,
-                                color: "#142d50"
-                            }}>
-                                {service.name}
-                            </div>
-
-                            <div style={{
-                                fontSize: "11px",
-                                color: "#0f766e",
-                                marginTop: "5px",
-                                fontWeight: 700
-                            }}>
-                                {service.count} {service.count === 1 ? "Record" : "Records"}
-                            </div>
-                        </div>
-
-                        <div style={{
-                            position: "absolute",
-                            top: "7px",
-                            right: "7px",
-                            width: "21px",
-                            height: "21px",
-                            borderRadius: "50%",
-                            background: "#10b981",
-                            color: "#ffffff",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            fontSize: "12px",
-                            fontWeight: 900
-                        }}>
-                            ✓
-                        </div>
-                    </div>
-                ))}
-            </div>
-        </div>
-    );
-})()}
-
-
-                    
 
 {/* CUSTOMER INFORMATION — UNIFIED COMPACT PANEL */}
 
@@ -865,6 +693,241 @@ boxShadow: "0 2px 7px rgba(30, 64, 120, 0.035)"
 
 
 
+
+
+                   {/* PREMIUM SERVICE ASSOCIATIONS */}
+
+{(() => {
+   
+const serviceMeta = [
+    {
+       name: "Travel Package",
+icon: "🌍",
+image: "/images/client-details/travel-package.jpg"
+    },
+    {
+        name: "Flight Ticket",
+        icon: "✈️",
+        image: "/images/client-details/service-flight-ticket.jpg"
+    },
+    {
+        name: "Visa Services",
+        icon: "🛂",
+        image: "/images/client-details/visa-services.jpg"
+    },
+    {
+        name: "Hotel Services",
+        icon: "🏨",
+        image: "/images/client-details/hotel-services.jpg"
+    },
+    {
+        name: "Train Ticket",
+        icon: "🚆",
+        image: "/images/client-details/train-ticket.jpg"
+    },
+    {
+        name: "Forex",
+        icon: "💱",
+        image: "/images/client-details/forex-currency-exchange.jpg"
+    },
+    {
+        name: "Cruise Services",
+        icon: "🚢",
+        image: "/images/client-details/cruise-services.jpg"
+    },
+    {
+        name: "Passport Services",
+        icon: "🛃",
+        image: "/images/client-details/passport-services.jpg"
+    },
+    {
+        name: "Travel Insurance",
+        icon: "🛡️",
+        image: "/images/client-details/travel-insurance.jpg"
+    }
+];
+
+
+    const associatedServices = serviceMeta
+        .map(service => {
+            const records = service.name === "Travel Package"
+                ? finalTravelPackages
+                : serviceRecords.filter(record =>
+                    record.serviceType === service.name ||
+                    (
+                        service.name === "Forex" &&
+                        record.serviceType === "Forex / Currency Exchange"
+                    )
+                );
+
+            return {
+                ...service,
+                records,
+                count: records.length
+            };
+        })
+        .filter(service => service.count > 0);
+
+    return (
+        <div style={{
+            background: "linear-gradient(135deg, #f8fbff, #eef5ff)",
+            border: "1px solid #d5e3f5",
+            borderRadius: "13px",
+            padding: "18px 20px",
+            marginBottom: "20px"
+        }}>
+            {/* SERVICE ASSOCIATIONS GRADIENT HEADER */}
+
+<div
+    style={{
+        minHeight: "60px",
+        padding: "8px 14px",
+        marginBottom: "12px",
+        borderRadius: "11px",
+        background: "linear-gradient(105deg, #35c9c2 0%, #75d8d3 30%, #c8eeec 58%, #eaf5ff 82%, #f5f9ff 100%)",
+        display: "flex",
+        alignItems: "center",
+        gap: "12px",
+        boxShadow: "0 3px 9px rgba(24,126,145,0.08)"
+    }}
+>
+    <div
+        style={{
+            width: "36px",
+            height: "36px",
+            flexShrink: 0,
+            borderRadius: "50%",
+            background: "rgba(255,255,255,0.9)",
+            border: "1px solid #ffffff",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontSize: "19px",
+            color: "#087e75"
+        }}
+    >
+        ◈
+    </div>
+
+    <div
+        style={{
+            borderLeft: "2px solid rgba(255,255,255,0.9)",
+            paddingLeft: "13px"
+        }}
+    >
+        <div
+            style={{
+                fontSize: "14px",
+                fontWeight: 900,
+                color: "#12345b"
+            }}
+        >
+            Service Associations
+        </div>
+
+        <div
+            style={{
+                fontSize: "10px",
+                color: "#385d7c",
+                marginTop: "3px"
+            }}
+        >
+            Services linked to this client
+        </div>
+    </div>
+</div>
+
+            <div style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fill, minmax(245px, 1fr))",
+                gap: "12px"
+            }}>
+                {associatedServices.map(service => (
+                    <div
+                        key={service.name}
+                        style={{
+                            position: "relative",
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "12px",
+                            padding: "10px",
+                            background: "#ffffff",
+                            border: "1px solid #9de7d3",
+                            borderRadius: "11px",
+                            boxShadow: "0 3px 10px rgba(15, 118, 110, 0.07)"
+                        }}
+                    >
+                        <div style={{
+                            width: "76px",
+                            height: "62px",
+                            flexShrink: 0,
+                            borderRadius: "8px",
+                            overflow: "hidden",
+                            background: "linear-gradient(135deg, #dbeafe, #eff6ff)",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: "30px"
+                        }}>
+                            {service.image ? (
+                                <img
+                                    src={service.image}
+                                    alt={service.name}
+                                    style={{
+                                        width: "100%",
+                                        height: "100%",
+                                        objectFit: "cover"
+                                    }}
+                                />
+                            ) : service.icon}
+                        </div>
+
+                        <div style={{ minWidth: 0 }}>
+                            <div style={{
+                                fontSize: "12px",
+                                fontWeight: 800,
+                                color: "#142d50"
+                            }}>
+                                {service.name}
+                            </div>
+
+                            <div style={{
+                                fontSize: "11px",
+                                color: "#0f766e",
+                                marginTop: "5px",
+                                fontWeight: 700
+                            }}>
+                                {service.count} {service.count === 1 ? "Record" : "Records"}
+                            </div>
+                        </div>
+
+                        <div style={{
+                            position: "absolute",
+                            top: "7px",
+                            right: "7px",
+                            width: "21px",
+                            height: "21px",
+                            borderRadius: "50%",
+                            background: "#10b981",
+                            color: "#ffffff",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: "12px",
+                            fontWeight: 900
+                        }}>
+                            ✓
+                        </div>
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+})()}
+
+
+                    
+
 {/* PREMIUM SERVICE & TRANSACTION HISTORY */}
 
 {(() => {
@@ -937,83 +1000,167 @@ const serviceMeta = [
             ? value.toDate()
             : new Date(value);
 
-        return Number.isNaN(date.getTime())
-            ? "—"
-            : date.toLocaleDateString("en-IN", {
-                day: "2-digit",
-                month: "short",
-                year: "numeric"
-            });
+        if (Number.isNaN(date.getTime())) return "—";
+
+        const day = String(date.getDate()).padStart(2, "0");
+        const month = String(date.getMonth() + 1).padStart(2, "0");
+        const year = date.getFullYear();
+        return `${day}-${month}-${year}`;
     };
 
     const getRecordDetails = record => {
-    const data = record.formData || record.serviceDetails || {};
+    const data = {
+        ...record,
+        ...(record.serviceDetails || {}),
+        ...(record.formData || {})
+    };
 
-    const excludedKeys = [
-        "id",
-        "clientId",
-        "clientDocId",
-        "clientName",
-        "serviceType",
-        "serviceKey",
-        "serviceName",
-        "serviceRecordId",
-        "transactionStatus",
-        "createdAt",
-        "updatedAt",
-        "formData"
-    ];
+    const serviceType = String(record.serviceType || "").toLowerCase();
+    const isFlight = serviceType.includes("flight");
+    const isVisa = serviceType.includes("visa");
+    const isHotel = serviceType.includes("hotel");
+    const isInsurance = serviceType.includes("insurance");
+
+    // Customer/profile metadata must never leak into service references.
+    const excludedKeys = new Set([
+        "id", "clientid", "clientdocid", "clientname", "clienttype",
+        "customertype", "customerstatus", "clientstatus", "city",
+        "clientcity", "customercity", "servicetype", "servicekey",
+        "servicename", "servicerecordid", "transactionstatus", "createdat",
+        "updatedat", "formdata", "servicedetails", "createdby", "updatedby",
+        "createdbyname", "updatedbyname", "customerdata",
+        "numberofrooms", "rooms", "roomcount", "remarks", "remark"
+    ]);
 
     const labelMap = {
         airline: "Airline",
         pnr_booking_reference: "PNR",
+        pnr: "PNR",
         ticket_number: "Ticket Number",
         journey_from: "From",
-        journey_to: "To",
-        departure_date: "Departure",
+        journeyFrom: "From",
+        from: "From",
+        journey_to: "Journey To",
+        journeyTo: "Journey To",
+        to: "Journey To",
+        departure_date: "Journey Date",
+        departureDate: "Journey Date",
+        journey_date: "Journey Date",
+        journeyDate: "Journey Date",
+        date_of_journey: "Journey Date",
+        dateOfJourney: "Journey Date",
+        travel_date: "Journey Date",
+        travelDate: "Journey Date",
         return_date: "Return",
+        returnDate: "Return",
         passenger_count: "Passengers",
-        booking_status: "Booking Status"
+        booking_status: "Booking Status",
+        hotel_name: "Hotel Name",
+        hotelName: "Hotel Name",
+        property_name: "Hotel Name",
+        propertyName: "Hotel Name",
+        accommodation_name: "Hotel Name",
+        accommodationName: "Hotel Name",
+        destination_city: "Destination City",
+        destinationCity: "Destination City",
+        destination_country: "Destination Country",
+        destinationCountry: "Destination Country",
+        visa_destination_country: "Destination Country",
+        visaDestinationCountry: "Destination Country",
+        country: "Destination Country",
+        visa_type: "Visa Type",
+        visaType: "Visa Type",
+        visa_category: "Visa Type",
+        visaCategory: "Visa Type",
+        check_in: "Check-in Date",
+        checkIn: "Check-in Date",
+        check_in_date: "Check-in Date",
+        checkInDate: "Check-in Date",
+        checkin_date: "Check-in Date",
+        checkinDate: "Check-in Date",
+        check_out: "Check-out Date",
+        checkOut: "Check-out Date",
+        check_out_date: "Check-out Date",
+        checkOutDate: "Check-out Date",
+        checkout_date: "Check-out Date",
+        checkoutDate: "Check-out Date",
+        trip_start_date: "Trip Start Date",
+        tripStartDate: "Trip Start Date",
+        trip_start: "Trip Start Date",
+        tripStart: "Trip Start Date",
+        travel_start_date: "Trip Start Date",
+        start_date: "Trip Start Date",
+        startDate: "Trip Start Date",
+        trip_end_date: "Trip End Date",
+        tripEndDate: "Trip End Date",
+        trip_end: "Trip End Date",
+        tripEnd: "Trip End Date",
+        travel_end_date: "Trip End Date",
+        end_date: "Trip End Date",
+        endDate: "Trip End Date",
+        insurance_type: "Insurance Type",
+        insuranceType: "Insurance Type",
+        policy_issue_date: "Policy Issue Date",
+        policyIssueDate: "Policy Issue Date",
+        policy_expiry_date: "Policy Expiry Date",
+        policyExpiryDate: "Policy Expiry Date",
+        insurance_plan: "Insurance Plan",
+        insurancePlan: "Insurance Plan",
+        sum_insured: "Sum Insured",
+        sumInsured: "Sum Insured"
     };
 
-    const entries = Object.entries(data)
-        .filter(([key, value]) =>
-            !excludedKeys.includes(key) &&
-            value !== null &&
-            value !== undefined &&
-            value !== ""
-        );
+    const formatReferenceValue = (key, value) => {
+        if (value === null || value === undefined || value === "") return "";
+        if (value instanceof Date || (value && typeof value.toDate === "function")) {
+            return formatDate(value);
+        }
+        if (typeof value === "string") {
+            return value.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (match, year, month, day) => {
+                const y = Number(year), m = Number(month), d = Number(day);
+                const check = new Date(Date.UTC(y, m - 1, d));
+                if (check.getUTCFullYear() !== y || check.getUTCMonth() !== m - 1 || check.getUTCDate() !== d) return match;
+                return `${day}-${month}-${year}`;
+            });
+        }
+        if (/(date|check.?in|check.?out|return|journey|trip.?start|trip.?end)/i.test(key)) {
+            const parsed = new Date(value);
+            if (!Number.isNaN(parsed.getTime())) return formatDate(parsed);
+        }
+        return String(value);
+    };
 
-    const priority = [
-        "airline",
-        "pnr_booking_reference",
-        "journey_from",
-        "journey_to",
-        "departure_date",
-        "return_date",
-        "passenger_count",
-        "booking_status"
-    ];
-
-    entries.sort(([a], [b]) => {
-        const aIndex = priority.indexOf(a);
-        const bIndex = priority.indexOf(b);
-
-        return (aIndex === -1 ? 999 : aIndex) -
-               (bIndex === -1 ? 999 : bIndex);
+    const normalizeKey = key => String(key).replace(/[^a-z0-9]/gi, "").toLowerCase();
+    const entries = Object.entries(data).filter(([key, value]) => {
+        if (excludedKeys.has(normalizeKey(key)) || value === null || value === undefined || value === "") return false;
+        // Avoid rendering nested objects as the literal string "[object Object]".
+        if (typeof value === "object" && !(value instanceof Date) && typeof value.toDate !== "function") return false;
+        return true;
     });
 
-    return entries
-        .slice(0, 4)
-        .map(([key, value]) => {
-            const label = labelMap[key] ||
-                key
-                    .replace(/_/g, " ")
-                    .replace(/\b\w/g, char => char.toUpperCase());
+    const priorities = isFlight
+        ? ["journey_date", "journeyDate", "departure_date", "departureDate", "date_of_journey", "dateOfJourney", "travel_date", "travelDate", "journey_to", "journeyTo", "to", "journey_from", "journeyFrom", "from", "airline", "pnr_booking_reference", "pnr", "ticket_number", "return_date", "returnDate", "passenger_count", "booking_status"]
+        : isVisa
+        ? ["destination_country", "destinationCountry", "visa_destination_country", "visaDestinationCountry", "country", "visa_type", "visaType", "visa_category", "visaCategory", "journey_date", "journeyDate", "travel_date", "travelDate", "return_date", "returnDate", "passport_number", "applicant_name", "booking_status"]
+        : isHotel
+        ? ["hotel_name", "hotelName", "property_name", "propertyName", "accommodation_name", "accommodationName", "destination_city", "destinationCity", "check_in_date", "checkInDate", "checkin_date", "checkinDate", "check_in", "checkIn", "check_out_date", "checkOutDate", "checkout_date", "checkoutDate", "check_out", "checkOut", "meal_plan", "mealPlan", "room_category", "roomCategory", "booking_status"]
+        : isInsurance
+        ? ["trip_start_date", "tripStartDate", "trip_start", "tripStart", "travel_start_date", "start_date", "startDate", "trip_end_date", "tripEndDate", "trip_end", "tripEnd", "travel_end_date", "end_date", "endDate", "insurance_type", "insuranceType", "destination_country", "destinationCountry", "policy_issue_date", "policyIssueDate", "policy_expiry_date", "policyExpiryDate", "insurance_plan", "insurancePlan", "sum_insured", "sumInsured"]
+        : [];
 
-            return `${label}: ${value}`;
-        })
-        .join(" • ") || "Service transaction";
+    entries.sort(([a], [b]) => {
+        const ai = priorities.indexOf(a);
+        const bi = priorities.indexOf(b);
+        return (ai < 0 ? 999 : ai) - (bi < 0 ? 999 : bi);
+    });
+
+    return entries.slice(0, 5).map(([key, value]) => {
+        const label = labelMap[key] || key.replace(/_/g, " ").replace(/\b\w/g, char => char.toUpperCase());
+        return {
+            label,
+            value: formatReferenceValue(key, value)
+        };
+    });
 };
 
 
@@ -1118,22 +1265,21 @@ const serviceMeta = [
 
 
             
-{/* TRAVEL PACKAGE */}
+{/* TRAVEL PACKAGE — FINAL QUOTATION QUICK VIEW */}
 
-{leads.length > 0 && (
+{finalTravelPackages.length > 0 && (
     <div
         style={{
             display: "grid",
-           gridTemplateColumns: "270px minmax(0, 1fr)",
+            gridTemplateColumns: "270px minmax(0, 1fr)",
             marginBottom: "18px",
             border: "1px solid #d8e4f4",
             borderRadius: "12px",
             overflow: "hidden",
-            background: "#ffffff"
+            background: "#f8fbff"
         }}
     >
         {/* TRAVEL PACKAGE IMAGE PANEL */}
-
         <div
             style={{
                 padding: "12px",
@@ -1145,134 +1291,147 @@ const serviceMeta = [
                 minWidth: 0
             }}
         >
-            <div
-                style={{
-                    width: "105px",
-                    height: "112px",
-                    flexShrink: 0,
-                    borderRadius: "9px",
-                    overflow: "hidden"
-                }}
-            >
+            <div style={{ width: "105px", height: "112px", flexShrink: 0, borderRadius: "9px", overflow: "hidden" }}>
                 <img
                     src="/images/client-details/travel-package.jpg"
                     alt="Travel Package"
-                    style={{
-                        width: "100%",
-                        height: "100%",
-                        objectFit: "cover"
-                    }}
+                    style={{ width: "100%", height: "100%", objectFit: "cover" }}
                 />
             </div>
-
             <div style={{ minWidth: 0 }}>
-                <div
-                    style={{
-                        fontSize: "12px",
-                        fontWeight: 900,
-                        color: "#17345f",
-                        lineHeight: 1.4
-                    }}
-                >
+                <div style={{ fontSize: "12px", fontWeight: 900, color: "#17345f", lineHeight: 1.4 }}>
                     Travel Package
                 </div>
-
-                <div
-                    style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "5px",
-                        marginTop: "10px",
-                        padding: "6px 9px",
-                        borderRadius: "8px",
-                        background: "#d9fbf2",
-                        border: "1px solid #a8efdf",
-                        color: "#087f72",
-                        fontSize: "10px",
-                        fontWeight: 900
-                    }}
-                >
-                    ◈ {leads.length} Records
+                <div style={{
+                    display: "inline-flex", alignItems: "center", gap: "5px", marginTop: "10px",
+                    padding: "6px 9px", borderRadius: "8px", background: "#d9fbf2",
+                    border: "1px solid #a8efdf", color: "#087f72", fontSize: "10px", fontWeight: 900
+                }}>
+                    ◈ {finalTravelPackages.length} {finalTravelPackages.length === 1 ? "Package" : "Packages"}
                 </div>
             </div>
         </div>
 
-        {/* TRAVEL PACKAGE LEAD TABLE */}
+        {/* FINAL QUOTATION QUICK-VIEW CARDS */}
+        <div style={{ minWidth: 0, padding: "12px", display: "flex", flexDirection: "column", gap: "10px" }}>
+            {finalTravelPackages.map((quotation, index) => {
+                const common = quotation.commonData || {};
+                const destination =
+                    common.customDestination?.trim() ||
+                    common.destination ||
+                    quotation.destination ||
+                    "Destination not specified";
+                const travelFrom = common.travelFrom || quotation.travelFrom || "";
+                const travelTo = common.travelTo || quotation.travelTo || "";
+                const nights = common.totalNights ?? quotation.totalNights;
+                const days = common.totalDays ?? quotation.totalDays;
+                const adults = Number(common.adults ?? quotation.adults ?? 0);
+                const children = Number(common.children ?? quotation.children ?? 0);
+                const infants = Number(common.infants ?? quotation.infants ?? 0);
+                const passengerParts = [];
+                if (adults > 0) passengerParts.push(`${adults} Adult${adults === 1 ? "" : "s"}`);
+                if (children > 0) passengerParts.push(`${children} Child${children === 1 ? "" : "ren"}`);
+                if (infants > 0) passengerParts.push(`${infants} Infant${infants === 1 ? "" : "s"}`);
+                const duration = nights !== "" && nights !== undefined && days !== "" && days !== undefined
+                    ? `${nights} Nights / ${days} Days`
+                    : (days !== "" && days !== undefined ? `${days} Days` : "");
+                const quoteReference = quotation.displayQuotationNo || quotation.quotationNo || "Quotation";
 
-        <div
-            style={{
-                minWidth: 0,
-                padding: "12px",
-                overflowX: "auto"
-            }}
-        >
-            <div
-                style={{
-                    minWidth: "470px",
-                    border: "1px solid #dce6f4",
-                    borderRadius: "9px",
-                    overflow: "hidden"
-                }}
-            >
-                <div
-                    style={{
-                        display: "grid",
-                        gridTemplateColumns: "1.1fr 1.4fr 1fr",
-                        gap: "9px",
-                        padding: "11px 12px",
-                        background: "linear-gradient(90deg, #e8f0ff, #f4f7ff)",
-                        color: "#29446f",
-                        fontSize: "9px",
-                        fontWeight: 900
-                    }}
-                >
-                    <div>Lead ID</div>
-                    <div>Destination / Requirement</div>
-                    <div>Created Date</div>
-                </div>
+                // The package status is sourced from its own linked Lead.
+                // Do not show the quotation workflow status here, and do not
+                // show the Converted to Client relationship badge in Client Details.
+                const linkedLead = (Array.isArray(leads) ? leads : []).find(lead => {
+                    const quotationLeadId = String(quotation.leadId || "").trim();
+                    const quotationLeadDocId = String(quotation.leadDocId || "").trim();
+                    const leadBusinessId = String(lead.leadId || "").trim();
+                    const leadDocumentId = String(lead.id || lead.docId || lead.leadDocId || "").trim();
 
-                {leads.map(lead => (
+                    return Boolean(
+                        (quotationLeadId && leadBusinessId && quotationLeadId === leadBusinessId) ||
+                        (quotationLeadDocId && leadDocumentId && quotationLeadDocId === leadDocumentId)
+                    );
+                });
+                const linkedLeadStatus = linkedLead?.status || "";
+                const leadStatusBadgeStyles = {
+                    "New": { background: "#dcfce7", color: "#166534", border: "1px solid #86efac" },
+                    "Contacted": { background: "#dbeafe", color: "#1d4ed8", border: "1px solid #93c5fd" },
+                    "Requirement Received": { background: "#ccfbf1", color: "#0f766e", border: "1px solid #5eead4" },
+                    "Supplier Enquiry": { background: "#e0e7ff", color: "#4338ca", border: "1px solid #a5b4fc" },
+                    "Quotation Prepared": { background: "#cffafe", color: "#0e7490", border: "1px solid #67e8f9" },
+                    "Quotation Sent": { background: "#dbeafe", color: "#075985", border: "1px solid #7dd3fc" },
+                    "Follow-up": { background: "#ffedd5", color: "#c2410c", border: "1px solid #fdba74" },
+                    "Confirmed": { background: "#fef3c7", color: "#92400e", border: "1px solid #fcd34d" },
+                    "Tour Completed": { background: "#f3e8ff", color: "#7e22ce", border: "1px solid #d8b4fe" },
+                    "Lost": { background: "#ffe4e6", color: "#be123c", border: "1px solid #fda4af" }
+                };
+                const linkedLeadStatusStyle = leadStatusBadgeStyles[linkedLeadStatus] || {
+                    background: "#f1f5f9", color: "#334155", border: "1px solid #cbd5e1"
+                };
+                const packageType = common.packageType || common.tourType || common.travelType || quotation.packageType || "";
+                const fields = [
+                    ["Destination", destination],
+                    ["Travel Dates", travelFrom || travelTo ? `${formatDate(travelFrom) === "—" ? travelFrom : formatDate(travelFrom)}${travelFrom && travelTo ? " – " : ""}${travelTo ? (formatDate(travelTo) === "—" ? travelTo : formatDate(travelTo)) : ""}` : ""],
+                    ["Duration", duration],
+                    ["Pax", passengerParts.join(", ")],
+                    ["Package Type", packageType]
+                ].filter(([, value]) => value !== "" && value !== null && value !== undefined);
+
+                return (
                     <div
-                        key={lead.id || lead.leadId}
+                        key={quotation.id || quotation.quotationNo || index}
                         style={{
-                            display: "grid",
-                            gridTemplateColumns: "1.1fr 1.4fr 1fr",
-                            gap: "9px",
-                            alignItems: "center",
-                            padding: "18px 12px",
-                            borderTop: "1px solid #e8eef7",
-                            fontSize: "10px"
+                            padding: "11px 12px",
+                            border: "1px solid #d7e5f5",
+                            borderRadius: "10px",
+                            background: index % 2 === 0
+                                ? "linear-gradient(110deg, #f1f7ff, #fbfdff)"
+                                : "linear-gradient(110deg, #eff9f7, #fbfefd)",
+                            boxShadow: "0 1px 3px rgba(32,73,120,0.04)"
                         }}
                     >
-                        <div
-                            style={{
-                                fontWeight: 900,
-                                color: "#07816f",
-                                wordBreak: "break-word"
-                            }}
-                        >
-                            {lead.leadId || "—"}
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", flexWrap: "wrap", marginBottom: "9px" }}>
+                            <div style={{ fontSize: "11px", fontWeight: 900, color: "#08766d" }}>
+                                {quoteReference}
+                            </div>
+                            <div style={{ display: "flex", alignItems: "center", gap: "7px", flexWrap: "wrap", justifyContent: "flex-end" }}>
+                                {linkedLeadStatus && (
+                                    <span style={{
+                                        display: "inline-flex", alignItems: "center", justifyContent: "center",
+                                        padding: "4px 9px", borderRadius: "20px", ...linkedLeadStatusStyle,
+                                        fontSize: "9px", fontWeight: 900, lineHeight: 1.2, textAlign: "center"
+                                    }}>
+                                        {linkedLeadStatus}
+                                    </span>
+                                )}
+                                <button
+                                    type="button"
+                                    onClick={() => handlePreviewQuotation(quotation)}
+                                    style={{
+                                        border: "1px solid #a8ddd5", background: "#e0f5f1", borderRadius: "18px",
+                                        padding: "5px 10px", fontSize: "9px", fontWeight: 900, color: "#08766d",
+                                        whiteSpace: "nowrap", cursor: "pointer"
+                                    }}
+                                >
+                                    View Quotation →
+                                </button>
+                            </div>
                         </div>
-
-                        <div
-                            style={{
-                                color: "#334968",
-                                fontWeight: 700,
-                                wordBreak: "break-word"
-                            }}
-                        >
-                            {lead.destination ||
-                                lead.leadTitle ||
-                                lead.requirement ||
-                                "Travel Package"}
-                        </div>
-
-                        <div style={{ color: "#64748b" }}>
-                            {formatDate(lead.createdAt)}
+                        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: "7px" }}>
+                            {fields.map(([label, value]) => (
+                                <div key={label} style={{
+                                    display: "inline-flex", alignItems: "baseline", flexWrap: "wrap", gap: "4px",
+                                    maxWidth: "100%", padding: "5px 8px", borderRadius: "7px",
+                                    background: "linear-gradient(135deg, #f5f8ff 0%, #eef5ff 100%)", border: "1px solid #dce8f7", color: "#17345f",
+                                    fontSize: "11px", lineHeight: 1.4, textAlign: "left"
+                                }}>
+                                    <span style={{ fontWeight: 850, whiteSpace: "nowrap", color: "#294b79" }}>{label}:</span>
+                                    <span style={{ fontWeight: 650, color: "#17345f", overflowWrap: "anywhere" }}>{value}</span>
+                                </div>
+                            ))}
                         </div>
                     </div>
-                ))}
-            </div>
+                );
+            })}
         </div>
     </div>
 )}
@@ -1389,9 +1548,11 @@ const serviceMeta = [
                                 }}>
                                     <div style={{
                                         minWidth: "470px",
-                                        border: "1px solid #dce6f4",
+                                        border: "1px solid #d5e2f1",
                                         borderRadius: "9px",
-                                        overflow: "hidden"
+                                        overflow: "hidden",
+                                        background: "#f5f8fc",
+                                        boxShadow: "inset 0 1px 0 rgba(255,255,255,0.8)"
                                     }}>
                                         <div style={{
                                             display: "grid",
@@ -1403,8 +1564,8 @@ const serviceMeta = [
                                             fontSize: "9px",
                                             fontWeight: 900
                                         }}>
-                                            <div>Service Record ID</div>
-                                            <div>Details / Reference</div>
+                                            <div style={{ textAlign: "left" }}>Service Record ID</div>
+                                            <div style={{ textAlign: "left", paddingLeft: "0px" }}>Details / Reference</div>
                                             <div>Service Date</div>
                                             <div>Status</div>
                                         </div>
@@ -1418,28 +1579,76 @@ const serviceMeta = [
                                                     gap: "9px",
                                                     alignItems: "center",
                                                     padding: "12px",
-                                                    borderTop: "1px solid #e8eef7",
+                                                    borderTop: "1px solid #e1eaf4",
+                                                    background: "#f8fafd",
                                                     fontSize: "10px"
                                                 }}
                                             >
-                                                <div style={{
-                                                    fontWeight: 900,
-                                                    color: "#07816f",
-                                                    wordBreak: "break-word"
-                                                }}>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => onOpenServiceRecord?.(record)}
+                                                    disabled={!record.id || !onOpenServiceRecord}
+                                                    title="Open this service record"
+                                                    style={{
+                                                        border: "none",
+                                                        background: "transparent",
+                                                        padding: 0,
+                                                        textAlign: "left",
+                                                        fontWeight: 900,
+                                                        color: "#1556a8",
+                                                        textDecoration: "underline",
+                                                        textUnderlineOffset: "3px",
+                                                        wordBreak: "break-word",
+                                                        cursor: record.id && onOpenServiceRecord ? "pointer" : "default",
+                                                        opacity: record.id && onOpenServiceRecord ? 1 : 0.65
+                                                    }}
+                                                >
                                                     ◈ {record.serviceRecordId || "—"}
-                                                </div>
+                                                </button>
 
                                                 <div style={{
-                                                    color: "#334968",
-                                                    lineHeight: 1.5,
-                                                    wordBreak: "break-word"
+                                                    display: "flex",
+                                                    flexWrap: "wrap",
+                                                    alignItems: "flex-start",
+                                                    justifyContent: "flex-start",
+                                                    gap: "6px",
+                                                    minWidth: 0,
+                                                    color: "#17345f",
+                                                    fontSize: "11px",
+                                                    lineHeight: 1.4,
+                                                    textAlign: "left"
                                                 }}>
-                                                    {getRecordDetails(record)}
+                                                    {getRecordDetails(record).length ? getRecordDetails(record).map((item, index) => (
+                                                        <span
+                                                            key={`${record.id || record.serviceRecordId}-${item.label}-${index}`}
+                                                            style={{
+                                                                display: "inline-flex",
+                                                                alignItems: "baseline",
+                                                                flexWrap: "wrap",
+                                                                gap: "3px",
+                                                                maxWidth: "100%",
+                                                                padding: "5px 8px",
+                                                                border: "1px solid #dce8f7",
+                                                                borderRadius: "7px",
+                                                                background: "linear-gradient(135deg, #f5f8ff 0%, #eef5ff 100%)",
+                                                                color: "#23436f",
+                                                                textAlign: "left",
+                                                                overflowWrap: "anywhere"
+                                                            }}
+                                                        >
+                                                            <span style={{ fontWeight: 850, color: "#294b79" }}>{item.label}:</span>
+                                                            <span style={{ fontWeight: 650, color: "#17345f" }}>{item.value}</span>
+                                                        </span>
+                                                    )) : (
+                                                        <span style={{ color: "#64748b", fontWeight: 650 }}>Service transaction</span>
+                                                    )}
                                                 </div>
 
                                                 <div style={{
-                                                    color: "#64748b"
+                                                    color: "#17345f",
+                                                    fontSize: "12px",
+                                                    fontWeight: 850,
+                                                    whiteSpace: "nowrap"
                                                 }}>
                                                     {formatDate(record.serviceDate || record.createdAt)}
                                                 </div>

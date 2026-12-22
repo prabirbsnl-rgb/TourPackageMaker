@@ -1,3 +1,4 @@
+import OrbitzSelect from "../OrbitzSelect.jsx";
 
 import { useState, useRef, useEffect } from "react";
 import orbitzLogo from "../../assets/orbitz-logo.png";
@@ -26,6 +27,14 @@ function getStatus(status) {
 
     ) || quotationStatuses[0];
 
+}
+
+// Display-only labels. Stored Firestore status values remain unchanged.
+function getDisplayStatusLabel(label) {
+    const normalized = String(label || "").replace(/[🟢🔵]/g, "").trim().toLowerCase();
+    if (normalized.includes("booking confirmed")) return "Confirmed";
+    if (normalized.includes("sent to client")) return "Sent";
+    return label;
 }
 
 const menuItemStyle = {
@@ -297,19 +306,112 @@ if (!open) return null;
 
           <div
     style={{
-       width: "96vw",
-       maxWidth: "1400px",
-        height: "92vh",
-        maxHeight: "92vh",
+       width: "98vw",
+       maxWidth: "none",
+        height: "97vh",
+        maxHeight: "97vh",
         background: "#fff",
         borderRadius: "12px",
         boxShadow:
             "0 15px 40px rgba(0,0,0,.25)",
         display: "flex",
         flexDirection: "column",
+        minHeight: 0,
         overflow: "hidden"
     }}
 >
+
+                <style>{`
+                    .draft-library-grid-header,
+                    .draft-library-grid-row {
+                        width: 100%;
+                        box-sizing: border-box;
+                        grid-template-columns: minmax(115px, 1.05fr) minmax(110px, 1.05fr) minmax(110px, 1.05fr) minmax(88px, 0.82fr) minmax(145px, 1.18fr) minmax(135px, 1.18fr) minmax(100px, 0.90fr) minmax(140px, 1.08fr);
+                        min-width: 943px;
+                        column-gap: 1px;
+                    }
+                    .draft-library-grid-header > div,
+                    .draft-library-grid-row > div {
+                        min-width: 0;
+                        box-sizing: border-box;
+                        padding: 9px 10px;
+                        border-right: 1px solid rgba(130, 157, 174, 0.42);
+                    }
+                    .draft-library-grid-header > div {
+                        display: flex;
+                        align-items: center;
+                        min-height: 54px;
+                        text-transform: uppercase;
+                        color: #fff;
+                        font-size: 13px;
+                        font-weight: 900;
+                        letter-spacing: .25px;
+                        justify-content: center;
+                        text-align: center;
+                        white-space: nowrap;
+                        padding-left: 6px;
+                        padding-right: 6px;
+                    }
+                    .draft-library-grid-header > div:nth-child(4),
+                    .draft-library-grid-header > div:nth-child(5) {
+                        white-space: nowrap;
+                        overflow: visible;
+                    }
+                    .draft-library-grid-header > div:last-child,
+                    .draft-library-grid-row > div:last-child {
+                        border-right: 0;
+                    }
+                    .draft-library-grid-row > div {
+                        overflow-wrap: anywhere;
+                    }
+                    /* High-contrast, crisp table typography matching the approved reference */
+                    .draft-library-grid-row > div {
+                        color: #10263d !important;
+                        font-size: 14px !important;
+                        font-weight: 600 !important;
+                        line-height: 1.35;
+                        -webkit-font-smoothing: antialiased;
+                    }
+                    .draft-library-grid-row > div:first-child {
+                        color: #071f36 !important;
+                        font-weight: 800 !important;
+                    }
+                    .draft-library-grid-row > div:nth-child(2),
+                    .draft-library-grid-row > div:nth-child(3) {
+                        font-weight: 650 !important;
+                    }
+                    .draft-library-grid-header > div:nth-child(5),
+                    .draft-library-grid-row > div:nth-child(5) {
+                        white-space: nowrap;
+                        overflow-wrap: normal;
+                    }
+                    .draft-library-grid-header > div:nth-child(7),
+                    .draft-library-grid-row > div:nth-child(7) {
+                        border-right: 1px solid rgba(92, 125, 146, .72);
+                    }
+                    .draft-library-grid-header > div:nth-child(8),
+                    .draft-library-grid-row > div:nth-child(8) {
+                        border-right: 0;
+                        padding-left: 18px;
+                        padding-right: 10px;
+                    }
+                    .draft-library-grid-row:nth-child(even) {
+                        background: #e8f2f9 !important;
+                    }
+                    .draft-library-grid-row:nth-child(odd) {
+                        background: #ffffff !important;
+                    }
+                    @media (max-width: 760px) {
+                        .draft-library-grid-header,
+                        .draft-library-grid-row {
+                            min-width: 900px;
+                        }
+                    }
+                    @media (max-width: 700px) {
+                        .draft-library-summary-panel { flex-wrap: wrap; }
+                        .draft-library-summary-panel > div:last-child { min-width: 100% !important; }
+                    }
+                `}</style>
 
                 <div
     style={{
@@ -318,7 +420,9 @@ if (!open) return null;
         justifyContent: "space-between",
         alignItems: "center",
         padding: "5px 14px",
+        minHeight: "48px",
         flexShrink: 0,
+        borderBottom: "1px solid #e2e8f0",
         background: "#fff",
         zIndex: 10
     }}
@@ -390,124 +494,14 @@ if (!open) return null;
 
 </div>
 
-                <div
-    style={{
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-        margin: "4px 0 6px",
-        padding: "6px 10px",
-        background: "#f8fafc",
-        border: "1px solid #e5e7eb",
-        borderRadius: "6px",
-        minHeight: "48px"
-    }}
->
-
-    <div>
-
-        <div
-            style={{
-                fontSize: "16px",
-                fontWeight: 700,
-                color: "#1f2937"
-            }}
-        >
-            {drafts.length} Draft{drafts.length !== 1 ? "s" : ""}
-        </div>
-
-        <div
-            style={{
-                fontSize: "11px",
-                color: "#6b7280",
-                marginTop: "1px"
-            }}
-        >
-            Saved quotations available for editing
-        </div>
-
-    </div>
-
-    <div
-    style={{
-        textAlign: "right"
-    }}
->
-
-   <div
-    style={{
-        fontSize: "10px",
-        color: "#6b7280",
-        lineHeight: 1
-    }}
->
-    Latest Quotation
-</div>
-
-    {latestDraft ? (
-
-        <>
-
-           <div
-    style={{
-        fontWeight: 700,
-        color: "#111827",
-        marginTop: "1px",
-        lineHeight: 1.1
-    }}
->
-                {displayQuotationNo(latestDraft.quotationNo)}
-            </div>
-
-            <div
-                style={{
-                    fontSize: "13px",
-                    color: "#374151",
-                    lineHeight: 1.1
-                }}
-            >
-                {latestDraft.clientName || "No Client"}
-            </div>
-
-            <div
-                style={{
-                    fontSize: "13px",
-                    color: "#374151",
-                    lineHeight: 1.1
-                }}
-            >
-                {latestDraft.destination || "-"}
-            </div>
-
-            <div
-                style={{
-                    fontSize: "12px",
-                    color: "#6b7280",
-                    marginTop: "1px",
-                    lineHeight: 1.1
-                }}
-            >
-                {formatRelativeDate(latestDraft.savedAt)}
-            </div>
-
-        </>
-
-    ) : (
-
-        "-"
-
-    )}
-
-</div>
-
-</div>
-
 <div
     style={{
         display: "flex",
         justifyContent: "space-between",
         alignItems: "center",
-        marginBottom: "16px"
+        margin: "4px 10px 5px",
+        gap: "8px",
+        flexShrink: 0
     }}
 >
 
@@ -516,8 +510,7 @@ if (!open) return null;
         position: "relative",
         flex: 1,
         minHeight: 0,
-        display: "grid",
-        gridTemplateRows: "auto auto auto auto 1fr",
+        display: "block",
         overflow: "hidden"
     }}
 >
@@ -583,13 +576,15 @@ if (!open) return null;
     )}
 </div>
 
-<select
+<OrbitzSelect
     value={sortBy}
     onChange={(e) =>
         setSortBy(e.target.value)
     }
     style={{
         padding: "7px 12px",
+        minWidth: "150px",
+        maxWidth: "230px",
         borderRadius: "8px",
         border: "1px solid #d1d5db",
         background: "#fff",
@@ -633,7 +628,7 @@ if (!open) return null;
     <option value="destinationZA">
         Destination Z–A
     </option>
-</select>
+</OrbitzSelect>
 
 </div>
 
@@ -643,9 +638,10 @@ if (!open) return null;
     style={{
         display: "flex",
         gap: "10px",
-        padding: "0 16px",
-        marginBottom: "18px",
-        flexWrap: "wrap"
+        padding: "0 12px",
+        marginBottom: "5px",
+        flexWrap: "wrap",
+        flexShrink: 0
     }}
 >
 
@@ -700,7 +696,7 @@ color:
         >
 
           <>
-    {filter.label}
+    {getDisplayStatusLabel(filter.label)}
 
     {" ("}
 
@@ -714,11 +710,146 @@ color:
     ))}
 
 </div>
+
+                <div
+    className="draft-library-summary-panel"
+    style={{
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        margin: "4px 10px 6px",
+        padding: "5px 12px",
+        background: "linear-gradient(100deg, #eaf2f8 0%, #dceaf3 100%)",
+        border: "1px solid #cbdbe7",
+        borderRadius: "7px",
+        minHeight: "42px",
+        flexShrink: 0,
+        gap: "12px"
+    }}
+>
+
+    <div>
+
+        <div
+            style={{
+                fontSize: "15px",
+                fontWeight: 800,
+                color: "#1f2937"
+            }}
+        >
+            {drafts.length} Draft{drafts.length !== 1 ? "s" : ""}
+        </div>
+
+        <div
+            style={{
+                fontSize: "10px",
+                color: "#52697b",
+                marginTop: "1px"
+            }}
+        >
+            Saved quotations available for editing
+        </div>
+
+    </div>
+
+    <div
+    style={{
+        textAlign: "right",
+        display: "grid",
+        gridTemplateColumns: "auto auto",
+        columnGap: "8px",
+        alignItems: "center",
+        justifyItems: "end",
+        minWidth: "min(340px, 52%)",
+        padding: "5px 11px",
+        background: "linear-gradient(135deg,#c8dfed 0%,#e5f0f7 100%)",
+        border: "1px solid #a8c5d8",
+        borderRadius: "7px",
+        boxShadow: "inset 0 1px 0 rgba(255,255,255,.8)"
+    }}
+>
+
+   <div
+    style={{
+        fontSize: "11px",
+        fontWeight: 800,
+        letterSpacing: ".3px",
+        color: "#234b65",
+        lineHeight: 1.15,
+        gridColumn: "1 / -1"
+    }}
+>
+    Latest Quotation
+</div>
+
+    {latestDraft ? (
+
+        <>
+
+           <div
+    style={{
+        fontWeight: 900,
+        color: "#123b55",
+        marginTop: "2px",
+        lineHeight: 1.1,
+        fontSize: "16px"
+    }}
+>
+                {displayQuotationNo(latestDraft.quotationNo)}
+            </div>
+
+            <div
+                style={{
+                    fontSize: "12px",
+                    fontWeight: 700,
+                    color: "#173f59",
+                    lineHeight: 1.15
+                }}
+            >
+                {latestDraft.clientName || "No Client"}
+            </div>
+
+            <div
+                style={{
+                    fontSize: "12px",
+                    fontWeight: 600,
+                    color: "#234b65",
+                    lineHeight: 1.15
+                }}
+            >
+                {latestDraft.destination || "-"}
+            </div>
+
+            <div
+                style={{
+                    fontSize: "11px",
+                    fontWeight: 600,
+                    color: "#36566b",
+                    marginTop: "2px",
+                    lineHeight: 1.15
+                }}
+            >
+                {formatRelativeDate(latestDraft.savedAt)}
+            </div>
+
+        </>
+
+    ) : (
+
+        "-"
+
+    )}
+
+</div>
+
+</div>
+
 <hr
     style={{
-        margin: "2px 0",
+        margin: "0 8px 5px",
         border: 0,
-        borderTop: "1px solid #e5e7eb"
+        borderTop: "1px solid #e5e7eb",
+        flexShrink: 0
     }}
 />
 
@@ -736,24 +867,35 @@ color:
 
    <div
     style={{
-        height: "45vh",
+        flex: 1,
+        minHeight: 0,
         overflowY: "auto",
-        padding: "0 8px 24px",
-        boxSizing: "border-box"
+        overflowX: "auto",
+        width: "100%",
+        minWidth: 0,
+        padding: "0 8px 8px",
+        boxSizing: "border-box",
+        background: "#f4f7fa",
+        scrollPaddingInline: "0"
     }}
 >
 
     <div
+    className="draft-library-grid-header"
     style={{
         display: "grid",
+        width: "100%",
+        minWidth: "943px",
+        columnGap: "1px",
       gridTemplateColumns:
-    "1.25fr 1.4fr 1.15fr 0.8fr 1.05fr 1.45fr 1fr 0.75fr",
-        padding: "6px 8px",
-        background: "#e5e7eb",
-        borderBottom: "2px solid #9ca3af",
-        color: "#1f2937",
-        letterSpacing: "0.3px",
-        fontSize: "14px",
+    "minmax(115px, 1.05fr) minmax(110px, 1.05fr) minmax(110px, 1.05fr) minmax(88px, 0.82fr) minmax(145px, 1.18fr) minmax(135px, 1.18fr) minmax(100px, 0.90fr) minmax(140px, 1.08fr)",
+        padding: "0",
+        background: "linear-gradient(180deg, #15536b 0%, #103f54 100%)",
+        borderBottom: "2px solid #0c3447",
+        color: "#ffffff",
+        letterSpacing: "0.35px",
+        fontSize: "12px",
+        fontWeight: 800,
         position: "sticky",
         top: 0,
         zIndex: 10,
@@ -790,7 +932,7 @@ color:
     Status
 </div>
 
-<div style={{ textAlign: "center" }}>
+<div style={{ textAlign: "center", paddingLeft: "18px" }}>
     Actions
 </div>
 
@@ -808,6 +950,7 @@ color:
     return (
 
        <div
+    className="draft-library-grid-row"
 
     key={draft.quotationNo}
 
@@ -832,12 +975,17 @@ color:
         ? "#ffffff"
         : "#fafafa",
                     display: "grid",
+                    width: "100%",
+                    minWidth: "943px",
+                    columnGap: "1px",
                    gridTemplateColumns:
-    "1.25fr 1.4fr 1.15fr 0.8fr 1.05fr 1.45fr 1fr 0.75fr",
+    "minmax(115px, 1.05fr) minmax(110px, 1.05fr) minmax(110px, 1.05fr) minmax(88px, 0.82fr) minmax(145px, 1.18fr) minmax(135px, 1.18fr) minmax(100px, 0.90fr) minmax(140px, 1.08fr)",
                     alignItems: "center",
-                    padding: "5px 0",
-                    borderBottom: "1px solid #e5e7eb",
-                    fontSize: "14px",
+                    padding: "0",
+                    borderBottom: "1px solid #d7e1e8",
+                    fontSize: "13px",
+                    minHeight: "48px",
+                    boxSizing: "border-box",
                     cursor:"pointer",
                     transition:"background 0.2s"
                 }}
@@ -989,7 +1137,7 @@ color:
         whiteSpace: "nowrap"
     }}
 >
-    {status.label}
+    {getDisplayStatusLabel(status.label)}
 </span>
 
 </div>
@@ -1237,7 +1385,8 @@ color:
 
     await onStatusChange(
         draft.quotationNo,
-        item.value
+        item.value,
+        userProfile || null
     );
 
     setActionMenuFor(null);

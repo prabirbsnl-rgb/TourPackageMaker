@@ -1,8 +1,86 @@
+import OrbitzSelect from "../components/OrbitzSelect.jsx";
 
 
 
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+
+
+// Small dependency-free icon set for the Property Details dashboard.
+// Keeping icons as inline SVG avoids empty custom HTML <icon> elements in React.
+const PropertyDetailIcon = ({ name, size = "16px", color = "currentColor", fill = "none" }) => {
+  const iconPaths = {
+    "bed-double": <><path d="M2 4v16M22 4v16M2 8h20M2 18h20"/><path d="M6 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M12 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></>,
+    "images": <><rect x="3" y="3" width="14" height="14" rx="2"/><path d="m3 13 4-4 3 3 2-2 5 5M7 7h.01"/><path d="M7 21h12a2 2 0 0 0 2-2V7"/></>,
+    "sparkles": <><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3Z"/><path d="m19 14 1.1 2.2L22 17l-1.9.8L19 20l-1.1-2.2L16 17l1.9-.8L19 14ZM5 2l.8 1.7L7 4.5l-1.2.8L5 7l-.8-1.7L3 4.5l1.2-.8L5 2Z"/></>,
+    "badge-check": <><path d="M12 3 14.5 4l2.7-.2 1.1 2.5 2.1 1.7-.7 2.6.7 2.6-2.1 1.7-1.1 2.5-2.7-.2L12 19l-2.5-1.8-2.7.2-1.1-2.5-2.1-1.7.7-2.6-.7-2.6 2.1-1.7 1.1-2.5 2.7.2L12 3Z"/><path d="m8.5 11.5 2.2 2.2 4.8-4.8"/></>,
+    "building-2": <><path d="M3 21h18M5 21V5l7-3 7 3v16M9 8h1M14 8h1M9 12h1M14 12h1M9 16h1M14 16h1M11 21v-3h3v3"/></>,
+    "map-pin": <><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></>,
+    "phone": <><path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 3.1 5.2 2 2 0 0 1 5.1 3h3a2 2 0 0 1 2 1.7l.4 2.8a2 2 0 0 1-.6 1.7L8 11a16 16 0 0 0 5 5l1.8-1.9a2 2 0 0 1 1.7-.6l2.8.4a2 2 0 0 1 1.7 2Z"/></>,
+    "clipboard-check": <><rect x="5" y="4" width="14" height="18" rx="2"/><path d="M9 4.5h6V2H9zM8 13l2.5 2.5L16 10"/></>,
+    "wifi": <><path d="M2.5 10.25a14.5 14.5 0 0 1 19 0"/><path d="M5.75 13.5a9.5 9.5 0 0 1 12.5 0"/><path d="M9 16.75a4.75 4.75 0 0 1 6 0"/><circle cx="12" cy="20" r="0.85" fill="currentColor" stroke="none"/></>,
+    "coffee": <><path d="M4 8h14v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8ZM18 10h1a3 3 0 1 1 0 6h-1M7 3v2M11 3v2M15 3v2"/></>,
+    "tv": <><rect x="3" y="5" width="18" height="13" rx="2"/><path d="m8 21 4-3 4 3M8 2l4 3 4-3"/></>,
+    "snowflake": <><path d="M12 2v20M4 6l16 12M20 6 4 18M8 3l4 3 4-3M8 21l4-3 4 3M3 10l1-4 4 1M21 10l-1-4-4 1M3 14l1 4 4-1M21 14l-1 4-4-1"/></>,
+    "mountain": <><path d="m3 20 7-14 4 8 2-4 5 10H3Z"/><path d="m8 10 2 2 2-2"/></>,
+    "bath": <><path d="M3 12h18v4a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4v-4ZM5 12V5a2 2 0 0 1 4 0v1M3 20l-1 2M21 20l1 2"/><path d="M7 16h.01M11 16h.01M15 16h.01"/></>,
+    "door-closed": <><path d="M4 21h16M6 21V3h12v18M14 12h.01"/></>,
+    "briefcase-business": <><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 12h18M10 12v2h4v-2"/></>,
+    "glass-water": <><path d="M6 3h12l-1 18H7L6 3Z"/><path d="M7 10h10M9 6h.01M15 6h.01"/></>,
+    "check-circle-2": <><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></>,
+    "presentation": <><rect x="3" y="4" width="18" height="12" rx="1"/><path d="M12 16v5M8 21h8M8 10l3 3 5-5"/></>,
+    "trophy": <><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4ZM7 6H4v2a4 4 0 0 0 4 4M17 6h3v2a4 4 0 0 1-4 4"/></>,
+    "waves": <><path d="M2 8c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 14c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 20c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/></>,
+    "utensils": <><path d="M3 2v7a3 3 0 0 0 6 0V2M6 2v20M17 2v20M17 2c3 2 4 6 0 9"/></>,
+    "car": <><path d="m5 11 2-6h10l2 6M3 11h18l1 7H2l1-7ZM5 18v2M19 18v2M6 14h.01M18 14h.01"/></>,
+    "trees": <><path d="m12 2 6 9h-4l5 7H5l5-7H6l6-9ZM12 18v4"/></>,
+    "log-in": <><path d="M10 17l5-5-5-5M15 12H3M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></>,
+    "log-out": <><path d="m14 7 5 5-5 5M19 12H7M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h7"/></>,
+    "languages": <><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2v3M13 21l5-11 5 11M15 17h6"/></>,
+    "image-off": <><path d="m3 3 18 18M10 5H5a2 2 0 0 0-2 2v10M21 14V7a2 2 0 0 0-2-2h-2M3 19l6-6 4 4M14 14l2-2 5 5"/></>,
+    "image-plus": <><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m3 15 5-5 4 4 2-2 7 7M15 6v6M12 9h6"/></>,
+    "plus-circle": <><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></>,
+    "image": <><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></>,
+    "mail": <><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></>,
+    "globe": <><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></>,
+    "user-round": <><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></>,
+    "message-circle": <><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-5.5a9 9 0 0 1-.9-4A8.5 8.5 0 0 1 12.5 3H13a8.5 8.5 0 0 1 8 8v.5Z"/></>,
+    "contact-round": <><circle cx="10" cy="8" r="4"/><path d="M3 21a7 7 0 0 1 14 0M17 8h5M19.5 5.5v5"/></>,
+    "calendar-clock": <><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 9h18"/><circle cx="15.5" cy="15.5" r="3.5"/><path d="M15.5 13.5v2l1.5 1"/></>,
+    "alert-circle": <><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 17h.01"/></>,
+    "fingerprint": <><path d="M12 11a2 2 0 0 0-2 2c0 3-.5 5-1.5 7M12 7a6 6 0 0 0-6 6c0 2-.3 4-1 6M12 3a10 10 0 0 0-10 10M16 13c0 4-.5 6-1.5 8M18 8a8 8 0 0 0-14 5M20 13c0 2.5-.2 4.5-.8 6"/></>,
+    "calendar-plus": <><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 9h18M12 12v6M9 15h6"/></>,
+    "clock": <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>,
+
+    "door-open": <><path d="M4 21h16M6 21V3h12v18M14 12h.01"/></>,
+    "ruler": <><path d="m21 3-18 18M7 3l-4 4M11 7l-4 4M15 11l-4 4M19 15l-4 4"/></>,
+    "heart-pulse": <><path d="M20.8 8.6c0 5.4-8.8 11.4-8.8 11.4S3.2 14 3.2 8.6A4.6 4.6 0 0 1 12 6.2a4.6 4.6 0 0 1 8.8 2.4Z"/><path d="M3 12h5l2-3 3 6 2-3h6"/></>,
+    "check": <path d="m5 12 4 4L19 6"/>,
+    "star": <path d="M12 2.8 14.9 8.7l6.5.9-4.7 4.6 1.1 6.5L12 17.6l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9L12 2.8Z"/>,
+  };
+  const paths = iconPaths[name] || iconPaths["check-circle-2"];
+  const numericSize = typeof size === "number" ? size : Number.parseInt(size, 10) || 16;
+  return <svg width={numericSize} height={numericSize} viewBox="0 0 24 24" fill={fill} stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: "block", flex: "0 0 auto" }}>{paths}</svg>;
+};
+const getPropertyAmenityIcon = (amenity) => {
+  const value = String(amenity || "").toLowerCase();
+  if (/wi.?fi|internet|wireless/.test(value)) return "wifi";
+  if (/park|garage|vehicle/.test(value)) return "car";
+  if (/restaurant|dining|food|meal/.test(value)) return "utensils";
+  if (/bar|beverage|drink|lounge/.test(value)) return "glass-water";
+  if (/pool|swim/.test(value)) return "waves";
+  if (/spa|wellness|massage/.test(value)) return "heart-pulse";
+  if (/air.?condition|a\/c|ac room/.test(value)) return "snowflake";
+  if (/breakfast|coffee|tea/.test(value)) return "coffee";
+  if (/mountain|view|nature|garden|outdoor/.test(value)) return "mountain";
+  if (/bath|jacuzzi/.test(value)) return "bath";
+  if (/tv|television/.test(value)) return "tv";
+  if (/laundry|wash/.test(value)) return "sparkles";
+  if (/conference|meeting|business/.test(value)) return "briefcase-business";
+  if (/security|safe|front desk|reception/.test(value)) return "badge-check";
+  return "check-circle-2";
+};
+
 import HotelSuppliers from "../components/hotels/HotelSuppliers";
 
 import { ACCOMMODATION_CATEGORIES } from "../utils/accommodationCategories";
@@ -562,6 +640,7 @@ export default function HotelMasterSupplier({
   };
 
   const [activeSection, setActiveSection] = useState("home");
+  const [activePropertyDetailSection, setActivePropertyDetailSection] = useState("home");
   const [supplierReturnSupplierId, setSupplierReturnSupplierId] = useState("");
 
   const [hotelMasterView, setHotelMasterView] = useState("domestic-hotels");
@@ -583,10 +662,54 @@ export default function HotelMasterSupplier({
   
 
   const [hotelMasterPage, setHotelMasterPage] = useState("categories");
+  const [activeAddEditSection, setActiveAddEditSection] = useState("basic");
+  const [addEditViewMode, setAddEditViewMode] = useState("section");
+  const [isAddEditDashboardStuck, setIsAddEditDashboardStuck] = useState(false);
+  const [addEditDashboardHeight, setAddEditDashboardHeight] = useState(0);
+  const addEditDashboardRef = useRef(null);
+  const [isHotelFormDirty, setIsHotelFormDirty] = useState(false);
+
+  useEffect(() => {
+    if (hotelMasterPage !== "registration" || addEditViewMode !== "full") {
+      setIsAddEditDashboardStuck(false);
+      return;
+    }
+    const updateStickyDashboardState = () => {
+      const node = addEditDashboardRef.current;
+      if (!node) return;
+      const stuck = node.getBoundingClientRect().top <= 1;
+      if (stuck) setAddEditDashboardHeight(node.firstElementChild?.getBoundingClientRect().height || node.getBoundingClientRect().height);
+      setIsAddEditDashboardStuck(stuck);
+    };
+    updateStickyDashboardState();
+    window.addEventListener("scroll", updateStickyDashboardState, { passive: true });
+    window.addEventListener("resize", updateStickyDashboardState);
+    return () => {
+      window.removeEventListener("scroll", updateStickyDashboardState);
+      window.removeEventListener("resize", updateStickyDashboardState);
+    };
+  }, [hotelMasterPage, addEditViewMode]);
+
+  useEffect(() => {
+    if (hotelMasterPage !== "registration" || !isHotelFormDirty) return;
+    const warnBeforeUnload = (event) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeUnload);
+    return () => window.removeEventListener("beforeunload", warnBeforeUnload);
+  }, [hotelMasterPage, isHotelFormDirty]);
+
+  const confirmDiscardHotelForm = () => {
+    if (!isHotelFormDirty) return true;
+    return window.confirm("You have unsaved property changes. Leave this form and discard them?");
+  };
 
   const [hotelFormData, setHotelFormData] = useState({});
   const [propertyListSearch, setPropertyListSearch] = useState("");
   const [propertyListStatus, setPropertyListStatus] = useState("all");
+const [propertyStarCategoryFilter, setPropertyStarCategoryFilter] = useState("all");
+const [propertyClassificationFilter, setPropertyClassificationFilter] = useState("all");
 
   // Property Directory location filters
 const [propertyStateFilter, setPropertyStateFilter] = useState("");
@@ -603,6 +726,25 @@ const [hotelPropertyLoadError, setHotelPropertyLoadError] = useState("");
 const [selectedHotelProperty, setSelectedHotelProperty] = useState(null);
 
 const [hotelPhotoPreviewUrls, setHotelPhotoPreviewUrls] = useState({});
+const [propertyCardImageUrls, setPropertyCardImageUrls] = useState({});
+const [propertyCardSort, setPropertyCardSort] = useState("name-asc");
+const [propertyCardPage, setPropertyCardPage] = useState(1);
+const [propertyCardPageSize, setPropertyCardPageSize] = useState(12);
+const [propertyCardAutoPageSize, setPropertyCardAutoPageSize] = useState(true);
+const [expandedRoomCategories, setExpandedRoomCategories] = useState({});
+const [expandedPropertyAmenities, setExpandedPropertyAmenities] = useState({});
+const [propertyCardImagePreview, setPropertyCardImagePreview] = useState(null);
+const propertyCardGridRef = useRef(null);
+
+useEffect(() => {
+  if (!propertyCardImagePreview) return undefined;
+  const handlePreviewKeyDown = (event) => {
+    if (event.key === "Escape") setPropertyCardImagePreview(null);
+  };
+  window.addEventListener("keydown", handlePreviewKeyDown);
+  return () => window.removeEventListener("keydown", handlePreviewKeyDown);
+}, [propertyCardImagePreview]);
+
 
 const [isGoogleDriveConnected, setIsGoogleDriveConnected] = useState(false);
 
@@ -745,6 +887,56 @@ useEffect(() => {
 
 
 
+// Load only the first property-level gallery image for each visible card.
+// Uses the same Google Drive preview service as the existing Property Gallery.
+useEffect(() => {
+  if (hotelMasterPage !== "listing" || !isGoogleDriveConnected || !googleDriveAccessToken) {
+    setPropertyCardImageUrls({});
+    return;
+  }
+  let cancelled = false;
+  const createdUrls = [];
+  const loadCardImages = async () => {
+    const photos = filteredHotelProperties
+      .map((property) => ({ propertyId: property.id || property.propertyId, photo: Array.isArray(property.photos) ? property.photos.find((item) => item?.driveFileId) : null }))
+      .filter((item) => item.propertyId && item.photo?.driveFileId);
+    const entries = await Promise.all(photos.map(async ({ propertyId, photo }) => {
+      try {
+        const url = await getGoogleDrivePhotoPreviewUrl(photo.driveFileId, googleDriveAccessToken);
+        createdUrls.push(url);
+        return [propertyId, url];
+      } catch (error) {
+        console.warn("Property card image unavailable:", propertyId, error);
+        return null;
+      }
+    }));
+    if (cancelled) { createdUrls.forEach((url) => URL.revokeObjectURL(url)); return; }
+    setPropertyCardImageUrls(Object.fromEntries(entries.filter(Boolean)));
+  };
+  loadCardImages();
+  return () => { cancelled = true; createdUrls.forEach((url) => URL.revokeObjectURL(url)); };
+}, [hotelMasterPage, hotelPropertyRecords, selectedAccommodationCategory, hotelMasterView, propertyStateFilter, propertyDomesticCityFilter, propertyCountryFilter, propertyInternationalCityFilter, propertyListSearch, propertyListStatus, isGoogleDriveConnected, googleDriveAccessToken]);
+
+// Resolve the selected category's classification value exactly as the entry form stores it.
+const getPropertyClassificationValue = (property, field) => {
+  if (!field?.name) return "";
+  const raw = property?.[field.name];
+  const custom = property?.[`${field.name}Custom`];
+  if (Array.isArray(raw)) return raw.filter(Boolean).map((value) => value === "Other" && custom ? custom : value).join(", ").trim();
+  if (raw === "Other" && custom) return String(custom).trim();
+  return raw == null ? "" : String(raw).trim();
+};
+
+const classificationFilterField = selectedCategoryFormConfig?.classification;
+const classificationFilterLabel = classificationFilterField?.label || "Property Type";
+const classificationFilterOptions = [...new Set([
+  ...(classificationFilterField?.options || []).filter((value) => value && value !== "Other"),
+  ...hotelPropertyRecords
+    .filter((property) => property.categoryId === selectedAccommodationCategory?.id)
+    .map((property) => getPropertyClassificationValue(property, classificationFilterField))
+    .filter((value) => value && value.toLowerCase() !== "other"),
+])].sort((a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: "base" }));
+
 const filteredHotelProperties = hotelPropertyRecords.filter((property) => {
   // Match the selected accommodation category
   if (
@@ -816,6 +1008,17 @@ const filteredHotelProperties = hotelPropertyRecords.filter((property) => {
 
 
 
+  // Match the selected category's own classification field (same field/options as its entry form).
+  // The no-entry choice is distinct from an explicit value such as "Unrated".
+  if (classificationFilterField && propertyClassificationFilter !== "all") {
+    const storedClassification = getPropertyClassificationValue(property, classificationFilterField);
+    if (propertyClassificationFilter === "__no_classification__") {
+      if (storedClassification) return false;
+    } else if (storedClassification.toLowerCase() !== propertyClassificationFilter.trim().toLowerCase()) {
+      return false;
+    }
+  }
+
   // Match selected status
   if (
     propertyListStatus !== "all" &&
@@ -851,6 +1054,52 @@ const filteredHotelProperties = hotelPropertyRecords.filter((property) => {
 });
 
 
+
+  const sortedHotelProperties = [...filteredHotelProperties].sort((a, b) => {
+    const [field, direction] = propertyCardSort.split("-");
+    const values = {
+      name: [a.propertyName || a.displayName || "", b.propertyName || b.displayName || ""],
+      id: [a.propertyId || "", b.propertyId || ""],
+      city: [a.city || "", b.city || ""],
+      status: [a.status || "Active", b.status || "Active"],
+    }[field] || [a.propertyName || "", b.propertyName || ""];
+    const result = String(values[0]).localeCompare(String(values[1]), undefined, { numeric: true, sensitivity: "base" });
+    return direction === "desc" ? -result : result;
+  });
+  useEffect(() => {
+    const gridElement = propertyCardGridRef.current;
+    if (!gridElement || typeof ResizeObserver === "undefined") return undefined;
+
+    const updateResponsivePageSize = (width) => {
+      const cardMinWidth = 285;
+      const gridGap = 14;
+      const columns = Math.max(1, Math.floor((width + gridGap) / (cardMinWidth + gridGap)));
+      // Three rows on larger screens; keep a practical four-card minimum on a single-column phone layout.
+      const nextPageSize = columns === 1 ? 4 : columns * 3;
+      if (propertyCardAutoPageSize) {
+        setPropertyCardPageSize((current) => {
+          if (current !== nextPageSize) {
+            setPropertyCardPage(1);
+            return nextPageSize;
+          }
+          return current;
+        });
+      }
+    };
+
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (entry) updateResponsivePageSize(entry.contentRect.width);
+    });
+    observer.observe(gridElement);
+    updateResponsivePageSize(gridElement.getBoundingClientRect().width);
+    return () => observer.disconnect();
+  }, [propertyCardAutoPageSize]);
+
+  const propertyCardTotalPages = Math.max(1, Math.ceil(sortedHotelProperties.length / propertyCardPageSize));
+  const paginatedHotelProperties = sortedHotelProperties.slice((propertyCardPage - 1) * propertyCardPageSize, propertyCardPage * propertyCardPageSize);
+
+useEffect(() => { setPropertyCardPage(1); }, [propertyListSearch, propertyListStatus, propertyStateFilter, propertyDomesticCityFilter, propertyCountryFilter, propertyInternationalCityFilter, propertyStarCategoryFilter, propertyClassificationFilter, selectedAccommodationCategory, hotelMasterView, propertyCardPageSize]);
 
   // DYNAMIC ROOM CATEGORIES
 const [hotelRoomCategories, setHotelRoomCategories] = useState([]);
@@ -1165,6 +1414,7 @@ if (selectedAccommodationCategory?.id === "SAFARI_CAMP") {
 // ADD ROOM CATEGORY
 
 const handleAddRoomCategory = () => {
+  setIsHotelFormDirty(true);
   const newRoom = createEmptyRoomCategory();
 
   setHotelRoomCategories((prev) => [
@@ -1177,6 +1427,7 @@ const handleAddRoomCategory = () => {
 
 // UPDATE ROOM CATEGORY
 const handleRoomCategoryChange = (roomId, fieldName, value) => {
+  setIsHotelFormDirty(true);
   setHotelRoomCategories((prev) =>
     prev.map((room) =>
       room.id === roomId
@@ -1226,6 +1477,7 @@ const handleRemoveRoomPhoto = (roomId, photoIndex) => {
 
 // REMOVE ROOM CATEGORY
 const handleRemoveRoomCategory = (roomId) => {
+  setIsHotelFormDirty(true);
   setHotelRoomCategories((prev) =>
     prev.filter((room) => room.id !== roomId)
   );
@@ -1234,6 +1486,7 @@ const handleRemoveRoomCategory = (roomId) => {
 
 
   const handleHotelFormChange = (fieldName, value) => {
+  setIsHotelFormDirty(true);
   setHotelFormData((prev) => ({
     ...prev,
     [fieldName]: value,
@@ -1813,8 +2066,12 @@ const handleEditHotelProperty = () => {
   setHotelPropertySaveError("");
 
   setSelectedAccommodationCategory(category);
+  setPropertyStarCategoryFilter("all");
 
   setHotelFormData(property);
+  setIsHotelFormDirty(false);
+  setActiveAddEditSection("basic");
+  setAddEditViewMode("section");
 
   setSavedHotelProperty({
     id: property.id,
@@ -2102,6 +2359,7 @@ if (saveWarnings.length > 0) {
   setHotelPropertySaveError(saveWarnings.join(" "));
 } else {
   setHotelPropertySaveError("");
+  setIsHotelFormDirty(false);
 }
 
     console.log("Hotel property photo update:", photoUpdateResult);
@@ -2152,6 +2410,10 @@ if (saveWarnings.length > 0) {
 useEffect(() => {
   if (hotelMasterPage !== "registration") return;
 
+  // Editing an existing property must preserve its saved location.
+  // The registration defaults below are only for a new property.
+  if (isEditingHotelProperty) return;
+
   if (hotelMasterView === "domestic-hotels") {
     setHotelFormData((prev) => ({
       ...prev,
@@ -2177,7 +2439,7 @@ useEffect(() => {
       city: "",
     }));
   }
-}, [hotelMasterPage, hotelMasterView]);
+}, [hotelMasterPage, hotelMasterView, isEditingHotelProperty]);
 
 
 
@@ -2333,6 +2595,22 @@ useEffect(() => {
 
 
 
+  const sectionHasEnteredData = (sectionKey) => {
+  const hasValue = (value) => Array.isArray(value) ? value.length > 0 : value && typeof value === "object" ? Object.values(value).some(hasValue) : value !== "" && value !== null && value !== undefined && value !== false;
+  const fieldsBySection = {
+    basic: ["propertyName", "description", "propertyDescription"],
+    location: ["stateProvince", "city", "area", "postalCode", "fullAddress", "googleMapsLocation"],
+    contact: ["contactPerson", "contactName", "phone", "mobile", "email", "website", "whatsapp"],
+    units: [],
+    amenities: ["amenities", "facilities", "otherAmenities"],
+    operational: ["checkInTime", "checkOutTime", "languages", "policies", "operationalNotes"],
+    photos: ["photos"],
+    status: ["status", "isActive"],
+  };
+  if (sectionKey === "units") return hotelRoomCategories.some(hasValue);
+  return (fieldsBySection[sectionKey] || []).some((field) => hasValue(hotelFormData[field]));
+};
+
   const activeItem = sections.find(
     (item) => item.id === activeSection
   );
@@ -2346,6 +2624,28 @@ useEffect(() => {
         fontFamily: "inherit",
       }}
     >
+      <style>{`
+        /* Shared Orbitz glass-surface baseline for Hotel Master + Hotel Supplier. */
+        .orbitz-glass-surface {
+          display:block; width:100%; max-width:none; min-width:0; box-sizing:border-box;
+          background:linear-gradient(135deg,rgba(255,255,255,.12),rgba(219,239,250,.055));
+          -webkit-backdrop-filter:blur(20px) saturate(160%);
+          backdrop-filter:blur(20px) saturate(160%);
+          box-shadow:inset 0 1px 0 rgba(255,255,255,.22);
+        }
+        .orbitz-glass-group, .orbitz-glass-action-surface {
+          display:inline-flex; align-items:center; gap:12px; flex-wrap:wrap;
+          padding:7px 13px; border-radius:12px;
+          background:linear-gradient(135deg,rgba(255,255,255,.12),rgba(219,239,250,.045));
+          border:1px solid rgba(255,255,255,.30);
+          -webkit-backdrop-filter:blur(18px) saturate(155%);
+          backdrop-filter:blur(18px) saturate(155%);
+          box-shadow:0 3px 14px rgba(20,55,85,.035), inset 0 1px 0 rgba(255,255,255,.20);
+        }
+        .orbitz-glass-action-divider { width:1px; height:22px; flex:0 0 1px; background:rgba(30,67,101,.30); }
+        .orbitz-glass-action-surface button { text-shadow:0 1px 0 rgba(255,255,255,.38); }
+        .orbitz-glass-divider { width:1px; height:22px; flex:0 0 1px; background:rgba(255,255,255,.58); box-shadow:1px 0 rgba(55,85,115,.16); }
+      `}</style>
       {/* MAIN HEADER */}
       <div
         style={{
@@ -2396,6 +2696,7 @@ useEffect(() => {
 
 {/* HOTEL MODULE NAVIGATION */}
 <div
+  className="orbitz-glass-group"
   style={{
     display: "flex",
     alignItems: "center",
@@ -2403,10 +2704,10 @@ useEffect(() => {
     flexWrap: "wrap",
     marginTop: "18px",
     padding: "10px 12px",
-    background: "#FFFFFF",
-    border: "1px solid #E2E8F0",
-    borderRadius: "10px",
-    boxShadow: "0 2px 8px rgba(15,23,42,0.035)",
+    background: "rgba(255,255,255,.10)",
+    border: "1px solid rgba(255,255,255,.30)",
+    borderRadius: "12px",
+    boxShadow: "0 3px 14px rgba(20,55,85,.035), inset 0 1px 0 rgba(255,255,255,.20)",
   }}
 >
   {[
@@ -2876,6 +3177,7 @@ padding: "10px",
         domesticCity: propertyDomesticCityFilter,
         country: propertyCountryFilter,
         internationalCity: propertyInternationalCityFilter,
+        classification: propertyClassificationFilter,
       },
     }));
   }
@@ -2889,6 +3191,7 @@ padding: "10px",
   setPropertyDomesticCityFilter(savedFilters.domesticCity || "");
   setPropertyCountryFilter(savedFilters.country || "");
   setPropertyInternationalCityFilter(savedFilters.internationalCity || "");
+  setPropertyClassificationFilter(savedFilters.classification || "all");
 
   setSelectedAccommodationCategory(category);
   setHotelFormData({});
@@ -3057,107 +3360,73 @@ padding: "7px 11px",
     
 <div
   style={{
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    flexWrap: "wrap",
-    gap: "8px",
-marginBottom: "5px",
+    position: "relative", display: "flex", alignItems: "center",
+    justifyContent: "space-between", flexWrap: "wrap", gap: "14px",
+    padding: "13px 16px", marginBottom: "9px", overflow: "hidden",
+    borderRadius: "13px",
+    border: `1px solid ${selectedCategoryTheme?.border || "#CFE1EA"}`,
+    background: `linear-gradient(112deg, ${selectedCategoryTheme?.primary || "#173B70"} 0%, ${selectedCategoryTheme?.primary || "#173B70"} 34%, #173B70 72%, #102B46 100%)`,
+    boxShadow: "0 5px 16px rgba(20, 55, 83, 0.12)",
   }}
 >
-  <div>
-    <h3
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        width: "fit-content",
-        maxWidth: "100%",
-        margin: 0,
-       padding: "4px 24px 4px 9px",
-        borderRadius: "6px",
-        background: `linear-gradient(90deg, ${selectedCategoryTheme?.primary || "#173B70"} 0%, ${selectedCategoryTheme?.primary || "#173B70"} calc(100% - 28px), ${selectedCategoryTheme?.light || "#EEF4FB"} 100%)`,
-        color: "#FFFFFF",
-        fontSize: "14px",
-        fontWeight: 900,
-        letterSpacing: "0.2px",
-        lineHeight: 1.15,
-      }}
-    >
-      {selectedAccommodationCategory.label}
-    </h3>
-
-    <p
-      style={{
-       margin: "3px 0 0",
-        color: selectedCategoryTheme?.primary || "#173B70",
-        fontSize: "11px",
-        fontWeight: 800,
-        letterSpacing: "0.15px",
-      }}
-    >
-      {hotelMasterView === "domestic-hotels"
-        ? "Domestic properties — India"
-        : hotelMasterView === "international-hotels"
-        ? "International properties — Worldwide"
-        : "All domestic and international properties"}
-    </p>
+  <div aria-hidden="true" style={{ position: "absolute", width: 190, height: 190, borderRadius: "50%", right: 205, top: -125, background: "rgba(255,255,255,.07)", pointerEvents: "none" }} />
+  <div style={{ display: "flex", alignItems: "center", gap: "13px", minWidth: 0, flex: "1 1 320px", position: "relative", zIndex: 1 }}>
+    <div aria-hidden="true" style={{ width: 48, height: 48, flex: "0 0 48px", display: "grid", placeItems: "center", borderRadius: "13px", background: "linear-gradient(145deg, rgba(255,255,255,.25), rgba(255,255,255,.10))", border: "1px solid rgba(255,255,255,.25)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.18)", color: "#FFFFFF", fontSize: 25 }}>
+      {(() => {
+        const label = String(selectedAccommodationCategory?.label || "").toLowerCase();
+        if (label.includes("hotel")) return "🏨";
+        if (label.includes("resort")) return "🏝️";
+        if (label.includes("homestay")) return "🏡";
+        if (label.includes("villa")) return "🏘️";
+        if (label.includes("safari camp")) return "⛺";
+        if (label.includes("safari lodge")) return "🌲";
+        if (label.includes("guest")) return "🛎️";
+        if (label.includes("apartment")) return "🏢";
+        if (label.includes("boutique")) return "🏛️";
+        if (label.includes("hostel")) return "🛏️";
+        return "🧭";
+      })()}
+    </div>
+    <div style={{ minWidth: 0 }}>
+      <div style={{ color: "rgba(226,244,250,.78)", fontSize: "9px", fontWeight: 850, letterSpacing: "1.45px", textTransform: "uppercase", marginBottom: 3 }}>ACCOMMODATION DIRECTORY</div>
+      <h2 style={{ margin: 0, color: "#FFFFFF", fontSize: "21px", lineHeight: 1.15, fontWeight: 850, letterSpacing: "-.25px" }}>{selectedAccommodationCategory.label}</h2>
+      <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap", marginTop: 6 }}>
+        <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#65E0C2", boxShadow: "0 0 0 3px rgba(101,224,194,.15)" }} />
+        <span style={{ color: "#E0EDF5", fontSize: "11px", fontWeight: 650 }}>{hotelMasterView === "domestic-hotels" ? "Domestic properties" : hotelMasterView === "international-hotels" ? "International properties" : "Domestic & international properties"}</span>
+        <span style={{ color: "rgba(255,255,255,.42)", fontSize: 11 }}>•</span>
+        <span style={{ color: "#B9D2E1", fontSize: "11px", fontWeight: 600 }}>{hotelMasterView === "domestic-hotels" ? "India" : "Worldwide"}</span>
+      </div>
+    </div>
   </div>
-
-  <div
-    style={{
-      display: "flex",
-      alignItems: "center",
-      gap: "9px",
-      flexWrap: "wrap",
-    }}
-  >
-    <button
-      type="button"
-      
-onClick={() => {
-  setHotelPropertySaveMessage("");
-  setHotelPropertySaveError("");
-
-  setHotelFormData({});
-  setSavedHotelProperty(null);
-  setIsEditingHotelProperty(false);
-  setHotelRoomCategories([]);
-  setExpandedHotelRoomCategoryId(null);
-  setHotelMasterPage("registration");
-}}
-
-      style={{
-        padding: "6px 11px",
-        border: "none",
-        borderRadius: "7px",
-        background: selectedCategoryTheme?.primary || "#173B70",
-        color: "#FFFFFF",
-        fontSize: "12px",
-        fontWeight: 750,
-        cursor: "pointer",
-      }}
-    >
-      + Add New Property
-    </button>
-
+  <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 15, flexWrap: "wrap", position: "relative", zIndex: 1, flex: "0 1 auto", paddingLeft: 8 }}>
     <button
       type="button"
       onClick={() => {
-  setSelectedAccommodationCategory(null);
-  setHotelMasterPage("categories");
-}}
-      style={{
-        padding: "6px 12px",
-        border: `1px solid ${selectedCategoryTheme?.border}`,
-        borderRadius: "7px",
-        background: selectedCategoryTheme?.light,
-        color: selectedCategoryTheme?.primary,
-        fontSize: "12px",
-        fontWeight: 700,
-        cursor: "pointer",
+        setHotelPropertySaveMessage(""); setHotelPropertySaveError(""); setHotelFormData({});
+        setSavedHotelProperty(null); setIsEditingHotelProperty(false); setHotelRoomCategories([]);
+        setExpandedHotelRoomCategoryId(null); setHotelMasterPage("registration");
       }}
+      onMouseEnter={(e) => { e.currentTarget.style.textDecoration = "underline"; e.currentTarget.style.textDecorationColor = "#65D6C0"; }}
+      onMouseLeave={(e) => { e.currentTarget.style.textDecoration = "none"; }}
+      onFocus={(e) => { e.currentTarget.style.textDecoration = "underline"; e.currentTarget.style.textDecorationColor = "#65D6C0"; e.currentTarget.style.outline = "2px solid rgba(101,214,192,.65)"; e.currentTarget.style.outlineOffset = "4px"; }}
+      onBlur={(e) => { e.currentTarget.style.textDecoration = "none"; e.currentTarget.style.outline = "none"; }}
+      style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7, padding: "6px 1px", minHeight: 34, border: "none", borderRadius: 0, background: "transparent", color: "#FFFFFF", fontSize: 11, fontWeight: 850, letterSpacing: ".1px", cursor: "pointer", whiteSpace: "nowrap", textDecoration: "none", textDecorationColor: "#65D6C0", textUnderlineOffset: "6px", textDecorationThickness: "2px", transition: "color 160ms ease" }}
     >
-      ← Back to Categories
+      <span aria-hidden="true" style={{ color: "#65D6C0", fontSize: 19, lineHeight: 1, fontWeight: 500 }}>＋</span>
+      <span>Add New Property</span>
+    </button>
+    <span aria-hidden="true" style={{ width: 1, height: 27, flex: "0 0 1px", background: "rgba(255,255,255,.34)" }}/>
+    <button
+      type="button"
+      onClick={() => { setSelectedAccommodationCategory(null); setHotelMasterPage("categories"); }}
+      onMouseEnter={(e) => { e.currentTarget.style.textDecoration = "underline"; e.currentTarget.style.textDecorationColor = "#E8B3B8"; }}
+      onMouseLeave={(e) => { e.currentTarget.style.textDecoration = "none"; }}
+      onFocus={(e) => { e.currentTarget.style.textDecoration = "underline"; e.currentTarget.style.textDecorationColor = "#E8B3B8"; e.currentTarget.style.outline = "2px solid rgba(232,179,184,.65)"; e.currentTarget.style.outlineOffset = "4px"; }}
+      onBlur={(e) => { e.currentTarget.style.textDecoration = "none"; e.currentTarget.style.outline = "none"; }}
+      style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7, padding: "6px 1px", minHeight: 34, border: "none", borderRadius: 0, background: "transparent", color: "#E3EAF2", fontSize: 11, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap", textDecoration: "none", textDecorationColor: "#E8B3B8", textUnderlineOffset: "6px", textDecorationThickness: "2px", transition: "color 160ms ease" }}
+    >
+      <span aria-hidden="true" style={{ color: "#E8B3B8", fontSize: 18, lineHeight: 1 }}>←</span>
+      <span>Back to Categories</span>
     </button>
   </div>
 </div>
@@ -3198,7 +3467,7 @@ marginBottom: "7px",
         </span>
         <div>
           <div style={{ color: "#17324D", fontSize: "12px", fontWeight: 850 }}>
-            PROPERTY DIRECTORY
+            PROPERTY PORTFOLIO
           </div>
           <div
             style={{
@@ -3241,19 +3510,19 @@ marginBottom: "7px",
 }}
              />
 
-            <select
+            <OrbitzSelect
               value={propertyStateFilter}
-              onChange={(e) => setPropertyStateFilter(e.target.value)}
+              onChange={(e) => { setPropertyStateFilter(e.target.value); setPropertyDomesticCityFilter(""); }}
               aria-label="Filter by State or UT"
               style={{
   height: "36px",
   width: "125px",
   padding: "0 9px",
-  border: "1px solid #C5D5E6",
+  border: `1px solid ${selectedCategoryTheme?.border || "#C5D5E6"}`,
   borderRadius: "6px",
   outline: "none",
-  background: "#F0F6FC",
-  color: "#173B70",
+  background: `linear-gradient(135deg, ${selectedCategoryTheme?.light || "#F0F6FC"} 0%, #FFFFFF 100%)`,
+  color: "#47627F",
   fontSize: "11px",
   fontWeight: 750,
   cursor: "pointer",
@@ -3268,7 +3537,7 @@ marginBottom: "7px",
               )].sort().map((state) => (
                 <option key={state} value={state}>{state}</option>
               ))}
-            </select>
+            </OrbitzSelect>
 
 
             <div
@@ -3284,7 +3553,7 @@ marginBottom: "7px",
 />
 
 
-            <select
+            <OrbitzSelect
               value={propertyDomesticCityFilter}
               onChange={(e) => setPropertyDomesticCityFilter(e.target.value)}
               aria-label="Filter by Domestic City"
@@ -3292,11 +3561,11 @@ marginBottom: "7px",
   height: "36px",
   width: "125px",
   padding: "0 9px",
-  border: "1px solid #C5D5E6",
+  border: `1px solid ${selectedCategoryTheme?.border || "#C5D5E6"}`,
   borderRadius: "6px",
   outline: "none",
-  background: "#F0F6FC",
-  color: "#173B70",
+  background: `linear-gradient(135deg, ${selectedCategoryTheme?.light || "#F0F6FC"} 0%, #FFFFFF 100%)`,
+  color: "#47627F",
   fontSize: "11px",
   fontWeight: 750,
   cursor: "pointer",
@@ -3305,13 +3574,13 @@ marginBottom: "7px",
               <option value="">All Cities</option>
               {[...new Set(
                 hotelPropertyRecords
-                  .filter((p) => p.propertyScope === "domestic")
-                  .map((p) => p.city)
+                  .filter((p) => p.propertyScope === "domestic" && (!propertyStateFilter || String(p.stateProvince || "").trim().toLowerCase() === propertyStateFilter.trim().toLowerCase()))
+                  .map((p) => String(p.city || "").trim())
                   .filter(Boolean)
               )].sort().map((city) => (
                 <option key={city} value={city}>{city}</option>
               ))}
-            </select>
+            </OrbitzSelect>
           </>
         )}
 
@@ -3330,7 +3599,7 @@ marginBottom: "7px",
 }}
             />
 
-            <select
+            <OrbitzSelect
               value={propertyCountryFilter}
               onChange={(e) => setPropertyCountryFilter(e.target.value)}
               aria-label="Filter by Country"
@@ -3338,11 +3607,11 @@ marginBottom: "7px",
   height: "36px",
   width: "125px",
   padding: "0 9px",
-  border: "1px solid #C5D5E6",
+  border: `1px solid ${selectedCategoryTheme?.border || "#C5D5E6"}`,
   borderRadius: "6px",
   outline: "none",
-  background: "#F0F6FC",
-  color: "#173B70",
+  background: `linear-gradient(135deg, ${selectedCategoryTheme?.light || "#F0F6FC"} 0%, #FFFFFF 100%)`,
+  color: "#47627F",
   fontSize: "11px",
   fontWeight: 750,
   cursor: "pointer",
@@ -3357,7 +3626,7 @@ marginBottom: "7px",
               )].sort().map((country) => (
                 <option key={country} value={country}>{country}</option>
               ))}
-            </select>
+            </OrbitzSelect>
 
 
             <div
@@ -3374,7 +3643,7 @@ marginBottom: "7px",
 
 
 
-            <select
+            <OrbitzSelect
               value={propertyInternationalCityFilter}
               onChange={(e) => setPropertyInternationalCityFilter(e.target.value)}
               aria-label="Filter by International City"
@@ -3382,11 +3651,11 @@ marginBottom: "7px",
   height: "36px",
   width: "125px",
   padding: "0 9px",
-  border: "1px solid #C5D5E6",
+  border: `1px solid ${selectedCategoryTheme?.border || "#C5D5E6"}`,
   borderRadius: "6px",
   outline: "none",
-  background: "#F0F6FC",
-  color: "#173B70",
+  background: `linear-gradient(135deg, ${selectedCategoryTheme?.light || "#F0F6FC"} 0%, #FFFFFF 100%)`,
+  color: "#47627F",
   fontSize: "11px",
   fontWeight: 750,
   cursor: "pointer",
@@ -3401,7 +3670,18 @@ marginBottom: "7px",
               )].sort().map((city) => (
                 <option key={city} value={city}>{city}</option>
               ))}
-            </select>
+            </OrbitzSelect>
+          </>
+        )}
+
+        {classificationFilterField && (
+          <>
+            <div style={{ width: "2px", minWidth: "2px", height: "30px", flexShrink: 0, background: "linear-gradient(180deg, #DCE8F3 0%, #9FB7D0 50%, #DCE8F3 100%)", borderRadius: "2px", margin: "0 2px" }} />
+            <OrbitzSelect value={propertyClassificationFilter} onChange={(e) => setPropertyClassificationFilter(e.target.value)} aria-label={`Filter by ${classificationFilterLabel}`} style={{ height: "36px", minWidth: "158px", maxWidth: "220px", padding: "0 9px", border: `1px solid ${selectedCategoryTheme?.border || "#C5D5E6"}`, borderRadius: "6px", outline: "none", background: `linear-gradient(135deg, ${selectedCategoryTheme?.light || "#F0F6FC"} 0%, #FFFFFF 100%)`, color: "#47627F", fontSize: "11px", fontWeight: 750, cursor: "pointer" }}>
+              <option value="all">All {classificationFilterLabel}s</option>
+              {classificationFilterOptions.map((value) => <option key={value} value={value}>{value}</option>)}
+              <option value="__no_classification__">No {classificationFilterLabel} (not entered)</option>
+            </OrbitzSelect>
           </>
         )}
 
@@ -3429,16 +3709,16 @@ marginBottom: "7px",
   height: "36px",
   boxSizing: "border-box",
   padding: "0 12px",
-  border: "1px solid #B8CBE0",
+  border: `1px solid ${selectedCategoryTheme?.border || "#B8CBE0"}`,
   borderRadius: "6px",
   outline: "none",
-  background: "#FFFFFF",
-  color: "#173B70",
+  background: `linear-gradient(135deg, ${selectedCategoryTheme?.light || "#F7FAFD"} 0%, #FFFFFF 100%)`,
+  color: "#47627F",
   fontSize: "11px",
   fontWeight: 600,
 }}
         />
-        <select
+        <OrbitzSelect
           value={propertyListStatus}
           onChange={(e) => setPropertyListStatus(e.target.value)}
           aria-label="Filter properties by status"
@@ -3447,8 +3727,8 @@ marginBottom: "7px",
             padding: "0 10px",
             border: `1px solid ${selectedCategoryTheme?.border || "#CBD5E1"}`,
             borderRadius: "6px",
-            background: "#FFFFFF",
-            color: "#475569",
+            background: `linear-gradient(135deg, ${selectedCategoryTheme?.light || "#F7FAFD"} 0%, #FFFFFF 100%)`,
+            color: "#47627F",
             fontSize: "11px",
             fontWeight: 650,
           }}
@@ -3456,394 +3736,107 @@ marginBottom: "7px",
           <option value="all">All Status</option>
           <option value="Active">Active</option>
           <option value="Inactive">Inactive</option>
-        </select>
+        </OrbitzSelect>
       </div>
     </div>
 
-    {/* PREMIUM PROPERTY TABLE — DATA CONNECTION WILL BE ADDED WITH FIRESTORE */}
-    <div
-      style={{
-        width: "100%",
-        overflowX: "auto",
-        border: `1px solid ${selectedCategoryTheme?.border || "#D7E1EA"}`,
-        borderRadius: "9px",
-        background: "#FFFFFF",
-        boxShadow: "0 2px 8px rgba(15,23,42,0.035)",
-      }}
-    >
-      <table
-        style={{
-          width: "100%",
-          minWidth: hotelMasterView === "all-hotels" ? "1320px" : "1050px",
-          borderCollapse: "separate",
-          borderSpacing: 0,
-          textAlign: "left",
-        }}
-      >
-        <thead>
-          <tr
-            style={{
-              background: `linear-gradient(110deg, ${selectedCategoryTheme?.primary || "#0D9488"} 0%, ${selectedCategoryTheme?.secondary || selectedCategoryTheme?.primary || "#0D9488"} 100%)`,
-            }}
-          >
-            {[
-              "PROPERTY ID",
-              "PROPERTY NAME",
-              ...(hotelMasterView === "international-hotels"
-                ? ["COUNTRY", "CITY"]
-                : hotelMasterView === "all-hotels"
-                ? ["STATE / UT", "DOMESTIC CITY", "COUNTRY", "INTERNATIONAL CITY"]
-                : ["STATE / UT", "CITY"]),
-              "CATEGORY",
-              "ROOM / UNIT TYPES",
-              "STATUS",
-              "ACTIONS",
-            ].map((heading) => (
-              <th
-                key={heading}
-                style={{
-                  padding: "11px 10px",
-                  color: "#FFFFFF",
-                  fontSize: "10px",
-                  fontWeight: 850,
-                  letterSpacing: "0.45px",
-                  whiteSpace: "nowrap",
-                  borderRight: "1px solid rgba(255,255,255,0.18)",
-                }}
-              >
-                {heading}
-              </th>
-            ))}
-          </tr>
-        </thead>
-
-        <tbody>
-  {isLoadingHotelProperties ? (
-    <tr>
-      <td
-        colSpan={hotelMasterView === "all-hotels" ? 10 : 8}
-        style={{
-          padding: "30px 16px",
-          textAlign: "center",
-          color: "#64748B",
-          fontSize: "12px",
-        }}
-      >
-        Loading property records...
-      </td>
-    </tr>
-  ) : hotelPropertyLoadError ? (
-    <tr>
-      <td
-        colSpan={hotelMasterView === "all-hotels" ? 10 : 8}
-        style={{
-          padding: "30px 16px",
-          textAlign: "center",
-          color: "#B91C1C",
-          fontSize: "12px",
-        }}
-      >
-        {hotelPropertyLoadError}
-      </td>
-    </tr>
-  ) : filteredHotelProperties.length === 0 ? (
-    <tr>
-      <td
-        colSpan={hotelMasterView === "all-hotels" ? 10 : 8}
-        style={{
-          padding: "34px 16px",
-          textAlign: "center",
-          background: selectedCategoryTheme?.light || "#F7FAFC",
-          borderBottom: "1px solid #E8EEF4",
-        }}
-      >
-        <div
-          style={{
-            width: "42px",
-            height: "42px",
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            borderRadius: "50%",
-            background: "#FFFFFF",
-            border: `1px solid ${selectedCategoryTheme?.border || "#DCE5ED"}`,
-            color: selectedCategoryTheme?.primary || "#0D9488",
-            fontSize: "20px",
-            marginBottom: "9px",
-          }}
-        >
-          ▤
-        </div>
-        <div style={{ color: "#334155", fontSize: "12px", fontWeight: 800 }}>
-          No properties found
-        </div>
-        <div style={{ color: "#94A3B8", fontSize: "11px", marginTop: "5px" }}>
-          Add a new {selectedAccommodationCategory.label.toLowerCase()} or adjust your search and filters.
-        </div>
-      </td>
-    </tr>
-  ) : (
-    filteredHotelProperties.map((property, index) => {
-     const roomUnitTypes = [
-  ...new Set(
-    (property.roomCategories || [])
-      .flatMap((room) => {
-        const typeFields = [
-          ["roomCategory", "customRoomCategory"],
-          ["accommodationType", "customAccommodationType"],
-          ["unitName", null],
-          ["villaType", "customVillaType"],
-          ["roomType", "customRoomType"],
-          ["tentType", "customTentType"],
-          ["lodgeUnitType", "customLodgeUnitType"],
-          ["dormitoryType", "customDormitoryType"],
-          ["apartmentType", "customApartmentType"],
-        ];
-
-        const values = typeFields
-          .map(([field, customField]) => {
-            const value = room[field];
-
-            if (value === "Other" && customField && room[customField]) {
-              return room[customField];
-            }
-
-            return value && value !== "Other" ? value : "";
-          })
-          .filter(Boolean);
-
-       
-
-        return values;
-      })
-      .map((value) => String(value).trim())
-      .filter(Boolean)
-  ),
-];
-
-      const isDomestic = property.propertyScope === "domestic";
-
-      return (
-        <tr
-          key={property.id || property.propertyId}
-          style={{
-            background: index % 2 === 0 ? "#FFFFFF" : "#F8FAFC",
-          }}
-        >
-          <td style={propertyTableCellStyle}>
-            {property.propertyId || "—"}
-          </td>
-
-          <td style={propertyTableCellStyle}>
-            <div style={{ color: "#17324D", fontWeight: 800 }}>
-              {property.propertyName || property.displayName || "—"}
-            </div>
-          </td>
-
-          {hotelMasterView === "international-hotels" ? (
-            <>
-              <td style={propertyTableCellStyle}>
-                {property.country || "—"}
-              </td>
-              <td style={propertyTableCellStyle}>
-                {property.city || "—"}
-              </td>
-            </>
-          ) : hotelMasterView === "all-hotels" ? (
-            <>
-              <td style={propertyTableCellStyle}>
-                {isDomestic ? property.stateProvince || "—" : "—"}
-              </td>
-              <td style={propertyTableCellStyle}>
-                {isDomestic ? property.city || "—" : "—"}
-              </td>
-              <td style={propertyTableCellStyle}>
-                {!isDomestic ? property.country || "—" : "—"}
-              </td>
-              <td style={propertyTableCellStyle}>
-                {!isDomestic ? property.city || "—" : "—"}
-              </td>
-            </>
-          ) : (
-            <>
-              <td style={propertyTableCellStyle}>
-                {property.stateProvince || "—"}
-              </td>
-              <td style={propertyTableCellStyle}>
-                {property.city || "—"}
-              </td>
-            </>
-          )}
-
-          <td style={propertyTableCellStyle}>
-  {(() => {
-    const classificationField = selectedCategoryFormConfig?.classification;
-
-    if (!classificationField) return "—";
-
-    const classificationValue = property[classificationField.name];
-
-    if (
-      classificationValue === "Other" &&
-      property[`${classificationField.name}Custom`]
-    ) {
-      return property[`${classificationField.name}Custom`];
-    }
-
-    return classificationValue || "—";
-  })()}
-</td>
-
-          <td style={propertyTableCellStyle}>
-  {roomUnitTypes.length > 0 ? (
-    <div
-      style={{
-        display: "flex",
-        flexWrap: "wrap",
-        alignItems: "center",
-        gap: "4px",
-        minWidth: "130px",
-        maxWidth: "240px",
-      }}
-    >
-      {roomUnitTypes.slice(0, 2).map((type, typeIndex) => (
-        <span
-          key={`${type}-${typeIndex}`}
-          style={{
-            padding: "3px 7px",
-            borderRadius: "5px",
-            background: selectedCategoryTheme?.light || "#EEF4FB",
-            border: `1px solid ${selectedCategoryTheme?.border || "#DCE5ED"}`,
-            color: "#334155",
-            fontSize: "10px",
-            fontWeight: 700,
-            whiteSpace: "normal",
-          }}
-        >
-          {type}
-        </span>
-      ))}
-
-      {roomUnitTypes.length > 2 && (
-        <span
-          style={{
-            color: selectedCategoryTheme?.primary || "#173B70",
-            fontSize: "10px",
-            fontWeight: 800,
-            whiteSpace: "nowrap",
-          }}
-        >
-          + {roomUnitTypes.length - 2} more
-        </span>
-      )}
-    </div>
-  ) : (
-    "—"
-  )}
-</td>
-
-          <td style={propertyTableCellStyle}>
-            <span
-              style={{
-                display: "inline-block",
-                padding: "4px 8px",
-                borderRadius: "20px",
-                background:
-                  String(property.status || "Active").toLowerCase() === "active"
-                    ? "#DCFCE7"
-                    : "#F1F5F9",
-                color:
-                  String(property.status || "Active").toLowerCase() === "active"
-                    ? "#166534"
-                    : "#64748B",
-                fontSize: "10px",
-                fontWeight: 800,
-              }}
-            >
-              {property.status || "Active"}
+    {/* PROPERTY LISTINGS — CATEGORY-ADAPTIVE RESULTS TOOLBAR */}
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10, margin: "10px 0 12px" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+        <span style={{ width: 36, height: 36, display: "grid", placeItems: "center", borderRadius: 10, background: selectedCategoryTheme?.light || "#E8F5F5", color: selectedCategoryTheme?.primary || "#087E8B", border: `1px solid ${selectedCategoryTheme?.border || "#D5E5EA"}`, fontSize: 18, flexShrink: 0 }}>✦</span>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ color: selectedCategoryTheme?.primary || "#087E8B", fontSize: 15, fontWeight: 900, letterSpacing: ".45px" }}>PROPERTY LISTINGS</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap", marginTop: 4 }}>
+            <span style={{ color: selectedCategoryTheme?.primary || "#173B70", background: selectedCategoryTheme?.light || "#E8F5F5", border: `1px solid ${selectedCategoryTheme?.border || "#D5E5EA"}`, borderRadius: 6, padding: "4px 8px", fontSize: 12, lineHeight: 1.25, fontWeight: 850, letterSpacing: ".05px" }}>
+              Showing {sortedHotelProperties.length === 0 ? 0 : (propertyCardPage - 1) * propertyCardPageSize + 1}–{Math.min(propertyCardPage * propertyCardPageSize, sortedHotelProperties.length)} of {sortedHotelProperties.length} matching properties
             </span>
-          </td>
-
-          <td
-            style={{
-              ...propertyTableCellStyle,
-              textAlign: "center",
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => {
-  console.log("HOTEL PROPERTY PHOTO DATA:", property.photos);
-  console.log("ROOM CATEGORY PHOTO DATA:", property.roomCategories);
-  setSelectedHotelProperty(property);
-  setHotelMasterPage("details-preview");
-}}
-              style={{
-                padding: "7px 12px",
-                border: `1px solid ${selectedCategoryTheme?.border || "#CBD5E1"}`,
-                borderRadius: "6px",
-                background: selectedCategoryTheme?.light || "#F4F8FB",
-                color: selectedCategoryTheme?.primary || "#173B70",
-                fontSize: "10px",
-                fontWeight: 850,
-                cursor: "pointer",
-                whiteSpace: "nowrap",
-              }}
-            >
-              View
-            </button>
-
-                        {isAdmin && (
-              <button
-                type="button"
-                onClick={() => handleDeleteHotelProperty(property)}
-                style={{
-                  marginLeft: "6px",
-                  padding: "7px 12px",
-                  border: "1px solid #FECACA",
-                  borderRadius: "6px",
-                  background: "#FEF2F2",
-                  color: "#B91C1C",
-                  fontSize: "10px",
-                  fontWeight: 850,
-                  cursor: "pointer",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                Delete
-              </button>
-            )}
-
-          </td>
-        </tr>
-      );
-    })
-  )}
-</tbody>
-
-      </table>
+            <span style={{ color: "#47627F", fontSize: 10, fontWeight: 650 }}>
+              {hotelMasterView === "all-hotels" ? "Domestic & International" : hotelMasterView === "international-hotels" ? "International" : "Domestic"}
+            </span>
+          </div>
+        </div>
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
+        <label style={{ color: "#47627F", fontSize: 11, fontWeight: 700 }}>Sort</label>
+        <OrbitzSelect value={propertyCardSort} onChange={(e) => { setPropertyCardSort(e.target.value); setPropertyCardPage(1); }} style={{ height: 34, border: `1px solid ${selectedCategoryTheme?.border || "#CBD5E1"}`, borderRadius: 8, padding: "0 9px", background: selectedCategoryTheme?.light || "#fff", color: "#47627F", fontSize: 11, fontWeight: 650 }}>
+          <option value="name-asc">Name: A–Z</option><option value="name-desc">Name: Z–A</option><option value="id-asc">Property ID: A–Z</option><option value="id-desc">Property ID: Z–A</option><option value="city-asc">City: A–Z</option><option value="city-desc">City: Z–A</option><option value="status-asc">Status: A–Z</option><option value="status-desc">Status: Z–A</option>
+        </OrbitzSelect>
+        <OrbitzSelect value={propertyCardAutoPageSize ? "auto" : String(propertyCardPageSize)} onChange={(e) => { if (e.target.value === "auto") { setPropertyCardAutoPageSize(true); } else { setPropertyCardAutoPageSize(false); setPropertyCardPageSize(Number(e.target.value)); } setPropertyCardPage(1); }} style={{ height: 34, border: `1px solid ${selectedCategoryTheme?.border || "#CBD5E1"}`, borderRadius: 8, padding: "0 9px", background: selectedCategoryTheme?.light || "#fff", color: "#47627F", fontSize: 11, fontWeight: 650 }} aria-label="Properties per page"><option value="auto">Auto · Responsive</option><option value={4}>4 / page</option><option value={6}>6 / page</option><option value={9}>9 / page</option><option value={12}>12 / page</option><option value={18}>18 / page</option></OrbitzSelect>
+      </div>
     </div>
-    <div
-      style={{
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-        gap: "8px",
-        flexWrap: "wrap",
-        padding: "8px 3px 1px",
-        color: "#94A3B8",
-        fontSize: "10px",
-      }}
-    >
-      <span>
-  Showing {filteredHotelProperties.length} properties
-</span>
-<span>
-  {filteredHotelProperties.length > 0
-    ? "Select View to see the complete property details."
-    : "Property records matching your selected filters will appear here."}
-</span>
-    </div>
+
+    {isLoadingHotelProperties ? <div style={{ padding: 48, textAlign: "center", color: "#64748B" }}>Loading property portfolio…</div> : hotelPropertyLoadError ? <div style={{ padding: 32, textAlign: "center", color: "#B91C1C", background: "#FEF2F2", borderRadius: 12 }}>{hotelPropertyLoadError}</div> : filteredHotelProperties.length === 0 ? <div style={{ padding: 48, textAlign: "center", background: selectedCategoryTheme?.light || "#F5F9FC", border: `1px dashed ${selectedCategoryTheme?.border || "#CBD5E1"}`, borderRadius: 14 }}><div style={{ fontSize: 30, marginBottom: 8 }}>⌂</div><div style={{ color: "#334155", fontWeight: 800, fontSize: 14 }}>No properties found</div><div style={{ color: "#718096", fontSize: 12, marginTop: 5 }}>Try adjusting your search or filters, or add a new property.</div></div> : <>
+      <div ref={propertyCardGridRef} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 285px), 1fr))", gap: 14, alignItems: "stretch" }}>
+        {paginatedHotelProperties.map((property) => {
+          const propertyKey = property.id || property.propertyId;
+          const isActive = String(property.status || "Active").toLowerCase() === "active";
+          const isDomestic = property.propertyScope === "domestic";
+          const classificationField = selectedCategoryFormConfig?.classification;
+          let classification = classificationField ? property[classificationField.name] : "";
+          if (classification === "Other" && classificationField && property[`${classificationField.name}Custom`]) classification = property[`${classificationField.name}Custom`];
+          const unitTypes = [...new Set((property.roomCategories || []).flatMap((room) => [room.roomCategory, room.customRoomCategory, room.accommodationType, room.customAccommodationType, room.unitName, room.villaType, room.customVillaType, room.roomType, room.customRoomType, room.tentType, room.customTentType, room.lodgeUnitType, room.customLodgeUnitType, room.dormitoryType, room.customDormitoryType, room.apartmentType, room.customApartmentType].filter(Boolean).filter((value) => value !== "Other").map((value) => String(value).trim())).filter(Boolean))];
+          const isRoomCategoriesExpanded = !!expandedRoomCategories[propertyKey];
+          const isAmenitiesExpanded = !!expandedPropertyAmenities[propertyKey];
+          const savedAmenities = Array.isArray(property.amenities) ? property.amenities.filter(Boolean) : [];
+          const visibleRoomTypes = isRoomCategoriesExpanded ? unitTypes : unitTypes.slice(0, 3);
+          const visibleAmenities = isAmenitiesExpanded ? savedAmenities : savedAmenities.slice(0, 4);
+          const photoUrl = propertyCardImageUrls[propertyKey];
+          const categoryId = String(property.categoryId || selectedAccommodationCategory?.id || "").toLowerCase();
+          const art = categoryId.includes("resort") ? "🏝️" : categoryId.includes("home") ? "🏡" : categoryId.includes("villa") ? "🏘️" : categoryId.includes("safari-camp") ? "⛺" : categoryId.includes("safari-lodge") ? "🌲" : categoryId.includes("guest") ? "🛎️" : categoryId.includes("apartment") ? "🏢" : categoryId.includes("boutique") ? "🏛️" : categoryId.includes("hostel") ? "🛏️" : categoryId.includes("other") ? "🏨" : "🏨";
+          const ratingMatch = String(classification || "").match(/([1-5])\s*[- ]?\s*star/i);
+          const ratingCount = ratingMatch ? Number(ratingMatch[1]) : 0;
+          return <React.Fragment key={propertyKey}><article style={{ minWidth: 0, overflow: "hidden", background: "#FFFFFF", border: "1px solid #DCE4EB", borderBottom: "2px solid #C8D4DF", borderRadius: 15, boxShadow: "0 2px 8px rgba(15,45,70,0.035)", transition: "transform .18s ease, box-shadow .18s ease", display: "flex", flexDirection: "column" }}>
+            <div style={{ height: 158, position: "relative", overflow: "hidden", background: `linear-gradient(135deg, ${selectedCategoryTheme?.light || "#E4F3F2"}, #EAF0F7)` }}>
+              <div aria-label={`${selectedAccommodationCategory?.label || "Accommodation"} illustrated fallback`} style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", overflow: "hidden", background: `radial-gradient(circle at 78% 20%, #FFFFFFB8 0 9%, transparent 10%), linear-gradient(135deg, ${selectedCategoryTheme?.light || "#DDF3F0"}, #EAF0F7)` }}><div style={{ position: "absolute", width: 210, height: 210, borderRadius: "50%", background: "rgba(255,255,255,.48)", right: -45, top: -95 }} /><div style={{ position: "absolute", left: -20, right: -20, bottom: -40, height: 95, borderRadius: "50%", background: "rgba(38,126,139,.10)" }}/><svg viewBox="0 0 420 180" role="img" aria-label={`${selectedAccommodationCategory?.label || "Accommodation"} illustration`} style={{ position: "relative", zIndex: 1, width: "82%", height: "88%", maxHeight: 145, filter: "drop-shadow(0 8px 8px rgba(26,65,85,.13))" }}><path d="M45 145 Q210 125 375 145" fill="none" stroke={selectedCategoryTheme?.primary || "#287F88"} strokeOpacity=".22" strokeWidth="3"/><path d="M112 142V76L210 28L308 76V142Z" fill="#FFFFFF" stroke={selectedCategoryTheme?.primary || "#287F88"} strokeWidth="3" strokeLinejoin="round"/><path d="M92 78L210 18L328 78" fill="none" stroke={selectedCategoryTheme?.primary || "#287F88"} strokeWidth="10" strokeLinecap="round" strokeLinejoin="round"/><path d="M185 142V98Q210 75 235 98V142" fill={selectedCategoryTheme?.light || "#DDF3F0"} stroke={selectedCategoryTheme?.primary || "#287F88"} strokeWidth="3"/><g fill={selectedCategoryTheme?.primary || "#287F88"} opacity=".82"><rect x="135" y="88" width="27" height="25" rx="4"/><rect x="258" y="88" width="27" height="25" rx="4"/></g><g fill="#FFFFFF" opacity=".9"><path d="M141 100h15M264 100h15" stroke="#FFFFFF" strokeWidth="2"/></g><path d="M72 142V105M62 142Q72 112 82 142M348 142V105M338 142Q348 112 358 142" stroke={selectedCategoryTheme?.primary || "#287F88"} strokeWidth="5" strokeLinecap="round" fill="none" opacity=".55"/></svg><div style={{ position: "absolute", left: 14, bottom: 10, color: selectedCategoryTheme?.primary || "#087E8B", fontSize: 9, fontWeight: 850, letterSpacing: 1.2, textTransform: "uppercase" }}>{selectedAccommodationCategory?.label || "Accommodation"}</div></div>{photoUrl && <img src={photoUrl} alt={property.propertyName || "Property"} onClick={() => setPropertyCardImagePreview({ url: photoUrl, title: property.propertyName || "Property photograph" })} title="Click to view photograph" role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPropertyCardImagePreview({ url: photoUrl, title: property.propertyName || "Property photograph" }); } }} onError={(e) => { e.currentTarget.style.display = "none"; }} onMouseEnter={(e) => { if (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches) e.currentTarget.style.transform = "scale(1.055)"; }} onMouseLeave={(e) => { e.currentTarget.style.transform = "scale(1)"; }} style={{ position: "absolute", inset: 0, zIndex: 2, width: "100%", height: "100%", objectFit: "cover", display: "block", cursor: "zoom-in", transform: "scale(1)", transition: "transform 280ms ease", willChange: "transform" }} />}
+              {!photoUrl && <div aria-label={`${selectedAccommodationCategory?.label || "Accommodation"} image unavailable`} style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", color: selectedCategoryTheme?.primary || "#287F88", background: selectedCategoryTheme?.light || "#EAF0F7", fontSize: 11, fontWeight: 750 }}>Property image unavailable</div>}
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0, overflow: "hidden" }}>
+            <div style={{ padding: "10px 14px 12px", display: "flex", flexDirection: "column", flex: 1 }}>
+              <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 7, minWidth: 0 }}>
+                <div style={{ flex: "1 1 auto", minWidth: 0, color: "#17324D", fontSize: 15, fontWeight: 900, lineHeight: 1.35, letterSpacing: ".1px", overflowWrap: "anywhere" }}>{property.propertyName || property.displayName || "Unnamed Property"}</div>
+                <span style={{ flex: "0 0 auto", whiteSpace: "nowrap", padding: "3px 7px", borderRadius: 20, background: isActive ? "#E2F8EC" : "#F1F5F9", color: isActive ? "#167347" : "#64748B", border: `1px solid ${isActive ? "#B9E8CB" : "#DCE3EA"}`, fontSize: 9, lineHeight: 1.2, fontWeight: 850 }}>{property.status || "Active"}</span>
+              </div>
+              {(property.propertyId || propertyKey) && <div style={{ display: "flex", alignItems: "center", gap: 4, color: "#60758A", fontSize: 10, fontWeight: 700, marginTop: 3 }}><PropertyDetailIcon name="hash" size="11px" color="#7890A8"/>{property.propertyId || propertyKey}</div>}
+              {[property.city, isDomestic ? property.stateProvince : property.country].filter(Boolean).length > 0 && <div style={{ display: "flex", alignItems: "center", gap: 8, color: "#294B68", fontSize: 12, fontWeight: 750, marginTop: 9, padding: "7px 9px", borderRadius: 8, background: selectedCategoryTheme?.light || "#F0F7FA", border: `1px solid ${selectedCategoryTheme?.border || "#D8E7EF"}` }}><PropertyDetailIcon name="map-pin" size="15px" color={selectedCategoryTheme?.primary || "#087E8B"}/><span>{[property.city, isDomestic ? property.stateProvince : property.country].filter(Boolean).join(", ")}</span></div>}
+              {(classification || (classificationField && selectedAccommodationCategory?.id === "HOTEL")) && <div style={{ marginTop: 10, paddingTop: 9, borderTop: "1px solid #E5EDF3" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, color: "#A87516", fontSize: 11, fontWeight: 900, textTransform: "uppercase", letterSpacing: .65 }}>
+                  <PropertyDetailIcon name={selectedAccommodationCategory?.id === "HOTEL" ? "star" : "tag"} size="13px" color="#D99A22"/>
+                  {selectedAccommodationCategory?.id === "HOTEL" ? "STAR CATEGORY" : (classificationField?.label || "PROPERTY TYPE").toUpperCase()}
+                </div>
+                {ratingCount > 0 ? <div style={{ display: "flex", alignItems: "center", gap: 2, marginTop: 5 }} aria-label={`${ratingCount} out of 5 stars`}>{[1,2,3,4,5].map((star) => <PropertyDetailIcon key={star} name="star" size="15px" color={star <= ratingCount ? "#D99A22" : "#CBD5E1"} fill={star <= ratingCount ? "#D99A22" : "none"}/>)}</div> : classification ? <div style={{ color: "#60758A", fontSize: 10, fontWeight: 750, marginTop: 5 }}>{classification}</div> : null}
+              </div>}
+              {unitTypes.length > 0 && <div style={{ marginTop: 9 }}>
+                <div style={{ color: "#426887", fontSize: 11, fontWeight: 900, textTransform: "uppercase", letterSpacing: .65, marginBottom: 6, display: "flex", alignItems: "center", gap: 6 }}><PropertyDetailIcon name="bed-double" size="14px" color="#477BA5"/>{selectedAccommodationCategory?.id === "HOTEL" ? "ROOM CATEGORIES" : "UNIT CATEGORIES"}{unitTypes.length > 1 ? ` · ${unitTypes.length} TYPES` : ""}</div>
+                <div style={{ display: "block", color: "#344B60", fontSize: 10.5, fontWeight: 650, lineHeight: 1.75, overflowWrap: "anywhere" }}>{visibleRoomTypes.map((type, i) => <React.Fragment key={`${type}-${i}`}><span>{type}</span>{i < visibleRoomTypes.length - 1 && <span style={{ color: "#A0ACB8", fontWeight: 700, whiteSpace: "nowrap" }}> · </span>}</React.Fragment>)}{unitTypes.length > 3 && (isRoomCategoriesExpanded ? <button type="button" onClick={() => setExpandedRoomCategories((current) => ({ ...current, [propertyKey]: false }))} style={{ border: "none", background: "transparent", padding: "0 0 0 6px", color: "#477BA5", fontSize: 9.5, fontWeight: 800, cursor: "pointer", textDecoration: "underline", textUnderlineOffset: 2 }} onMouseEnter={(e) => { e.currentTarget.style.textDecoration = "underline"; }} onMouseLeave={(e) => { e.currentTarget.style.textDecoration = "underline"; }}>Show less</button> : <button type="button" onClick={() => setExpandedRoomCategories((current) => ({ ...current, [propertyKey]: true }))} style={{ border: "none", background: "transparent", padding: "0 0 0 6px", color: "#477BA5", fontSize: 9.5, fontWeight: 800, cursor: "pointer", textDecoration: "none", textUnderlineOffset: 2 }} onMouseEnter={(e) => { e.currentTarget.style.textDecoration = "underline"; }} onMouseLeave={(e) => { e.currentTarget.style.textDecoration = "none"; }}>+{unitTypes.length - 3} more</button>)}</div>
+              </div>}
+              {Array.isArray(property.amenities) && property.amenities.filter(Boolean).length > 0 && <div style={{ marginTop: 9 }}>
+                <div style={{ color: "#267E70", fontSize: 11, fontWeight: 900, textTransform: "uppercase", letterSpacing: .65, marginBottom: 7, display: "flex", alignItems: "center", gap: 6 }}><PropertyDetailIcon name="sparkles" size="14px" color="#299B83"/>KEY AMENITIES</div>
+                <div style={{ display: "flex", flexWrap: "wrap", columnGap: 13, rowGap: 8 }}>
+                  {visibleAmenities.map((amenity, i) => <span key={`${amenity}-${i}`} style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#344B60", fontSize: 10, fontWeight: 650, lineHeight: 1.35 }}><PropertyDetailIcon name={getPropertyAmenityIcon(amenity)} size="13px" color="#299B83"/>{amenity}</span>)}
+                  {savedAmenities.length > 4 && (isAmenitiesExpanded ? <button type="button" onClick={() => setExpandedPropertyAmenities((current) => ({ ...current, [propertyKey]: false }))} style={{ border: "none", background: "transparent", padding: 0, color: "#267E70", fontSize: 9.5, fontWeight: 800, cursor: "pointer", textDecoration: "underline", textUnderlineOffset: 2 }} onMouseEnter={(e) => { e.currentTarget.style.textDecoration = "underline"; }} onMouseLeave={(e) => { e.currentTarget.style.textDecoration = "underline"; }}>Show less</button> : <button type="button" onClick={() => setExpandedPropertyAmenities((current) => ({ ...current, [propertyKey]: true }))} style={{ border: "none", background: "transparent", padding: 0, color: "#267E70", fontSize: 9.5, fontWeight: 800, cursor: "pointer", textDecoration: "none", textUnderlineOffset: 2 }} onMouseEnter={(e) => { e.currentTarget.style.textDecoration = "underline"; }} onMouseLeave={(e) => { e.currentTarget.style.textDecoration = "none"; }}>+{savedAmenities.length - 4} more</button>)}
+                </div>
+              </div>}
+              <div style={{ display: "flex", gap: 7, marginTop: "auto", paddingTop: 12 }}>
+                <button type="button" onClick={() => { setSelectedHotelProperty(property); setActivePropertyDetailSection("home"); setHotelMasterPage("details-preview"); }} style={{ flex: 1, height: 36, border: `1px solid ${selectedCategoryTheme?.border || "#C9DDE2"}`, borderRadius: 8, background: selectedCategoryTheme?.light || "#EFF7F7", color: selectedCategoryTheme?.primary || "#087E8B", fontSize: 10, fontWeight: 850, cursor: "pointer" }}>View Property Details →</button>
+              </div>
+            </div>
+            </div>
+          </article>
+            {propertyCardImagePreview && <div role="dialog" aria-modal="true" aria-label={`${propertyCardImagePreview.title} full-size preview`} onClick={() => setPropertyCardImagePreview(null)} style={{ position: "fixed", inset: 0, zIndex: 10000, display: "flex", alignItems: "center", justifyContent: "center", padding: 28, background: "rgba(8,18,32,0.88)", backdropFilter: "blur(3px)" }}>
+              <button type="button" aria-label="Close photograph preview" onClick={(e) => { e.stopPropagation(); setPropertyCardImagePreview(null); }} style={{ position: "absolute", top: 20, right: 24, width: 42, height: 42, border: "1px solid rgba(255,255,255,0.45)", borderRadius: 22, background: "rgba(255,255,255,0.14)", color: "#FFFFFF", fontSize: 26, lineHeight: 1, cursor: "pointer" }}>×</button>
+              <div onClick={(e) => e.stopPropagation()} style={{ maxWidth: "94vw", maxHeight: "90vh", display: "flex", flexDirection: "column", alignItems: "center", gap: 9 }}>
+                <img src={propertyCardImagePreview.url} alt={propertyCardImagePreview.title} style={{ display: "block", maxWidth: "94vw", maxHeight: "84vh", width: "auto", height: "auto", objectFit: "contain", borderRadius: 8, boxShadow: "0 18px 55px rgba(0,0,0,0.4)" }}/>
+                <div style={{ color: "#FFFFFF", fontSize: 12, fontWeight: 750, textAlign: "center" }}>{propertyCardImagePreview.title}</div>
+              </div>
+            </div>}
+          </React.Fragment>;
+        })}
+      </div>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10, padding: "14px 2px 2px", color: "#64748B", fontSize: 11 }}>
+        <span>Showing {Math.min((propertyCardPage - 1) * propertyCardPageSize + 1, sortedHotelProperties.length)}–{Math.min(propertyCardPage * propertyCardPageSize, sortedHotelProperties.length)} of {sortedHotelProperties.length} properties</span>
+        <div style={{ display: "flex", alignItems: "center", gap: 7 }}><button type="button" disabled={propertyCardPage <= 1} onClick={() => setPropertyCardPage((page) => Math.max(1, page - 1))} style={{ height: 31, padding: "0 10px", border: "1px solid #CBD5E1", borderRadius: 7, background: propertyCardPage <= 1 ? "#F8FAFC" : "#FFFFFF", color: propertyCardPage <= 1 ? "#CBD5E1" : "#334155", cursor: propertyCardPage <= 1 ? "not-allowed" : "pointer" }}>Previous</button><span style={{ fontWeight: 800, color: "#334155" }}>Page {propertyCardPage} of {propertyCardTotalPages}</span><button type="button" disabled={propertyCardPage >= propertyCardTotalPages} onClick={() => setPropertyCardPage((page) => Math.min(propertyCardTotalPages, page + 1))} style={{ height: 31, padding: "0 10px", border: "1px solid #CBD5E1", borderRadius: 7, background: propertyCardPage >= propertyCardTotalPages ? "#F8FAFC" : "#FFFFFF", color: propertyCardPage >= propertyCardTotalPages ? "#CBD5E1" : "#334155", cursor: propertyCardPage >= propertyCardTotalPages ? "not-allowed" : "pointer" }}>Next</button></div>
+      </div>
+    </>}
 
   </div>
 )}
@@ -3852,10 +3845,11 @@ marginBottom: "7px",
 {/* PROPERTY DETAILS PAGE — UI PREVIEW ONLY UNTIL DATABASE INTEGRATION */}
 {hotelMasterPage === "details-preview" && selectedAccommodationCategory && (
   <div
+    className="orbitz-glass-surface"
     style={{
       marginTop: "12px",
       padding: "18px",
-      background: "#FFFFFF",
+      background: "rgba(255,255,255,.12)",
       border: `1px solid ${selectedCategoryTheme?.border || "#DCE5ED"}`,
       borderTop: `5px solid ${selectedCategoryTheme?.primary || "#0D9488"}`,
       borderRadius: "11px",
@@ -4012,25 +4006,92 @@ marginBottom: "7px",
 
 
 
-    {/* PROPERTY ACTION BAR */}
+    {/* FULL-WIDTH STICKY PROPERTY NAVIGATION + ACTIONS */}
     <div
       style={{
+        position: "sticky",
+        top: 0,
+        zIndex: 1000,
         display: "flex",
         alignItems: "center",
-        justifyContent: "flex-end",
         gap: "10px",
-        flexWrap: "wrap",
-        padding: "9px 12px",
+        flexWrap: "nowrap",
+        width: "100%",
+        boxSizing: "border-box",
+        marginLeft: 0,
         marginTop: "-7px",
         marginBottom: "15px",
-        border: `1px solid ${selectedCategoryTheme?.border || "#DCE5ED"}`,
-        borderRadius: "7px",
-        background: selectedCategoryTheme?.light || "#F4F8FB",
+        padding: "0 24px",
+        minHeight: "62px",
+        borderTop: "1px solid rgba(255,255,255,0.16)",
+        borderBottom: "1px solid #D7C4D0",
+        borderRadius: 0,
+        background: "linear-gradient(105deg, #542642 0%, #65304F 52%, #71385D 100%)",
+        boxShadow: "0 5px 18px rgba(45, 17, 37, 0.24)",
       }}
     >
-      
+      <nav
+        aria-label="Property details navigation"
+        style={{
+          display: "flex",
+          alignItems: "stretch",
+          flex: "1 1 auto",
+          minWidth: 0,
+          overflowX: "auto",
+          whiteSpace: "nowrap",
+          scrollbarWidth: "thin",
+          scrollbarColor: "rgba(255,255,255,0.35) transparent",
+        }}
+      >
+        {[
+          ["home", "Home"],
+          ["01", "Overview"],
+          ["02", "Location"],
+          ["03", "Contact"],
+          ["04", "Rooms & Units"],
+          ["05", "Amenities"],
+          ["06", "Operations"],
+          ["07", "Gallery"],
+          ["08", "Status"],
+        ].map(([key, label], index) => {
+          const isActive = activePropertyDetailSection === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              aria-current={isActive ? "page" : undefined}
+              onClick={() => setActivePropertyDetailSection(key)}
+              style={{
+                position: "relative",
+                flex: "0 0 auto",
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                minHeight: "62px",
+                padding: "0 16px",
+                border: "none",
+                borderRight: index === 8 ? "none" : "1px solid rgba(255,255,255,0.22)",
+                borderBottom: "none",
+                borderRadius: 0,
+                background: "transparent",
+                color: isActive ? "#FFFFFF" : "rgba(255,255,255,0.82)",
+                textDecoration: "none",
+                fontSize: "12px",
+                fontWeight: isActive ? 900 : 700,
+                letterSpacing: isActive ? "0.15px" : "0",
+                cursor: "pointer",
+                transition: "background 160ms ease, color 160ms ease, border-color 160ms ease",
+              }}
+            >
+              <span style={{ display: "inline-block", paddingBottom: "7px", borderBottom: isActive ? "3px solid #D8B66A" : "3px solid transparent" }}>
+                {label}
+              </span>
+            </button>
+          );
+        })}
+      </nav>
 
-      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "12px", flex: "0 0 auto" }}>
         <button
           type="button"
           onClick={() => {
@@ -4042,43 +4103,157 @@ marginBottom: "7px",
             }
           }}
           style={{
-            padding: "8px 13px",
-            border: `1px solid ${selectedCategoryTheme?.border || "#DCE5ED"}`,
-            borderRadius: "6px",
-            background: "#FFFFFF",
-            color: selectedCategoryTheme?.primary || "#173B70",
+            padding: "8px 2px",
+            border: "none",
+            borderRadius: 0,
+            background: "transparent",
+            color: "#F4E8EF",
             fontSize: "11px",
             fontWeight: 800,
+            letterSpacing: "0.2px",
+            whiteSpace: "nowrap",
             cursor: "pointer",
+            textDecoration: "none",
+            textUnderlineOffset: "5px",
+            textDecorationThickness: "2px",
           }}
+          onMouseEnter={(e) => { e.currentTarget.style.textDecoration = "underline"; }}
+          onMouseLeave={(e) => { e.currentTarget.style.textDecoration = "none"; }}
+          onFocus={(e) => { e.currentTarget.style.textDecoration = "underline"; e.currentTarget.style.outline = "2px solid rgba(244,232,239,.55)"; e.currentTarget.style.outlineOffset = "4px"; }}
+          onBlur={(e) => { e.currentTarget.style.textDecoration = "none"; e.currentTarget.style.outline = "none"; }}
         >
           {supplierReturnSupplierId ? "← BACK TO SUPPLIER DETAILS" : "← BACK TO DIRECTORY"}
         </button>
 
-        <button
-  type="button"
-  onClick={handleEditHotelProperty}
+        <div
+          aria-hidden="true"
           style={{
-            padding: "8px 13px",
-            border: "none",
-            borderRadius: "6px",
-            background: "#082bf0",
-            color: "#FFFFFF",
-            fontSize: "11px",
-            fontWeight: 800,
-            cursor: "pointer",
-            opacity: 0.75,
+            width: "1px",
+            height: "30px",
+            flex: "0 0 1px",
+            background: "rgba(255,255,255,0.38)",
           }}
-        >
-          EDIT PROPERTY
-        </button>
+        />
+
+        <details style={{ position: "relative", flex: "0 0 auto" }}>
+          <summary
+            aria-label="Property actions"
+            title="Property actions"
+            style={{
+              width: "40px",
+              height: "40px",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              listStyle: "none",
+              border: "none",
+              borderRadius: 0,
+              background: "transparent",
+              color: "#F4E8EF",
+              cursor: "pointer",
+              fontSize: "25px",
+              fontWeight: 800,
+              lineHeight: 1,
+              letterSpacing: "1px",
+              userSelect: "none",
+            }}
+          >
+            ⋮
+          </summary>
+          <div
+            style={{
+              position: "absolute",
+              top: "calc(100% + 8px)",
+              right: 0,
+              zIndex: 100,
+              minWidth: "190px",
+              padding: "6px",
+              border: "1px solid #E3D6DF",
+              borderRadius: "10px",
+              background: "#FFFFFF",
+              boxShadow: "0 12px 28px rgba(35,18,31,0.22)",
+            }}
+          >
+            <button
+              type="button"
+              onClick={(event) => {
+                event.currentTarget.closest("details")?.removeAttribute("open");
+                handleEditHotelProperty();
+              }}
+              style={{
+                width: "100%",
+                display: "flex",
+                alignItems: "center",
+                gap: "10px",
+                padding: "10px 11px",
+                border: "none",
+                borderRadius: "7px",
+                background: "transparent",
+                color: "#334155",
+                textAlign: "left",
+                fontSize: "12px",
+                fontWeight: 750,
+                cursor: "pointer",
+              }}
+            >
+              <span style={{ color: "#3478C8", fontSize: "15px" }}>✎</span>
+              Edit Property
+            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.currentTarget.closest("details")?.removeAttribute("open");
+                  handleDeleteHotelProperty(selectedHotelProperty);
+                }}
+                style={{
+                  width: "100%",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "10px",
+                  padding: "10px 11px",
+                  border: "none",
+                  borderRadius: "7px",
+                  background: "transparent",
+                  color: "#B91C1C",
+                  textAlign: "left",
+                  fontSize: "12px",
+                  fontWeight: 750,
+                  cursor: "pointer",
+                }}
+              >
+                <span style={{ fontSize: "15px" }}>⌫</span>
+                Delete Property
+              </button>
+            )}
+          </div>
+        </details>
       </div>
     </div>
 
+{activePropertyDetailSection === "home" && (
+  <div style={{ display: "grid", gap: "15px", marginBottom: "16px" }}>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "end", gap: "12px", flexWrap: "wrap" }}>
+      <div><div style={{ color: selectedCategoryTheme?.primary || "#173B70", fontSize: "19px", fontWeight: 900 }}>Property at a glance</div><div style={{ color: "#64748B", fontSize: "12px", marginTop: "4px" }}>A quick overview of this property. Select a section below to explore its details.</div></div>
+      <span style={{ color: "#64748B", fontSize: "11px", fontWeight: 750 }}>{selectedAccommodationCategory.label} · Property profile</span>
+    </div>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))", gap: "10px" }}>
+      {[
+        { label: "Accommodation Units", value: (selectedHotelProperty?.roomCategories || []).length, icon: "bed-double", accent: "#8958C5", tint: "#F3EDFC", text: "#68439B" },
+        { label: "Property Photos", value: (selectedHotelProperty?.photos || []).length, icon: "images", accent: "#D18A32", tint: "#FFF5E5", text: "#93621E" },
+        { label: "Amenities", value: (selectedHotelProperty?.amenities || []).length, icon: "sparkles", accent: "#159B83", tint: "#E7F7F2", text: "#117761" },
+        { label: "Property Status", value: selectedHotelProperty?.status || "Active", icon: "badge-check", accent: "#E07855", tint: "#FFF0EA", text: "#A94F35" },
+      ].map((item) => <div key={item.label} aria-label={`${item.label}: ${item.value}`} style={{ display: "flex", alignItems: "center", gap: "12px", minHeight: "76px", padding: "14px", textAlign: "left", border: `1px solid ${item.accent}35`, borderRadius: "12px", background: item.tint, cursor: "default", userSelect: "text", boxShadow: "0 3px 12px rgba(15,35,60,.045)" }}><span style={{ display: "grid", flex: "0 0 auto", placeItems: "center", width: "42px", height: "42px", borderRadius: "11px", background: "#FFFFFFCC", color: item.accent }}><PropertyDetailIcon name={item.icon} size="20px" color={item.accent}/></span><span style={{ minWidth: 0 }}><strong style={{ display: "block", color: item.text, fontSize: "21px", lineHeight: 1.15, fontWeight: 900 }}>{item.value}</strong><small style={{ display: "block", marginTop: "4px", color: item.text, opacity: .88, fontSize: "10px", fontWeight: 800, lineHeight: 1.3 }}>{item.label}</small></span></div>)}
+    </div>
+    <div style={{ padding: "15px", border: `1px solid ${selectedCategoryTheme?.border || "#DCE5ED"}`, borderRadius: "11px", background: selectedCategoryTheme?.light || "#F7FAFC" }}>
+      <div style={{ color: "#263746", fontSize: "13px", fontWeight: 850, marginBottom: "10px" }}>Explore property information</div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "8px" }}>
+        {[["01","Overview","building-2"],["02","Location","map-pin"],["03","Contact","phone"],["04","Rooms & Units","bed-double"],["05","Amenities","sparkles"],["06","Operations","clipboard-check"],["07","Property Gallery","images"],["08","Status","badge-check"]].map(([key,label,iconName]) => <button key={key} type="button" onClick={() => setActivePropertyDetailSection(key)} style={{ display: "flex", alignItems: "center", gap: "9px", padding: "11px", border: "1px solid #D8E2EE", borderRadius: "8px", background: "#FFFFFF", color: "#263746", fontSize: "11px", fontWeight: 800, cursor: "pointer", textAlign: "left" }}><PropertyDetailIcon name={iconName} size="16px" color={selectedCategoryTheme?.primary || "#173B70"}/>{label}<span aria-hidden="true" style={{ marginLeft: "auto", display: "grid", flex: "0 0 auto", placeItems: "center", width: "27px", height: "27px", borderRadius: "50%", background: "#EAF1FA", color: "#214D82", fontSize: "19px", fontWeight: 900, lineHeight: 1, transition: "transform 160ms ease, background 160ms ease" }}>→</span></button>)}
+      </div>
+    </div>
+  </div>
+)}
 
-
-
-   
 {[
   { number: "01", title: "BASIC PROPERTY DETAILS", note: "Property identification and category-specific details." },
   { number: "02", title: "LOCATION DETAILS", note: "Domestic: State / UT and City. International: Country and City. Full address and postal details." },
@@ -4088,11 +4263,17 @@ marginBottom: "7px",
   { number: "06", title: "PROPERTY OPERATIONAL DETAILS", note: "Check-in / check-out timings and other operational information." },
   { number: "07", title: "PROPERTY PHOTOS", note: "Property gallery with image preview. Individual room or unit photos will remain with their respective units." },
   { number: "08", title: "PROPERTY STATUS", note: "Active / Inactive status and record information." },
-].map((section) => (
+
+].filter((section) => {
+  if (activePropertyDetailSection === "home") return false;
+  return section.number === activePropertyDetailSection;
+}).map((section) => (
   <div
     key={section.number}
+    id={`hotel-property-section-${section.number}`}
     
 style={{
+  scrollMarginTop: "82px",
   display: "grid",
   gridTemplateColumns: "minmax(0, 1fr)",
   gap: section.number === "01" ? "12px" : "12px",
@@ -4124,974 +4305,285 @@ style={{
     >
       {section.number === "04"
   ? selectedHotelProperty?.categoryId === "RESORT"
-    ? "04. RESORT ACCOMMODATION CATEGORIES"
+    ? "RESORT ACCOMMODATION CATEGORIES"
     : selectedHotelProperty?.categoryId === "VILLA"
-    ? "04. VILLA ACCOMMODATION CATEGORIES"
+    ? "VILLA ACCOMMODATION CATEGORIES"
     : selectedHotelProperty?.categoryId === "HOMESTAY"
-    ? "04. HOMESTAY ROOM CATEGORIES"
+    ? "HOMESTAY ROOM CATEGORIES"
     : selectedHotelProperty?.categoryId === "SAFARI_CAMP"
-    ? "04. TENT / CAMP ACCOMMODATION CATEGORIES"
+    ? "TENT / CAMP ACCOMMODATION CATEGORIES"
     : selectedHotelProperty?.categoryId === "SAFARI_LODGE"
-    ? "04. LODGE ACCOMMODATION CATEGORIES"
+    ? "LODGE ACCOMMODATION CATEGORIES"
     : selectedHotelProperty?.categoryId === "GUEST_HOUSE"
-    ? "04. GUEST HOUSE ROOM CATEGORIES"
+    ? "GUEST HOUSE ROOM CATEGORIES"
     : selectedHotelProperty?.categoryId === "SERVICED_APARTMENT"
-    ? "04. APARTMENT CATEGORIES"
+    ? "APARTMENT CATEGORIES"
     : selectedHotelProperty?.categoryId === "BOUTIQUE_STAY"
-    ? "04. BOUTIQUE ACCOMMODATION CATEGORIES"
+    ? "BOUTIQUE ACCOMMODATION CATEGORIES"
     : selectedHotelProperty?.categoryId === "HOSTEL"
-    ? "04. DORMITORY / PRIVATE ROOM CATEGORIES"
+    ? "DORMITORY / PRIVATE ROOM CATEGORIES"
     : selectedHotelProperty?.categoryId === "OTHER"
-    ? "04. ACCOMMODATION CATEGORIES"
-    : "04. ROOM CATEGORIES"
-  : `${section.number}. ${section.title}`}
+    ? "ACCOMMODATION CATEGORIES"
+    : "ROOM CATEGORIES"
+  : section.title}
     </div>
 
    
 
 
 {section.number === "01" ? (
-  <div
-    
-style={{
-  display: "flex",
-  flexWrap: "wrap",
-  alignItems: "stretch",
-  gap: "8px",
-  width: "100%",
-}}
-
-  >
+  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", columnGap: "28px", rowGap: "22px", width: "100%", padding: "4px 2px" }}>
     {[
-      {
-        name: "propertyName",
-        label: "Property Name",
-      },
-      {
-        name: "displayName",
-        label: "Display Name",
-      },
-      ...(selectedCategoryFormConfig?.classification
-        ? [selectedCategoryFormConfig.classification]
-        : []),
-      ...(selectedCategoryFormConfig?.fields || []),
-    ]
-      .filter((field) => {
-        const value = selectedHotelProperty?.[field.name];
-
-        return (
-          value !== undefined &&
-          value !== null &&
-          value !== "" &&
-          !(Array.isArray(value) && value.length === 0)
-        );
-      })
-      .map((field) => {
-        const value = selectedHotelProperty[field.name];
-
-        return (
-          <div
-            key={field.name}
-            
-
-style={{
-  display: "flex",
-  alignItems: "center",
-  flexWrap: "wrap",
-  gap: "6px",
-  width: "fit-content",
-  maxWidth: "100%",
-  padding: "9px 12px",
-  border: "1px solid #C7D6E9",
-  borderRadius: "8px",
-  background: "#FFFFFF",
-  ...(field.type === "multiselect" ? { flex: "1 1 100%" } : {}),
-}}
->
-            <span
-              style={{
-                color: "#173B70",
-                fontSize: "12px",
-                fontWeight: 850,
-              }}
-            >
-              {field.label}:
-            </span>
-
-            <span
-              style={{
-                color: "#172B43",
-                fontSize: "12px",
-                fontWeight: 650,
-                overflowWrap: "anywhere",
-              }}
-            >
-              {Array.isArray(value)
-                ? value.join(", ")
-                : String(value)}
-            </span>
-          </div>
-        );
-      })}
-
-    {selectedHotelProperty?.propertyDescription && (
-      <div
-        style={{
-          width: "100%",
-          display: "flex",
-          alignItems: "baseline",
-          flexWrap: "wrap",
-          gap: "6px",
-          padding: "10px 12px",
-          border: "1px solid #C7D6E9",
-          borderRadius: "8px",
-          background: "#FFFFFF",
-        }}
-      >
-        <span style={{ color: "#173B70", fontSize: "12px", fontWeight: 850 }}>
-          Property Description:
-        </span>
-        <span style={{ color: "#172B43", fontSize: "12px", fontWeight: 650 }}>
-          {selectedHotelProperty.propertyDescription}
-        </span>
-      </div>
-    )}
-
-    {!selectedHotelProperty?.propertyName && (
-      <div style={{ color: "#64748B", fontSize: "11px" }}>
-        No basic property information available.
-      </div>
-    )}
-  </div>
-
-) : section.number === "02" ? (
-  <div
-    style={{
-      display: "flex",
-      flexWrap: "wrap",
-      alignItems: "stretch",
-      gap: "8px",
-      width: "100%",
-    }}
-  >
-    {[
-      { name: "country", label: "Country" },
-      { name: "stateProvince", label: "State / Province / Region" },
-      { name: "city", label: "City" },
-      { name: "area", label: "Area / Locality" },
-      { name: "postalCode", label: "Postal Code" },
-      { name: "fullAddress", label: "Full Address" },
-      { name: "googleMapsLocation", label: "Google Maps Location" },
-    ]
-      .filter((field) => {
-        const value = selectedHotelProperty?.[field.name];
-        return value !== undefined && value !== null && value !== "";
-      })
-      .map((field) => (
-        <div
-          key={field.name}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: "6px",
-            width: ["fullAddress", "googleMapsLocation"].includes(field.name)
-              ? "100%"
-              : "fit-content",
-            maxWidth: "100%",
-            padding: "9px 12px",
-            border: "1px solid #C7D6E9",
-            borderRadius: "8px",
-            background: "#FFFFFF",
-          }}
-        >
-          <span
-            style={{
-              color: "#173B70",
-              fontSize: "12px",
-              fontWeight: 850,
-            }}
-          >
-            {field.label}:
-          </span>
-          <span
-            style={{
-              color: "#172B43",
-              fontSize: "12px",
-              fontWeight: 650,
-              overflowWrap: "anywhere",
-            }}
-          >
-            {String(selectedHotelProperty[field.name])}
-          </span>
-        </div>
-      ))}
-
-    {![
-      "country",
-      "stateProvince",
-      "city",
-      "area",
-      "postalCode",
-      "fullAddress",
-      "googleMapsLocation",
-    ].some((name) => {
-      const value = selectedHotelProperty?.[name];
-      return value !== undefined && value !== null && value !== "";
-    }) && (
-      <div style={{ color: "#64748B", fontSize: "11px" }}>
-        No location information available.
-      </div>
-    )}
-  </div>
-
-) : section.number === "03" ? (
-  <div
-    style={{
-      display: "flex",
-      flexWrap: "wrap",
-      alignItems: "stretch",
-      gap: "8px",
-      width: "100%",
-    }}
-  >
-    {[
-      { name: "contactPerson", label: "Reservation Contact Person" },
-      { name: "contactPhone", label: "Contact Phone" },
-      { name: "whatsappNumber", label: "WhatsApp Number" },
-      { name: "email", label: "Email Address" },
-      { name: "website", label: "Website" },
-    ]
-      .filter((field) => {
-        const value = selectedHotelProperty?.[field.name];
-        return value !== undefined && value !== null && value !== "";
-      })
-      .map((field) => (
-        <div
-          key={field.name}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: "6px",
-            width: "fit-content",
-            maxWidth: "100%",
-            padding: "9px 12px",
-            border: "1px solid #C7D6E9",
-            borderRadius: "8px",
-            background: "#FFFFFF",
-          }}
-        >
-          <span
-            style={{
-              color: "#173B70",
-              fontSize: "12px",
-              fontWeight: 850,
-            }}
-          >
-            {field.label}:
-          </span>
-          <span
-            style={{
-              color: "#172B43",
-              fontSize: "12px",
-              fontWeight: 650,
-              overflowWrap: "anywhere",
-            }}
-          >
-            {String(selectedHotelProperty[field.name])}
-          </span>
-        </div>
-      ))}
-
-    {!["contactPerson", "contactPhone", "whatsappNumber", "email", "website"]
-      .some((name) => {
-        const value = selectedHotelProperty?.[name];
-        return value !== undefined && value !== null && value !== "";
-      }) && (
-        <div style={{ color: "#64748B", fontSize: "11px" }}>
-          No contact information available.
-        </div>
-      )}
-  </div>
-
-) : section.number === "04" ? (
-  <details
-    style={{
-      width: "100%",
-      border: `1px solid ${selectedCategoryTheme?.border || "#DCE5ED"}`,
-      borderLeft: `4px solid ${selectedCategoryTheme?.primary || "#173B70"}`,
-      borderRadius: "8px",
-      background: "#FFFFFF",
-      overflow: "hidden",
-    }}
-  >
-    <summary
-      style={{
-        padding: "13px 15px",
-        background: selectedCategoryTheme?.light || "#EEF3FA",
-        color: selectedCategoryTheme?.primary || "#173B70",
-        fontSize: "12px",
-        fontWeight: 850,
-        cursor: "pointer",
-      }}
-    >
-      ACCOMMODATION CATEGORIES
-      <span
-        style={{
-          marginLeft: "10px",
-          padding: "3px 8px",
-          borderRadius: "12px",
-          background: "#FFFFFF",
-          border: "1px solid #C7D6E9",
-          fontSize: "10px",
-        }}
-      >
-        {(selectedHotelProperty?.roomCategories || []).length} Units
-      </span>
-    </summary>
-
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        gap: "12px",
-        width: "100%",
-        padding: "10px",
-        boxSizing: "border-box",
-      }}
-    >
-    {(selectedHotelProperty?.roomCategories || []).map((room, index) => {
-      const fieldLabels = {
-        roomCategory: "Room Category",
-        accommodationType: "Accommodation Type",
-        villaType: "Villa Type",
-        roomType: "Room Type",
-        tentType: "Tent Type",
-        lodgeUnitType: "Lodge Unit Type",
-        dormitoryType: "Dormitory Type",
-        apartmentType: "Apartment Type",
-        unitName: "Unit Name",
-        roomCount: "Room Count",
-        numberOfRooms: "Number of Rooms",
-        numberOfUnits: "Number of Units",
-        roomNames: "Room / Unit Names",
-        bedrooms: "Bedrooms",
-        bedroomsPerVilla: "Bedrooms per Villa",
-        bedroomsPerUnit: "Bedrooms per Unit",
-        bedsPerDormitory: "Beds per Dormitory",
-        bedsPerTent: "Beds per Tent",
-        bedConfiguration: "Bed Configuration",
-        customBedConfiguration: "Other Bed Configuration",
-        maximumAdults: "Maximum Adults",
-        maximumChildren: "Maximum Children",
-        extraBedAvailable: "Extra Bed Availability",
-        bathroomType: "Bathroom Type",
-        privateBathroom: "Private Bathroom",
-        kitchenType: "Kitchen Type",
-        poolType: "Pool Type",
-        poolAccess: "Pool Access",
-        mealPlans: "Meal Plans",
-        customMealPlan: "Custom Meal Plan",
-        amenities: "Unit Amenities / Facilities",
-        customAmenities: "Other Amenities",
-        description: "Unit Description",
-        roomDescription: "Room Description",
-      };
-
-      const customFieldMap = {
-        roomCategory: "customRoomCategory",
-        accommodationType: "customAccommodationType",
-        villaType: "customVillaType",
-        roomType: "customRoomType",
-        tentType: "customTentType",
-        lodgeUnitType: "customLodgeUnitType",
-        dormitoryType: "customDormitoryType",
-        apartmentType: "customApartmentType",
-        bedConfiguration: "customBedConfiguration",
-        mealPlans: "customMealPlan",
-        amenities: "customAmenities",
-        bathroomType: "customBathroomType",
-        kitchenType: "customKitchenType",
-      };
-
-      const unitFields = Object.entries(fieldLabels)
-        .map(([name, label]) => {
-          let value = room[name];
-
-          if (Array.isArray(value)) {
-            value = value
-              .filter((item) => item !== "Other" && item !== "Custom")
-              .join(", ");
-          }
-
-          const customField = customFieldMap[name];
-          const customValue = customField ? room[customField] : "";
-
-          if (
-            customValue &&
-            (
-              room[name] === "Other" ||
-              room[name] === "Custom" ||
-              (Array.isArray(room[name]) &&
-                room[name].some((item) => ["Other", "Custom"].includes(item)))
-            )
-          ) {
-            value = value ? `${value}, ${customValue}` : customValue;
-          }
-
-          if (
-            value === undefined ||
-            value === null ||
-            value === ""
-          ) {
-            return null;
-          }
-
-          return {
-            name,
-            label,
-            value: String(value),
-          };
-        })
-        .filter(Boolean);
-
-      const unitTitle =
-        room.customRoomCategory ||
-        room.customAccommodationType ||
-        room.customVillaType ||
-        room.customRoomType ||
-        room.customTentType ||
-        room.customLodgeUnitType ||
-        room.customDormitoryType ||
-        room.customApartmentType ||
-        room.roomCategory ||
-        room.accommodationType ||
-        room.villaType ||
-        room.roomType ||
-        room.tentType ||
-        room.lodgeUnitType ||
-        room.dormitoryType ||
-        room.apartmentType ||
-        room.unitName ||
-        `Accommodation Unit ${index + 1}`;
-
+      { name: "propertyName", label: "Property Name", icon: "building-2", group: "identity" },
+      { name: "displayName", label: "Display Name", icon: "badge-check", group: "identity" },
+      ...(selectedCategoryFormConfig?.classification ? [{ ...selectedCategoryFormConfig.classification, group: "classification" }] : []),
+      ...(selectedCategoryFormConfig?.fields || []).map((field) => ({ ...field, group: "details" })),
+    ].filter((field) => {
+      const value = selectedHotelProperty?.[field.name];
+      return value !== undefined && value !== null && value !== "" && !(Array.isArray(value) && value.length === 0);
+    }).map((field) => {
+      const storedValue = selectedHotelProperty[field.name];
+      const customValue = selectedHotelProperty[`${field.name}Custom`];
+      const hasOtherSelection = Array.isArray(storedValue) ? storedValue.includes("Other") : storedValue === "Other";
+      let value = storedValue;
+      if (customValue && hasOtherSelection) {
+        value = Array.isArray(storedValue)
+          ? [...storedValue.filter((item) => item !== "Other" && item !== "Custom"), customValue]
+          : customValue;
+      }
+      const isRating = /star.*rating|rating/i.test(field.label || field.name);
+      const ratingMatch = String(Array.isArray(value) ? value.join(" ") : value).match(/\d+/);
+      const ratingCount = ratingMatch ? Math.max(0, Math.min(5, Number(ratingMatch[0]))) : 0;
+      const label = field.label || field.name;
+      const iconName = field.icon || (/name/i.test(label) ? "building-2" : /type|category|classification/i.test(label) ? "badge-check" : /room|unit/i.test(label) ? "bed-double" : /conference|meeting/i.test(label) ? "presentation" : /description/i.test(label) ? "clipboard-check" : "badge-check");
+      const accent = selectedCategoryTheme?.primary || "#159F98";
+      const isWide = field.type === "multiselect" || /conference|facilit|amenit|description/i.test(label);
       return (
-        <div
-          key={room.id || index}
-          style={{
-            padding: "12px",
-            border: `1px solid ${selectedCategoryTheme?.border || "#DCE5ED"}`,
-            borderLeft: `4px solid ${selectedCategoryTheme?.primary || "#173B70"}`,
-            borderRadius: "8px",
-            background: "#FFFFFF",
-          }}
-        >
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "9px",
-              marginBottom: "11px",
-              flexWrap: "wrap",
-            }}
-          >
-            <span
-              style={{
-                padding: "5px 9px",
-                borderRadius: "5px",
-                background: selectedCategoryTheme?.light || "#EEF3FA",
-                color: selectedCategoryTheme?.primary || "#173B70",
-                fontSize: "11px",
-                fontWeight: 850,
-              }}
-            >
-              UNIT {String(index + 1).padStart(2, "0")}
-            </span>
-
-            <strong
-              style={{
-                color: "#17324D",
-                fontSize: "13px",
-                fontWeight: 850,
-              }}
-            >
-              {unitTitle}
-            </strong>
-          </div>
-
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              alignItems: "stretch",
-              gap: "8px",
-            }}
-          >
-            {unitFields
-              .filter((field) =>
-                !["description", "roomDescription"].includes(field.name)
-              )
-              .map((field) => (
-                <div
-                  key={field.name}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    flexWrap: "wrap",
-                    gap: "6px",
-                    width: "fit-content",
-                    maxWidth: "100%",
-                    padding: "9px 12px",
-                    border: "1px solid #C7D6E9",
-                    borderRadius: "8px",
-                    background: "#FFFFFF",
-                  }}
-                >
-                  <span
-                    style={{
-                      color: "#173B70",
-                      fontSize: "12px",
-                      fontWeight: 850,
-                    }}
-                  >
-                    {field.label}:
-                  </span>
-
-                  <span
-                    style={{
-                      color: "#172B43",
-                      fontSize: "12px",
-                      fontWeight: 650,
-                      overflowWrap: "anywhere",
-                    }}
-                  >
-                    {field.value}
-                  </span>
-                </div>
-              ))}
-          </div>
-
-          {unitFields
-            .filter((field) =>
-              ["description", "roomDescription"].includes(field.name)
-            )
-            .map((field) => (
-              <div
-                key={field.name}
-                style={{
-                  display: "flex",
-                  flexWrap: "wrap",
-                  gap: "6px",
-                  width: "100%",
-                  marginTop: "9px",
-                  padding: "10px 12px",
-                  border: "1px solid #C7D6E9",
-                  borderRadius: "8px",
-                  background: "#FFFFFF",
-                }}
-              >
-                <span style={{ color: "#173B70", fontSize: "12px", fontWeight: 850 }}>
-                  {field.label}:
-                </span>
-                <span style={{ color: "#172B43", fontSize: "12px", fontWeight: 650 }}>
-                  {field.value}
-                </span>
-              </div>
-            ))}
-
-         {(
-            <div
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                gap: "8px",
-                marginTop: "10px",
-              }}
-            >
-              <span
-                style={{
-                  width: "100%",
-                  color: "#173B70",
-                  fontSize: "11px",
-                  fontWeight: 850,
-                }}
-              >
-                UNIT PHOTOS
+        <div key={field.name} style={{ gridColumn: isWide ? "1 / -1" : "auto", minWidth: 0, padding: "2px 0 5px", borderBottom: "1px solid #E9EEF2" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "9px", marginBottom: "9px" }}>
+            {isRating ? (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "2px" }} aria-label={`${ratingCount} out of 5 stars`}>
+                {[1,2,3,4,5].map((star) => <PropertyDetailIcon key={star} name="star" size="16px" color={star <= ratingCount ? "#D99A22" : "#CBD5E1"} fill={star <= ratingCount ? "#D99A22" : "none"}/>)}
               </span>
-
-
-
-<label
-  style={{
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: "7px 12px",
-    border: "1px solid #C7D6E9",
-    borderRadius: "5px",
-    background: "#EEF3FA",
-    color: selectedCategoryTheme?.primary || "#173B70",
-    cursor: "pointer",
-    fontSize: "10px",
-    fontWeight: 800,
-  }}
->
-  + ADD PHOTOS
-
-  <input
-    type="file"
-    accept="image/*"
-    multiple
-    style={{ display: "none" }}
-    onChange={async (event) => {
-      const selectedFiles = Array.from(
-        event.target.files || []
-      );
-
-      if (selectedFiles.length > 0) {
-        await handleAddSavedRoomPhotos(
-          room.id,
-          selectedFiles
-        );
-      }
-
-      event.target.value = "";
-    }}
-  />
-</label>
-
-
-
-              
-{(room.photos || []).map((photo, photoIndex) => (
-  <div
-    key={`${photo.driveFileId || photo.name || "unit-photo"}-${photoIndex}`}
-    style={{
-      display: "flex",
-      flexDirection: "column",
-      gap: "5px",
-      width: "105px",
-    }}
-  >
-    {(
-      photo.previewUrl ||
-      (photo.driveFileId && hotelPhotoPreviewUrls[photo.driveFileId])
-    ) ? (
-      <img
-        src={
-          photo.previewUrl ||
-          hotelPhotoPreviewUrls[photo.driveFileId]
-        }
-        alt={photo.name || "Unit photo"}
-        style={{
-          width: "105px",
-          height: "75px",
-          objectFit: "cover",
-          borderRadius: "6px",
-          cursor: "zoom-in",
-          border: "1px solid #DCE5ED",
-        }}
-        onClick={() => {
-          const imageUrl =
-            photo.previewUrl ||
-            hotelPhotoPreviewUrls[photo.driveFileId];
-
-          if (imageUrl) {
-            window.open(imageUrl, "_blank");
-          }
-        }}
-      />
-    ) : (
-      <span
-        style={{
-          padding: "7px 10px",
-          border: "1px solid #C7D6E9",
-          borderRadius: "7px",
-          color: "#526579",
-          fontSize: "11px",
-        }}
-      >
-        {photo.name || "Saved photo"}
-      </span>
-    )}
-
-    <button
-      type="button"
-      onClick={() =>
-        handleDeleteSavedRoomPhoto(room.id, photoIndex)
-      }
-      style={{
-        width: "100%",
-        border: "none",
-        background: "#FEF2F2",
-        color: "#B91C1C",
-        borderRadius: "5px",
-        padding: "6px 4px",
-        cursor: "pointer",
-        fontSize: "10px",
-        fontWeight: 750,
-      }}
-    >
-      Delete Photo
-    </button>
-  </div>
-))}
-
-            </div>
-          )}
+            ) : (
+              <span style={{ display: "inline-flex", alignItems: "center", color: accent }}><PropertyDetailIcon name={iconName} size="17px" color={accent}/></span>
+            )}
+            <span style={{ color: accent, fontSize: "10px", fontWeight: 800, letterSpacing: "0.45px", textTransform: "uppercase", overflowWrap: "anywhere" }}>{label}</span>
+          </div>
+          <div style={{ color: "#202B36", fontSize: "14px", lineHeight: 1.5, fontWeight: 600, overflowWrap: "anywhere", paddingLeft: isRating ? "0" : "26px" }}>
+            {Array.isArray(value) ? value.join(", ") : String(value)}
+          </div>
         </div>
       );
     })}
-
-    {(!selectedHotelProperty?.roomCategories ||
-      selectedHotelProperty.roomCategories.length === 0) && (
-      <div style={{ color: "#64748B", fontSize: "11px" }}>
-        No accommodation units registered.
+    {selectedHotelProperty?.propertyDescription && (
+      <div style={{ gridColumn: "1 / -1", padding: "2px 0 8px", borderBottom: "1px solid #E9EEF2" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "9px", marginBottom: "9px", color: selectedCategoryTheme?.primary || "#159F98" }}>
+          <PropertyDetailIcon name="clipboard-check" size="17px" color={selectedCategoryTheme?.primary || "#159F98"}/>
+          <span style={{ fontSize: "10px", fontWeight: 800, letterSpacing: "0.45px", textTransform: "uppercase" }}>Property Description</span>
+        </div>
+        <div style={{ color: "#202B36", fontSize: "13px", lineHeight: 1.6, paddingLeft: "26px" }}>{selectedHotelProperty.propertyDescription}</div>
       </div>
     )}
- 
-      </div>
-  </details>
+    {!selectedHotelProperty?.propertyName && <div style={{ gridColumn: "1 / -1", color: "#64748B", fontSize: "11px" }}>No basic property information available.</div>}
+  </div>
 
+ ) : section.number === "02" ? (
+  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))", gap: "10px", width: "100%", alignItems: "stretch" }}>
+    {[
+      ["country", "Country", "globe-2"],
+      ["stateProvince", "State / Province / Region", "map"],
+      ["city", "City", "building-2"],
+      ["area", "Area / Locality", "map-pin"],
+      ["postalCode", "Postal Code", "mailbox"],
+    ].filter(([name]) => selectedHotelProperty?.[name]).map(([name, label, iconName]) => (
+      <div key={name} style={{ display: "flex", alignItems: "flex-start", gap: "11px", minWidth: 0, padding: "12px 13px", border: "1px solid #DCE5ED", borderRadius: "10px", background: "rgba(255,255,255,.82)" }}>
+        <span style={{ display: "grid", placeItems: "center", flex: "0 0 30px", width: "30px", height: "30px", borderRadius: "8px", background: selectedCategoryTheme?.light || "#EAF5F3", color: selectedCategoryTheme?.primary || "#159F98" }}>
+          <PropertyDetailIcon name={iconName} size="18px" color={selectedCategoryTheme?.primary || "#159F98"}/>
+        </span>
+        <div style={{ minWidth: 0, paddingTop: "1px" }}>
+          <div style={{ color: "#536477", fontSize: "10px", fontWeight: 800, letterSpacing: ".35px", textTransform: "uppercase", lineHeight: 1.35 }}>{label}</div>
+          <div style={{ color: "#202B36", fontSize: "13px", lineHeight: 1.4, fontWeight: 700, overflowWrap: "anywhere", marginTop: "5px" }}>{String(selectedHotelProperty[name])}</div>
+        </div>
+      </div>
+    ))}
+    {selectedHotelProperty?.fullAddress && (
+      <div style={{ gridColumn: "1 / -1", display: "flex", alignItems: "flex-start", gap: "11px", minWidth: 0, padding: "12px 13px", border: "1px solid #DCE5ED", borderRadius: "10px", background: "rgba(255,255,255,.82)" }}>
+        <span style={{ display: "grid", placeItems: "center", flex: "0 0 30px", width: "30px", height: "30px", borderRadius: "8px", background: "#FFF5DF", color: "#D49A24" }}><PropertyDetailIcon name="map-pinned" size="18px" color="#D49A24"/></span>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ color: "#536477", fontSize: "10px", fontWeight: 800, letterSpacing: ".35px", textTransform: "uppercase" }}>Full Address</div>
+          <div style={{ color: "#202B36", fontSize: "13px", lineHeight: 1.45, fontWeight: 700, overflowWrap: "anywhere", marginTop: "5px" }}>{selectedHotelProperty.fullAddress}</div>
+        </div>
+      </div>
+    )}
+    {selectedHotelProperty?.googleMapsLocation && (
+      <div style={{ gridColumn: "1 / -1", display: "flex", alignItems: "flex-start", gap: "11px", minWidth: 0, padding: "12px 13px", border: "1px solid #DCE5ED", borderRadius: "10px", background: "rgba(255,255,255,.82)" }}>
+        <span style={{ display: "grid", placeItems: "center", flex: "0 0 30px", width: "30px", height: "30px", borderRadius: "8px", background: "#EAF2FF", color: "#2874C8" }}><PropertyDetailIcon name="link" size="18px" color="#2874C8"/></span>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ color: "#536477", fontSize: "10px", fontWeight: 800, letterSpacing: ".35px", textTransform: "uppercase" }}>Google Maps Location</div>
+          <a href={selectedHotelProperty.googleMapsLocation} target="_blank" rel="noreferrer" style={{ display: "inline-block", marginTop: "5px", color: "#17549A", fontSize: "13px", lineHeight: 1.45, fontWeight: 700, overflowWrap: "anywhere", textDecoration: "underline", textUnderlineOffset: "3px" }}>{selectedHotelProperty.googleMapsLocation}</a>
+        </div>
+      </div>
+    )}
+    {(selectedHotelProperty?.fullAddress || selectedHotelProperty?.city || selectedHotelProperty?.googleMapsLocation) && (
+      <>
+        <div style={{ gridColumn: "1 / -1", overflow: "hidden", border: "1px solid #CFEBDD", borderRadius: "10px", background: "linear-gradient(110deg, #E8F8F0 0%, #F4FCF8 100%)", padding: "13px 15px" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "14px", flexWrap: "wrap" }}>
+            <div style={{ display: "flex", alignItems: "flex-start", gap: "11px", minWidth: 0, flex: "1 1 280px" }}>
+              <PropertyDetailIcon name="map" size="22px" color="#159B78"/>
+              <div style={{ minWidth: 0 }}>
+                <strong style={{ display: "block", color: "#18352D", fontSize: "14px" }}>Property Location Map</strong>
+                <div style={{ color: "#536477", fontSize: "12px", lineHeight: 1.45, marginTop: "5px", overflowWrap: "anywhere" }}>{selectedHotelProperty?.fullAddress || [selectedHotelProperty?.city, selectedHotelProperty?.stateProvince, selectedHotelProperty?.country].filter(Boolean).join(", ")}</div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+        <div style={{ gridColumn: "1 / -1", overflow: "hidden", border: "1px solid #DCE5ED", borderRadius: "10px", background: "#FFFFFF", marginTop: "2px" }}>
+          <iframe title="Property location map" loading="lazy" referrerPolicy="no-referrer-when-downgrade" src={`https://www.google.com/maps?q=${encodeURIComponent(selectedHotelProperty?.fullAddress || [selectedHotelProperty?.city, selectedHotelProperty?.stateProvince, selectedHotelProperty?.country].filter(Boolean).join(", "))}&output=embed`} style={{ display: "block", width: "100%", height: "260px", border: 0 }}/>
+        </div>
+      </>
+    )}
+    {!( ["country", "stateProvince", "city", "area", "postalCode", "fullAddress", "googleMapsLocation"].some((name) => selectedHotelProperty?.[name])) && <div style={{ gridColumn: "1 / -1", color: "#64748B", fontSize: "11px" }}>No location information available.</div>}
+  </div>
+
+) : section.number === "03" ? (
+  <div style={{ display: "grid", gap: "14px", width: "100%" }}>
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", flexWrap: "wrap", padding: "15px 17px", borderRadius: "12px", background: `linear-gradient(115deg, ${selectedCategoryTheme?.light || "#EEF3FA"} 0%, #FFFFFF 78%)`, border: `1px solid ${selectedCategoryTheme?.border || "#DCE5ED"}` }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+        <span style={{ display: "grid", placeItems: "center", width: "46px", height: "46px", borderRadius: "13px", background: selectedCategoryTheme?.primary || "#173B70", color: "#FFFFFF" }}><PropertyDetailIcon name="contact-round" size="22px" color="#FFFFFF"/></span>
+        <span><strong style={{ display: "block", color: "#263746", fontSize: "15px" }}>Stay connected</strong><small style={{ display: "block", color: "#64748B", fontSize: "11px", marginTop: "3px" }}>Property reservation and communication details</small></span>
+      </div>
+      <span style={{ padding: "6px 10px", borderRadius: "20px", background: "#FFFFFF", border: `1px solid ${selectedCategoryTheme?.border || "#DCE5ED"}`, color: selectedCategoryTheme?.primary || "#173B70", fontSize: "10px", fontWeight: 800 }}>CONTACT DIRECTORY</span>
+    </div>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(235px,1fr))", gap: "12px", width: "100%" }}>
+      {[
+        {name:"contactPerson",label:"Reservation Contact Person",icon:"user-round",kind:"person",hint:"Primary property contact"},
+        {name:"contactPhone",label:"Contact Phone",icon:"phone",kind:"phone",hint:"Call the property"},
+        {name:"whatsappNumber",label:"WhatsApp Number",icon:"message-circle",kind:"whatsapp",hint:"Start a WhatsApp conversation"},
+        {name:"email",label:"Email Address",icon:"mail",kind:"email",hint:"Send an email"},
+        {name:"website",label:"Website",icon:"globe",kind:"website",hint:"Visit property website"},
+      ].filter((field) => selectedHotelProperty?.[field.name]).map((field) => {
+        const value = String(selectedHotelProperty[field.name]);
+        const phoneValue = value.replace(/[^+0-9]/g, "");
+        const href = field.kind === "email" ? `mailto:${value}` :
+          field.kind === "phone" ? `tel:${phoneValue}` :
+          field.kind === "whatsapp" ? `https://wa.me/${phoneValue.replace(/^\+/, "")}` :
+          field.kind === "website" ? (/^https?:\/\//i.test(value) ? value : `https://${value}`) : "";
+        return (
+          <div key={field.name} style={{ display: "flex", flexDirection: "column", gap: "12px", minWidth: 0, padding: "16px", border: "1px solid #E2EAF2", borderRadius: "12px", background: "#FFFFFF", boxShadow: "0 5px 16px rgba(15,35,60,.055)" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "11px" }}>
+              <span style={{ display: "grid", placeItems: "center", width: "42px", height: "42px", flex: "0 0 42px", borderRadius: "12px", background: selectedCategoryTheme?.light || "#EEF3FA", color: selectedCategoryTheme?.primary || "#173B70" }}><PropertyDetailIcon name={field.icon} size="20px"/></span>
+              <span style={{ minWidth: 0 }}><small style={{ display: "block", color: "#718096", fontSize: "9px", fontWeight: 850, letterSpacing: ".45px", textTransform: "uppercase" }}>{field.label}</small><strong style={{ display: "block", color: "#263746", fontSize: "13px", marginTop: "4px", overflowWrap: "anywhere" }}>{value}</strong></span>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", paddingTop: "9px", borderTop: "1px solid #EDF1F5" }}>
+              <small style={{ color: "#94A3B8", fontSize: "10px" }}>{field.hint}</small>
+              {href && <a href={href} target={field.kind === "website" || field.kind === "whatsapp" ? "_blank" : undefined} rel="noreferrer" style={{ flex: "0 0 auto", padding: "6px 9px", borderRadius: "7px", background: selectedCategoryTheme?.light || "#EEF3FA", color: selectedCategoryTheme?.primary || "#173B70", fontSize: "10px", fontWeight: 850, textDecoration: "none" }}>{field.kind === "email" ? "EMAIL ↗" : field.kind === "website" ? "VISIT ↗" : field.kind === "whatsapp" ? "WHATSAPP ↗" : "CALL ↗"}</a>}
+            </div>
+          </div>
+        );
+      })}
+      {!(["contactPerson","contactPhone","whatsappNumber","email","website"].some((name) => selectedHotelProperty?.[name])) && <div style={{ gridColumn: "1 / -1", padding: "24px", border: "1px dashed #CBD5E1", borderRadius: "12px", background: "#FFFFFF", color: "#64748B", textAlign: "center", fontSize: "12px" }}>No contact information has been recorded for this property.</div>}
+    </div>
+  </div>
+
+) : section.number === "04" ? (
+  <div style={{ display: "grid", gap: "16px", width: "100%" }}>
+    {(selectedHotelProperty?.roomCategories || []).map((room, index) => {
+      const labels = {
+        roomCategory: "Room Category", accommodationType: "Accommodation Type", villaType: "Villa Type", roomType: "Room Type", tentType: "Tent Type", lodgeUnitType: "Lodge Unit Type", dormitoryType: "Dormitory Type", apartmentType: "Apartment Type", unitName: "Unit Name", roomCount: "Room Count", numberOfRooms: "Number of Rooms", numberOfUnits: "Number of Units", roomNames: "Room / Unit Names", bedrooms: "Bedrooms", bedroomsPerVilla: "Bedrooms per Villa", bedroomsPerUnit: "Bedrooms per Unit", bedsPerDormitory: "Beds per Dormitory", bedsPerTent: "Beds per Tent", bedConfiguration: "Bed Configuration", customBedConfiguration: "Other Bed Configuration", maximumAdults: "Maximum Adults", maximumChildren: "Maximum Children", extraBedAvailable: "Extra Bed Availability", bathroomType: "Bathroom Type", privateBathroom: "Private Bathroom", kitchenType: "Kitchen Type", poolType: "Pool Type", poolAccess: "Pool Access", mealPlans: "Meal Plans", customMealPlan: "Custom Meal Plan", amenities: "Unit Amenities / Facilities", customAmenities: "Other Amenities", description: "Unit Description", roomDescription: "Room Description"
+      };
+      const customMap = { roomCategory: "customRoomCategory", accommodationType: "customAccommodationType", villaType: "customVillaType", roomType: "customRoomType", tentType: "customTentType", lodgeUnitType: "customLodgeUnitType", dormitoryType: "customDormitoryType", apartmentType: "customApartmentType", bedConfiguration: "customBedConfiguration", mealPlans: "customMealPlan", amenities: "customAmenities", bathroomType: "customBathroomType", kitchenType: "customKitchenType" };
+      const fields = Object.entries(labels).map(([name,label]) => {
+        let value = room[name];
+        if (Array.isArray(value)) value = value.filter((item) => item !== "Other" && item !== "Custom").join(", ");
+        const custom = customMap[name] ? room[customMap[name]] : "";
+        if (custom && name === "roomCategory" && room[name] === "Other") {
+          // For a custom Room Category, display only the entered category name.
+          value = custom;
+        } else if (custom && (room[name] === "Other" || room[name] === "Custom" || (Array.isArray(room[name]) && room[name].some((item) => ["Other","Custom"].includes(item))))) {
+          value = value ? `${value}, ${custom}` : custom;
+        }
+        return value === undefined || value === null || value === "" ? null : { name, label, value: String(value) };
+      }).filter(Boolean);
+      const title = room.customRoomCategory || room.customAccommodationType || room.customVillaType || room.customRoomType || room.customTentType || room.customLodgeUnitType || room.customDormitoryType || room.customApartmentType || room.roomCategory || room.accommodationType || room.villaType || room.roomType || room.tentType || room.lodgeUnitType || room.dormitoryType || room.apartmentType || room.unitName || `Accommodation Unit ${index + 1}`;
+      const photos = Array.isArray(room.photos) ? room.photos : [];
+      const photoUrl = (photo) => photo?.previewUrl || (photo?.driveFileId ? hotelPhotoPreviewUrls[photo.driveFileId] : "") || photo?.url || photo?.downloadURL || photo?.photoURL || "";
+      const amenitiesField = fields.find((field) => field.name === "amenities");
+      const amenities = amenitiesField ? amenitiesField.value.split(/,\s*/).filter(Boolean) : [];
+      const detailFields = fields.filter((field) => !["description","roomDescription","amenities","customAmenities"].includes(field.name));
+      const iconFor = (name) => /bed|bedroom|adult|child|guest/i.test(name) ? "bed-double" : /bath|toilet/i.test(name) ? "bath" : /kitchen|meal|food/i.test(name) ? "utensils" : /pool/i.test(name) ? "waves" : /room|unit|count|number/i.test(name) ? "door-open" : /size|area/i.test(name) ? "ruler" : "check-circle-2";
+      return (
+        <article key={room.id || index} style={{ display: "grid", gridTemplateColumns: "minmax(250px, .95fr) minmax(0, 1.2fr)", gap: "18px", padding: "16px", border: `1px solid ${selectedCategoryTheme?.border || "#DCE5ED"}`, borderRadius: "13px", background: "#FFFFFF", boxShadow: "0 5px 18px rgba(15,35,60,.06)" }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: "8px", marginBottom: "10px" }}><strong style={{ color: selectedCategoryTheme?.primary || "#173B70", fontSize: "11px", letterSpacing: ".5px" }}>UNIT {String(index + 1).padStart(2,"0")} · PHOTO GALLERY</strong><span style={{ color: "#64748B", fontSize: "10px" }}>{photos.length} photos</span></div>
+            <div style={{ display: "flex", gap: "9px", overflowX: "auto", paddingBottom: "8px", scrollSnapType: "x mandatory" }}>
+              {photos.length ? photos.map((photo, photoIndex) => <div key={`${photo.driveFileId || photo.name || "photo"}-${photoIndex}`} style={{ flex: "0 0 88%", minWidth: "215px", scrollSnapAlign: "start", overflow: "hidden", border: "1px solid #DCE5ED", borderRadius: "9px", background: "#F1F5F9" }}>{photoUrl(photo) ? <img src={photoUrl(photo)} alt={photo.name || `${title} photo ${photoIndex+1}`} onClick={() => window.open(photoUrl(photo),"_blank")} style={{ width: "100%", height: "220px", display: "block", objectFit: "cover", cursor: "zoom-in" }}/> : <div style={{ height: "220px", display: "grid", placeItems: "center", color: "#64748B", fontSize: "11px" }}><PropertyDetailIcon name="image-off" size="24px"/>Preview unavailable</div>}<div style={{ padding: "6px 8px", fontSize: "10px", color: "#526579", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{photo.name || `Photo ${photoIndex+1}`}</div></div>) : <div style={{ height: "220px", width: "100%", display: "grid", placeItems: "center", border: "1px dashed #B8C7D8", borderRadius: "9px", background: "#F7FAFC", color: "#64748B", fontSize: "11px" }}><div style={{ textAlign: "center" }}><PropertyDetailIcon name="images" size="27px"/><div style={{ marginTop: "7px" }}>No room photos added yet</div></div></div>}
+            </div>
+            <label style={{ display: "inline-flex", alignItems: "center", gap: "7px", marginTop: "5px", padding: "8px 11px", borderRadius: "7px", background: selectedCategoryTheme?.light || "#EEF3FA", border: `1px solid ${selectedCategoryTheme?.border || "#DCE5ED"}`, color: selectedCategoryTheme?.primary || "#173B70", cursor: "pointer", fontSize: "10px", fontWeight: 850 }}><PropertyDetailIcon name="image-plus" size="14px"/> ADD ROOM PHOTOS<input type="file" accept="image/*" multiple hidden onChange={async (event) => { const files = Array.from(event.target.files || []); if (files.length) await handleAddSavedRoomPhotos(room.id,files); event.target.value = ""; }}/></label>
+            {photos.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: "5px", marginTop: "8px" }}>{photos.map((photo,photoIndex) => <button key={`${photo.name || "photo"}-${photoIndex}`} type="button" onClick={() => handleDeleteSavedRoomPhoto(room.id,photoIndex)} style={{ padding: "4px 7px", border: "1px solid #FECACA", borderRadius: "5px", background: "#FFF5F5", color: "#B91C1C", fontSize: "9px", cursor: "pointer" }}>Remove {photoIndex+1}</button>)}</div>}
+          </div>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ marginBottom: "12px" }}><div style={{ color: "#64748B", fontSize: "9px", fontWeight: 900, letterSpacing: "1px", marginBottom: "4px" }}>ACCOMMODATION UNIT</div><h3 style={{ margin: 0, color: "#1F2937", fontSize: "20px", lineHeight: 1.25 }}>{title}</h3></div>
+            {(room.description || room.roomDescription) && <p style={{ margin: "0 0 13px", color: "#526579", fontSize: "12px", lineHeight: 1.65 }}>{room.description || room.roomDescription}</p>}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: "8px", marginBottom: "14px" }}>{detailFields.map((field) => <div key={field.name} style={{ display: "flex", alignItems: "center", gap: "8px", padding: "9px", border: "1px solid #E4EAF1", borderRadius: "8px", background: "#FAFCFE", minWidth: 0 }}><span style={{ color: selectedCategoryTheme?.primary || "#173B70" }}><PropertyDetailIcon name={iconFor(field.name)} size="16px"/></span><span style={{ minWidth: 0 }}><small style={{ display: "block", color: "#718096", fontSize: "9px", fontWeight: 750 }}>{field.label}</small><strong style={{ display: "block", color: "#263746", fontSize: "11px", marginTop: "2px", overflowWrap: "anywhere" }}>{field.value}</strong></span></div>)}</div>
+            {amenities.length > 0 && <div style={{ borderTop: "1px solid #E7EDF3", paddingTop: "12px" }}><div style={{ color: "#526579", fontSize: "10px", fontWeight: 900, letterSpacing: ".6px", marginBottom: "9px" }}>UNIT AMENITIES & FACILITIES</div><div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: "9px" }}>{amenities.map((amenity,amenityIndex) => { const a=amenity.toLowerCase(); const iconName=/wi[\s-]?fi|internet|wireless/.test(a)?"wifi":/tea|coffee/.test(a)?"coffee":/tv|television/.test(a)?"tv":/bed/.test(a)?"bed-double":/air condition|ac/.test(a)?"snowflake":/balcon/.test(a)?"mountain":/bath|shower/.test(a)?"bath":/wardrobe|closet/.test(a)?"door-closed":/desk/.test(a)?"briefcase-business":/water/.test(a)?"glass-water":"check-circle-2"; return <div key={`${amenity}-${amenityIndex}`} style={{ display: "flex", alignItems: "center", gap: "8px", color: "#3F5368", fontSize: "11px" }}><span style={{ color: selectedCategoryTheme?.primary || "#173B70", display: "inline-flex" }}><PropertyDetailIcon name={iconName} size="16px"/></span>{amenity}</div>; })}</div></div>}
+            {fields.filter((field) => field.name === "customAmenities").map((field) => <div key={field.name} style={{ marginTop: "10px", color: "#526579", fontSize: "11px" }}><strong>Additional facilities:</strong> {field.value}</div>)}
+          </div>
+        </article>
+      );
+    })}
+    {(!selectedHotelProperty?.roomCategories || selectedHotelProperty.roomCategories.length === 0) && <div style={{ padding: "35px", textAlign: "center", border: "1px dashed #B8C7D8", borderRadius: "10px", color: "#64748B" }}><PropertyDetailIcon name="bed-double" size="28px"/><div style={{ marginTop: "8px", fontWeight: 750 }}>No accommodation units registered.</div></div>}
+  </div>
 
 ) : section.number === "05" ? (
-  <div
-    style={{
-      display: "flex",
-      flexWrap: "wrap",
-      alignItems: "stretch",
-      gap: "8px",
-      width: "100%",
-    }}
-  >
+  <div style={{ display: "grid", gap: "11px", width: "100%" }}>
     {(() => {
-      const categoryId = selectedHotelProperty?.categoryId;
-
-      const facilityFieldNames = {
-        HOTEL: ["conferenceFacilities"],
-        RESORT: ["recreationalFacilities"],
-        HOMESTAY: ["familyFacilities"],
-        VILLA: ["privatePool"],
-        SAFARI_CAMP: ["safariActivities"],
-        SAFARI_LODGE: ["safariFacilities"],
-        GUEST_HOUSE: ["mealArrangements"],
-        SERVICED_APARTMENT: ["kitchenFacilities"],
-      };
-
-      const allowedFields = facilityFieldNames[categoryId] || [];
-
-      const categoryFields =
-        HOTEL_CATEGORY_FORM_CONFIG[categoryId]?.fields || [];
-
-      const selectedCategoryFacilities = categoryFields.filter(
-        (fieldConfig) => allowedFields.includes(fieldConfig.name)
-      );
-
-      const amenities = Array.isArray(selectedHotelProperty?.amenities)
-        ? selectedHotelProperty.amenities.filter(Boolean)
-        : [];
-
-     const renderCapsule = (label, value, key) => (
-  <div
-    key={key}
-    style={{
-      display: "flex",
-      alignItems: "center",
-      flexWrap: "wrap",
-      gap: "6px",
-      width: "fit-content",
-      maxWidth: "100%",
-      padding: "9px 12px",
-      border: "1px solid #C7D6E9",
-      borderRadius: "8px",
-      background: "#FFFFFF",
-    }}
-  >
-    <span
-      style={{
-        color: "#173B70",
-        fontSize: "11px",
-        fontWeight: 800,
-      }}
-    >
-      {label}:
-    </span>
-    <span
-      style={{
-  color: "#1E293B",
-  fontSize: "11px",
-  fontWeight: 700,
-  lineHeight: 1.5,
-  overflowWrap: "anywhere",
-}}
-    >
-      {value}
-    </span>
-  </div>
-);
-
-      return (
-        <>
-          {amenities.length > 0 &&
-            renderCapsule(
-              "Property Amenities",
-              amenities.join(", "),
-              "property-amenities",
-              
-            )}
-
-          {selectedCategoryFacilities.map((fieldConfig) => {
-            const fieldValue = selectedHotelProperty?.[fieldConfig.name];
-            const customValue =
-              selectedHotelProperty?.[`${fieldConfig.name}Custom`];
-
-            let displayValue = "";
-
-            if (Array.isArray(fieldValue)) {
-              displayValue = fieldValue
-                .filter((item) => item && item !== "Other")
-                .join(", ");
-            } else if (
-              fieldValue !== undefined &&
-              fieldValue !== null &&
-              fieldValue !== "" &&
-              fieldValue !== "Other"
-            ) {
-              displayValue = String(fieldValue);
-            }
-
-            if (
-              fieldValue === "Other" &&
-              customValue
-            ) {
-              displayValue = String(customValue);
-            }
-
-            if (!displayValue) return null;
-
-            return renderCapsule(
-              fieldConfig.label,
-              displayValue,
-              fieldConfig.name,
-              
-            );
-          })}
-
-          {amenities.length === 0 &&
-            !selectedCategoryFacilities.some((fieldConfig) => {
-              const value = selectedHotelProperty?.[fieldConfig.name];
-              const customValue =
-                selectedHotelProperty?.[`${fieldConfig.name}Custom`];
-
-              return (
-                (Array.isArray(value) && value.length > 0) ||
-                (value !== undefined &&
-                  value !== null &&
-                  value !== "" &&
-                  value !== "Other") ||
-                (value === "Other" && Boolean(customValue))
-              );
-            }) && (
-              <div
-                style={{
-                  color: "#64748B",
-                  fontSize: "11px",
-                }}
-              >
-                No property amenities or category-specific facilities recorded.
-              </div>
-            )}
-        </>
-      );
+      const categoryId=selectedHotelProperty?.categoryId;
+      const facilityFieldNames={HOTEL:["conferenceFacilities"],RESORT:["recreationalFacilities"],HOMESTAY:["familyFacilities"],VILLA:["privatePool"],SAFARI_CAMP:["safariActivities"],SAFARI_LODGE:["safariFacilities"],GUEST_HOUSE:["mealArrangements"],SERVICED_APARTMENT:["kitchenFacilities"]};
+      const allowed=facilityFieldNames[categoryId]||[];
+      const categoryFields=HOTEL_CATEGORY_FORM_CONFIG[categoryId]?.fields||[];
+      const selectedFields=categoryFields.filter((field)=>allowed.includes(field.name));
+      const amenities=Array.isArray(selectedHotelProperty?.amenities)?selectedHotelProperty.amenities.filter(Boolean):[];
+      const groups=[];
+      if(amenities.length) groups.push({label:"Property Amenities",icon:"sparkles",items:amenities});
+      selectedFields.forEach((field)=>{const raw=selectedHotelProperty?.[field.name];const custom=selectedHotelProperty?.[`${field.name}Custom`];let values=Array.isArray(raw)?raw.filter((item)=>item&&item!=="Other"):raw&&raw!=="Other"?[String(raw)]:[];if(custom&&(raw==="Other"||(Array.isArray(raw)&&raw.includes("Other"))))values.push(custom);if(values.length)groups.push({label:field.label,icon:/conference|meeting/i.test(field.label)?"presentation":/recreat|activity|sport/i.test(field.label)?"trophy":/pool|wellness|spa/i.test(field.label)?"waves":/meal|food|kitchen/i.test(field.label)?"utensils":"sparkles",items:values});});
+      if(!groups.length)return <div style={{color:"#64748B",fontSize:"11px"}}>No property amenities or category-specific facilities recorded.</div>;
+      return groups.map((group,index)=><div key={`${group.label}-${index}`} style={{padding:"13px 15px",border:"1px solid #E2EAF2",borderRadius:"10px",background:"#FFFFFF"}}><div style={{display:"flex",alignItems:"center",gap:"9px",marginBottom:"13px",color:"#173B70",fontSize:"13px",fontWeight:850}}><span style={{display:"grid",placeItems:"center",width:"32px",height:"32px",borderRadius:"9px",background:selectedCategoryTheme?.light||"#EEF3FA",color:selectedCategoryTheme?.primary||"#173B70"}}><PropertyDetailIcon name={group.icon} size="17px"/></span>{group.label}</div><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(165px,1fr))",columnGap:"20px",rowGap:"13px"}}>{group.items.flatMap((entry)=>String(entry).split(/,\s*/)).filter(Boolean).map((item,itemIndex)=>{const x=item.toLowerCase();const iconName=/wi[\s-]?fi|internet|wireless/.test(x)?"wifi":/pool|swim/.test(x)?"waves":/spa|wellness/.test(x)?"heart-pulse":/restaurant|dining|meal|food/.test(x)?"utensils":/parking|car/.test(x)?"car":/conference|meeting/.test(x)?"presentation":/game|sport/.test(x)?"trophy":/garden|outdoor/.test(x)?"trees":"check-circle-2";return <div key={`${item}-${itemIndex}`} style={{display:"flex",alignItems:"center",gap:"9px",minWidth:0,padding:"2px 0",color:"#43566B",fontSize:"12px",fontWeight:550,lineHeight:1.45}}><span style={{display:"inline-flex",flex:"0 0 auto",color:selectedCategoryTheme?.primary||"#173B70"}}><PropertyDetailIcon name={iconName} size="17px"/></span><span>{item}</span></div>;})}</div></div>);
     })()}
   </div>
+
 ) : section.number === "06" ? (
-  <div
-    style={{
-      display: "flex",
-      flexWrap: "wrap",
-      alignItems: "stretch",
-      gap: "8px",
-      width: "100%",
-    }}
-  >
+  <div style={{ display: "grid", gap: "14px", width: "100%" }}>
+    <div style={{ display: "flex", alignItems: "center", gap: "12px", padding: "15px 17px", borderRadius: "12px", background: `linear-gradient(115deg, ${selectedCategoryTheme?.light || "#EEF3FA"} 0%, #FFFFFF 82%)`, border: `1px solid ${selectedCategoryTheme?.border || "#DCE5ED"}` }}>
+      <span style={{ display: "grid", placeItems: "center", width: "46px", height: "46px", borderRadius: "13px", background: selectedCategoryTheme?.primary || "#173B70", color: "#FFFFFF" }}><PropertyDetailIcon name="calendar-clock" size="22px" color="#FFFFFF"/></span>
+      <span><strong style={{ display: "block", color: "#263746", fontSize: "15px" }}>Guest operations</strong><small style={{ display: "block", color: "#64748B", fontSize: "11px", marginTop: "3px" }}>Arrival, departure and on-site communication</small></span>
+    </div>
     {(() => {
-      const operationalFields = [
-        ["checkInTime", "Check-in"],
-        ["checkOutTime", "Check-out"],
-      ];
-
-      const timeFields = operationalFields.filter(
-        ([fieldName]) => selectedHotelProperty?.[fieldName]
-      );
-
-      const languages = Array.isArray(selectedHotelProperty?.languages)
-        ? selectedHotelProperty.languages.filter(Boolean)
-        : [];
-
-      const renderCapsule = (label, value, key) => (
-        <div
-          key={key}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: "6px",
-            width: "fit-content",
-            maxWidth: "100%",
-            padding: "9px 12px",
-            border: "1px solid #C7D6E9",
-            borderRadius: "8px",
-            background: "#FFFFFF",
-          }}
-        >
-          <span
-            style={{
-              color: "#173B70",
-              fontSize: "11px",
-              fontWeight: 800,
-            }}
-          >
-            {label}:
-          </span>
-
-          <span
-            style={{
-              color: "#1E293B",
-              fontSize: "11px",
-              fontWeight: 700,
-              lineHeight: 1.5,
-              overflowWrap: "anywhere",
-            }}
-          >
-            {value}
-          </span>
-        </div>
-      );
-
+      const checkIn = selectedHotelProperty?.checkInTime || "";
+      const checkOut = selectedHotelProperty?.checkOutTime || "";
+      const languages = Array.isArray(selectedHotelProperty?.languages) ? selectedHotelProperty.languages.filter(Boolean) : [];
+      const hasAny = Boolean(checkIn || checkOut || languages.length);
       return (
         <>
-          {timeFields.map(([fieldName, label]) =>
-            renderCapsule(
-              label,
-              selectedHotelProperty[fieldName],
-              fieldName
-            )
-          )}
-
-          {languages.length > 0 &&
-            renderCapsule(
-              "Languages Spoken",
-              languages.join(", "),
-              "languages"
-            )}
-
-          {timeFields.length === 0 && languages.length === 0 && (
-            <div style={{ color: "#64748B", fontSize: "11px" }}>
-              No operational details recorded.
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: "12px" }}>
+            {[
+              {label:"Check-in",value:checkIn,icon:"log-in",desc:"Guest arrival time"},
+              {label:"Check-out",value:checkOut,icon:"log-out",desc:"Guest departure time"},
+            ].filter((item) => item.value).map((item) => (
+              <div key={item.label} style={{ position: "relative", overflow: "hidden", display: "flex", alignItems: "center", gap: "14px", padding: "17px", border: "1px solid #E2EAF2", borderRadius: "12px", background: "#FFFFFF", boxShadow: "0 5px 16px rgba(15,35,60,.055)" }}>
+                <span style={{ display: "grid", placeItems: "center", width: "48px", height: "48px", flex: "0 0 48px", borderRadius: "14px", background: selectedCategoryTheme?.light || "#EEF3FA", color: selectedCategoryTheme?.primary || "#173B70" }}><PropertyDetailIcon name={item.icon} size="22px"/></span>
+                <span><small style={{ display: "block", color: "#718096", fontSize: "10px", fontWeight: 850, textTransform: "uppercase", letterSpacing: ".45px" }}>{item.label}</small><strong style={{ display: "block", color: "#263746", fontSize: "22px", lineHeight: 1.2, marginTop: "4px" }}>{item.value}</strong><small style={{ display: "block", color: "#94A3B8", fontSize: "10px", marginTop: "3px" }}>{item.desc}</small></span>
+              </div>
+            ))}
+          </div>
+          {languages.length > 0 && (
+            <div style={{ padding: "15px 17px", border: "1px solid #E2EAF2", borderRadius: "12px", background: "#FFFFFF", boxShadow: "0 5px 16px rgba(15,35,60,.04)" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "12px" }}><span style={{ display: "grid", placeItems: "center", width: "38px", height: "38px", borderRadius: "11px", background: selectedCategoryTheme?.light || "#EEF3FA", color: selectedCategoryTheme?.primary || "#173B70" }}><PropertyDetailIcon name="languages" size="19px"/></span><span><strong style={{ display: "block", color: "#263746", fontSize: "13px" }}>Languages Spoken</strong><small style={{ color: "#94A3B8", fontSize: "10px" }}>Languages available to assist guests</small></span></div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>{languages.map((language,index) => <span key={`${language}-${index}`} style={{ padding: "7px 12px", borderRadius: "20px", background: selectedCategoryTheme?.light || "#EEF3FA", border: `1px solid ${selectedCategoryTheme?.border || "#DCE5ED"}`, color: "#334155", fontSize: "11px", fontWeight: 750 }}>{language}</span>)}</div>
             </div>
           )}
+          {!hasAny && <div style={{ padding: "24px", border: "1px dashed #CBD5E1", borderRadius: "12px", background: "#FFFFFF", color: "#64748B", textAlign: "center", fontSize: "12px" }}>No operational details have been recorded for this property.</div>}
         </>
       );
     })()}
@@ -5161,8 +4653,8 @@ style={{
     alignItems: "center",
     justifyContent: "center",
     gap: "8px",
-    width: "125px",
-    minHeight: "145px",
+    width: "190px",
+    minHeight: "190px",
     padding: "10px",
     border: "1px dashed #8BA8C8",
     borderRadius: "8px",
@@ -5170,7 +4662,7 @@ style={{
     color: selectedCategoryTheme?.primary || "#173B70",
   }}
 >
-  <icon name="plus-circle" size="24px" />
+  <PropertyDetailIcon name="plus-circle" size="24px" />
 
 
 <button
@@ -5221,8 +4713,8 @@ style={{
     display: "flex",
     flexDirection: "column",
     gap: "7px",
-    width: "125px",
-    padding: "7px",
+    width: "190px",
+    padding: "8px",
     border: "1px solid #C7D6E9",
     borderRadius: "8px",
     background: "#FFFFFF",
@@ -5247,7 +4739,7 @@ style={{
   }}
   style={{
     width: "100%",
-    height: "85px",
+    height: "132px",
     objectFit: "cover",
     borderRadius: "5px",
     border: "1px solid #E2E8F0",
@@ -5257,7 +4749,7 @@ style={{
   ) : (
     <div
       style={{
-        height: "85px",
+        height: "132px",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -5266,14 +4758,14 @@ style={{
         color: "#64748B",
       }}
     >
-      <icon name="image" size="22px" />
+      <PropertyDetailIcon name="image" size="22px" />
     </div>
   )}
 
   <span
     title={photo.name || `Property Photo ${index + 1}`}
     style={{
-      color: "#1E293B",
+      color: selectedCategoryTheme?.primary || "#173B70",
       fontSize: "10px",
       fontWeight: 700,
       overflow: "hidden",
@@ -5315,52 +4807,33 @@ style={{
       );
     })()}
   </div>
-) : section.number === "08" ? (
-  <div
-    style={{
-      display: "flex",
-      flexWrap: "wrap",
-      gap: "8px",
-      width: "100%",
-    }}
-  >
+ ) : section.number === "08" ? (
+  <div style={{ display: "grid", gridTemplateColumns: "minmax(240px, .9fr) minmax(280px, 1.4fr)", gap: "13px", width: "100%" }}>
     {(() => {
       const status = selectedHotelProperty?.status || "Active";
       const isActive = status === "Active";
-
+      const recordId = selectedHotelProperty?.propertyId || selectedHotelProperty?.id || "";
+      const formatStamp = (value) => {
+        if (!value) return "";
+        try {
+          const date = value?.toDate ? value.toDate() : new Date(value);
+          return Number.isNaN(date.getTime()) ? "" : date.toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+        } catch { return ""; }
+      };
+      const created = formatStamp(selectedHotelProperty?.createdAt);
+      const updated = formatStamp(selectedHotelProperty?.updatedAt || selectedHotelProperty?.lastUpdatedAt);
       return (
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "7px",
-            width: "fit-content",
-            padding: "9px 12px",
-            border: `1px solid ${isActive ? "#BBE5CC" : "#F5D6A5"}`,
-            borderRadius: "8px",
-            background: "#FFFFFF",
-          }}
-        >
-          <span
-            style={{
-              color: "#173B70",
-              fontSize: "11px",
-              fontWeight: 800,
-            }}
-          >
-            Registration Status:
-          </span>
-
-          <span
-            style={{
-              color: isActive ? "#15803D" : "#B45309",
-              fontSize: "11px",
-              fontWeight: 800,
-            }}
-          >
-            {status}
-          </span>
-        </div>
+        <>
+          <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "16px", minHeight: "150px", padding: "19px", border: `1px solid ${isActive ? "#B7E4C7" : "#F4D6A0"}`, borderRadius: "13px", background: isActive ? "linear-gradient(135deg,#F0FDF4 0%,#FFFFFF 100%)" : "linear-gradient(135deg,#FFFBEB 0%,#FFFFFF 100%)", boxShadow: "0 5px 16px rgba(15,35,60,.045)" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}><small style={{ color: "#64748B", fontSize: "9px", fontWeight: 900, letterSpacing: ".7px" }}>PROPERTY REGISTRATION</small><span style={{ display: "grid", placeItems: "center", width: "42px", height: "42px", borderRadius: "13px", background: isActive ? "#DCFCE7" : "#FEF3C7", color: isActive ? "#15803D" : "#B45309" }}><PropertyDetailIcon name={isActive ? "badge-check" : "alert-circle"} size="22px"/></span></div>
+            <div><strong style={{ display: "block", color: isActive ? "#15803D" : "#B45309", fontSize: "25px", lineHeight: 1.15 }}>{status}</strong><small style={{ display: "block", color: "#64748B", fontSize: "11px", marginTop: "5px" }}>{isActive ? "This property is marked as active." : "This property is currently marked inactive."}</small></div>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: "10px", alignContent: "start" }}>
+            {recordId && <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "14px", border: "1px solid #E2EAF2", borderRadius: "11px", background: "#FFFFFF" }}><span style={{ display: "grid", placeItems: "center", width: "38px", height: "38px", borderRadius: "11px", background: selectedCategoryTheme?.light || "#EEF3FA", color: selectedCategoryTheme?.primary || "#173B70" }}><PropertyDetailIcon name="fingerprint" size="19px"/></span><span style={{ minWidth: 0 }}><small style={{ display: "block", color: "#718096", fontSize: "9px", fontWeight: 850 }}>PROPERTY RECORD ID</small><strong style={{ display: "block", color: "#263746", fontSize: "12px", marginTop: "4px", overflowWrap: "anywhere" }}>{recordId}</strong></span></div>}
+            {created && <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "14px", border: "1px solid #E2EAF2", borderRadius: "11px", background: "#FFFFFF" }}><span style={{ display: "grid", placeItems: "center", width: "38px", height: "38px", borderRadius: "11px", background: selectedCategoryTheme?.light || "#EEF3FA", color: selectedCategoryTheme?.primary || "#173B70" }}><PropertyDetailIcon name="calendar-plus" size="19px"/></span><span><small style={{ display: "block", color: "#718096", fontSize: "9px", fontWeight: 850 }}>RECORD CREATED</small><strong style={{ display: "block", color: "#263746", fontSize: "11px", marginTop: "4px" }}>{created}</strong></span></div>}
+            {updated && <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "14px", border: "1px solid #E2EAF2", borderRadius: "11px", background: "#FFFFFF" }}><span style={{ display: "grid", placeItems: "center", width: "38px", height: "38px", borderRadius: "11px", background: selectedCategoryTheme?.light || "#EEF3FA", color: selectedCategoryTheme?.primary || "#173B70" }}><PropertyDetailIcon name="clock" size="19px"/></span><span><small style={{ display: "block", color: "#718096", fontSize: "9px", fontWeight: 850 }}>LAST UPDATED</small><strong style={{ display: "block", color: "#263746", fontSize: "11px", marginTop: "4px" }}>{updated}</strong></span></div>}
+          </div>
+        </>
       );
     })()}
   </div>
@@ -5437,29 +4910,122 @@ style={{
     </p>
   </div>
 
-  <button
-    type="button"
-    onClick={() => {
-      setSelectedAccommodationCategory(null);
-      setHotelMasterPage("categories");
-      setHotelFormData({});
-      setSavedHotelProperty(null);
-    }}
+  <div
     style={{
-      padding: "9px 15px",
-      border: "none",
-      borderRadius: "7px",
-      background: selectedCategoryTheme?.primary || "#173B70",
-      color: "#FFFFFF",
-      fontSize: "12px",
-      fontWeight: 750,
-      cursor: "pointer",
-      boxShadow: "0 2px 6px rgba(0,0,0,0.14)",
-      whiteSpace: "nowrap",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "flex-end",
+      flexWrap: "wrap",
+      gap: "12px",
     }}
   >
-    ← Back to Categories
-  </button>
+    <div role="group" aria-label="Form navigation actions" style={{ display: "inline-flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+    <button
+      type="button"
+      onClick={() => {
+        if (!confirmDiscardHotelForm()) return;
+        setIsHotelFormDirty(false);
+        setHotelMasterPage("listing");
+        setHotelFormData({});
+        setIsHotelFormDirty(false);
+        setActiveAddEditSection("basic");
+        setAddEditViewMode("section");
+        setSavedHotelProperty(null);
+        setIsEditingHotelProperty(false);
+      }}
+      onMouseEnter={(e) => { e.currentTarget.style.textDecoration = "underline"; }}
+      onMouseLeave={(e) => { e.currentTarget.style.textDecoration = "none"; }}
+      onFocus={(e) => { e.currentTarget.style.textDecoration = "underline"; e.currentTarget.style.outline = "2px solid rgba(8,127,140,.45)"; e.currentTarget.style.outlineOffset = "4px"; }}
+      onBlur={(e) => { e.currentTarget.style.textDecoration = "none"; e.currentTarget.style.outline = "none"; }}
+      style={{ padding: "6px 1px", border: "none", borderRadius: 0, background: "transparent", color: "#087F8C", fontSize: "12px", fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap", textDecoration: "none", textUnderlineOffset: "5px", textDecorationThickness: "2px" }}
+    >
+      <span aria-hidden="true" style={{ display: "inline-flex", verticalAlign: "-2px", marginRight: 5 }}>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+      </span>
+      Back to Directory
+    </button>
+
+    <span aria-hidden="true" style={{ width: 1, height: 18, background: "rgba(100,116,139,.42)", flex: "0 0 1px", alignSelf: "center" }} />
+
+    <button
+      type="button"
+      onClick={() => {
+        if (!confirmDiscardHotelForm()) return;
+        setIsHotelFormDirty(false);
+        setSelectedAccommodationCategory(null);
+        setHotelMasterPage("categories");
+        setHotelFormData({});
+        setSavedHotelProperty(null);
+        setIsEditingHotelProperty(false);
+      }}
+      onMouseEnter={(e) => { e.currentTarget.style.textDecoration = "underline"; }}
+      onMouseLeave={(e) => { e.currentTarget.style.textDecoration = "none"; }}
+      onFocus={(e) => { e.currentTarget.style.textDecoration = "underline"; e.currentTarget.style.outline = "2px solid rgba(81,70,165,.35)"; e.currentTarget.style.outlineOffset = "4px"; }}
+      onBlur={(e) => { e.currentTarget.style.textDecoration = "none"; e.currentTarget.style.outline = "none"; }}
+      style={{ padding: "6px 1px", border: "none", borderRadius: 0, background: "transparent", color: "#5146A5", fontSize: "12px", fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap", textDecoration: "none", textUnderlineOffset: "5px", textDecorationThickness: "2px" }}
+    >
+      <span aria-hidden="true" style={{ display: "inline-flex", verticalAlign: "-2px", marginRight: 5 }}>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+      </span>
+      Back to Categories
+    </button>
+    </div>
+    <span aria-hidden="true" style={{ width: 1, height: 27, background: "rgba(100,116,139,.42)", flex: "0 0 1px" }} />
+    <div
+      role="group"
+      aria-label="Form view mode"
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: "13px",
+        padding: 0,
+        border: "none",
+        borderRadius: 0,
+        background: "transparent",
+        flex: "0 0 auto",
+      }}
+    >
+      {[
+        ["section", "panels-top-left", "Section"],
+        ["full", "scroll-text", "Full Form"],
+      ].map(([mode, icon, label]) => {
+        const selected = addEditViewMode === mode;
+        return (
+          <button
+            key={mode}
+            type="button"
+            onClick={() => setAddEditViewMode(mode)}
+            aria-pressed={selected}
+            onMouseEnter={(e) => { e.currentTarget.style.textDecoration = "underline"; }}
+            onMouseLeave={(e) => { e.currentTarget.style.textDecoration = "none"; }}
+            onFocus={(e) => { e.currentTarget.style.textDecoration = "underline"; e.currentTarget.style.outline = "2px solid rgba(8,127,140,.35)"; e.currentTarget.style.outlineOffset = "3px"; }}
+            onBlur={(e) => { e.currentTarget.style.textDecoration = "none"; e.currentTarget.style.outline = "none"; }}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "5px",
+              padding: "6px 1px",
+              border: "none",
+              borderRadius: 0,
+              borderBottom: selected ? "2px solid #087F8C" : "2px solid transparent",
+              background: "transparent",
+              color: selected ? "#087F8C" : "#526579",
+              fontSize: "11px",
+              fontWeight: selected ? 850 : 700,
+              cursor: "pointer",
+              whiteSpace: "nowrap",
+              textDecoration: "none",
+              textUnderlineOffset: "4px",
+            }}
+          >
+            <PropertyDetailIcon name={icon} size="14px" />
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  </div>
 </div>
 
 
@@ -5487,17 +5053,22 @@ style={{
       }}
     >
       PROPERTY SCOPE
-      <select
+      <OrbitzSelect
         value={hotelFormData.propertyScope || ""}
         onChange={(e) => {
           const scope = e.target.value;
 
+          setIsHotelFormDirty(true);
           setHotelFormData((prev) => ({
             ...prev,
             propertyScope: scope,
             country: scope === "domestic" ? "India" : "",
             stateProvince: "",
             city: "",
+            area: "",
+            postalCode: "",
+            fullAddress: "",
+            googleMapsLocation: "",
           }));
 
           setHotelStates([]);
@@ -5515,7 +5086,7 @@ style={{
         <option value="">Select Property Scope</option>
         <option value="domestic">Domestic Property — India</option>
         <option value="international">International Property</option>
-      </select>
+      </OrbitzSelect>
     </label>
   </div>
 )}
@@ -5523,34 +5094,106 @@ style={{
 
 
     
-<div
+<div ref={addEditDashboardRef} style={{
+  position: "relative",
+  height: addEditViewMode === "full" && isAddEditDashboardStuck ? `${addEditDashboardHeight}px` : "auto",
+  marginTop: "18px",
+  marginBottom: "18px",
+}}>
+<div style={{
+  position: addEditViewMode === "full" && isAddEditDashboardStuck ? "fixed" : (addEditViewMode === "full" ? "sticky" : "relative"),
+  top: addEditViewMode === "full" ? 0 : "auto",
+  left: addEditViewMode === "full" && isAddEditDashboardStuck ? 0 : "auto",
+  right: addEditViewMode === "full" && isAddEditDashboardStuck ? 0 : "auto",
+  transform: "none",
+  width: addEditViewMode === "full" && isAddEditDashboardStuck ? "100vw" : "100%",
+  maxWidth: "none",
+  boxSizing: "border-box",
+  zIndex: addEditViewMode === "full" ? 1000 : 1,
+  marginTop: 0,
+  marginBottom: 0,
+  background: "#243945",
+  border: "1px solid #344D5A",
+  borderRadius: "13px",
+  padding: "10px 12px 12px",
+  boxShadow: "0 5px 16px rgba(20,42,54,0.13)",
+}}>
+  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", padding: "3px 5px 10px" }}>
+    <div style={{ color: "#E7F0F3", fontSize: "11px", fontWeight: 850, letterSpacing: "1px" }}>PROPERTY SECTIONS</div>
+    <div style={{ display: "inline-flex", alignItems: "center", gap: "5px", color: "#B9D5D6", fontSize: "10px", fontWeight: 700, whiteSpace: "nowrap" }}><span style={{ display: "inline-grid", placeItems: "center", width: "14px", height: "14px", flex: "0 0 14px", borderRadius: "50%", background: "#83E2D1" }}><svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true" style={{ display: "block" }}><path d="M3.2 8.2 6.4 11.2 12.8 4.8" fill="none" stroke="#173B45" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg></span> Information entered</div>
+  </div>
+  <div style={{ display: "grid", gridTemplateColumns: "repeat(8, minmax(112px, 1fr))", overflowX: "auto", scrollbarWidth: "thin" }}>
+    {[
+      ["basic","Basic Details","building-2"], ["location","Location","map-pin"], ["contact","Contact","contact"], ["units","Rooms & Units","bed-double"],
+      ["amenities","Amenities","sparkles"], ["operational","Operations","clipboard-list"], ["photos","Photos","images"], ["status","Status","badge-check"]
+    ].map(([key,label,icon], index) => {
+      const active = activeAddEditSection === key;
+      return <button key={key} type="button" onClick={() => {
+        setActiveAddEditSection(key);
+        if (addEditViewMode === "full") {
+          window.requestAnimationFrame(() => {
+            document.getElementById(`add-edit-section-${key}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+          });
+        }
+      }} style={{ position: "relative", minWidth: "112px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "7px", padding: "12px 7px 13px", border: 0, borderRight: index === 7 ? "none" : "1px solid #526773", borderRadius: 0, background: active ? "rgba(131,226,209,0.075)" : "transparent", color: active ? "#83E2D1" : "#B9C8D0", cursor: "pointer", transition: "background 160ms ease", fontSize: "10px", fontWeight: active ? 850 : 700, whiteSpace: "nowrap" }}>
+        <span style={{ display: "grid", placeItems: "center", width: "29px", height: "29px", borderRadius: "9px", background: active ? (selectedCategoryTheme?.light || "#E8F5F2") : "rgba(255,255,255,0.07)", color: active ? (selectedCategoryTheme?.primary || "#138A75") : "#B9C8D0" }}><PropertyDetailIcon name={icon} size="16px" /></span>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>{label}{sectionHasEnteredData(key) && <span aria-label="Information entered" title="Information entered" style={{ display: "inline-grid", placeItems: "center", width: "14px", height: "14px", flex: "0 0 14px", borderRadius: "50%", background: "#83E2D1" }}><svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true" style={{ display: "block" }}><path d="M3.2 8.2 6.4 11.2 12.8 4.8" fill="none" stroke="#173B45" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg></span>}</span>
+        <span style={{ position: "absolute", bottom: 0, left: "12%", right: "12%", height: "3px", borderRadius: "4px 4px 0 0", background: active ? "#F2B75E" : "transparent" }} />
+      </button>;
+    })}
+  </div>
+</div>
+</div>
+
+<div id="add-edit-section-basic"
+
   style={{
+    scrollMarginTop: addEditViewMode === "full" ? "165px" : "0px",
+    display: addEditViewMode === "full" || activeAddEditSection === "basic" ? "block" : "none",
     marginTop: "20px",
-    padding: "16px",
-    background: selectedCategoryTheme?.light,
-    border: `1px solid ${selectedCategoryTheme?.border}`,
-    borderLeft: `4px solid ${selectedCategoryTheme?.primary || "#0D9488"}`,
-    borderRadius: "9px",
+    padding: "20px",
+    background: "#DCE8F4",
+    border: "1px solid #8FAAC6",
+    borderRadius: "12px",
+    boxShadow: "0 3px 12px rgba(15, 35, 60, 0.035)",
   }}
 >
+{/* ADD / EDIT SECTION NAVIGATION */}
+
+
 {/* BASIC PROPERTY DETAILS */}
 <div
   style={{
-      display: "inline-flex",
+      display: "flex",
       alignItems: "center",
-      maxWidth: "100%",
-      padding: "6px 42px 6px 10px",
-      marginBottom: "14px",
-      borderRadius: "6px",
-      background: `linear-gradient(90deg, ${selectedCategoryTheme?.primary || "#0D9488"} 0%, ${selectedCategoryTheme?.primary || "#0D9488"} calc(100% - 44px), ${selectedCategoryTheme?.light || "#F1F5F9"} 100%)`,
-      color: "#FFFFFF",
-      fontSize: "15px",
-      fontWeight: 800,
-      letterSpacing: "0.4px",
-      lineHeight: 1.3,
+      gap: "11px",
+      width: "100%",
+      marginBottom: "18px",
+      paddingBottom: "13px",
+      borderBottom: "1px solid #E9EEF3",
     }}
 >
-  01. BASIC PROPERTY DETAILS
+  <span
+    style={{
+      display: "inline-grid",
+      placeItems: "center",
+      width: "34px",
+      height: "34px",
+      flex: "0 0 34px",
+      borderRadius: "9px",
+      background: selectedCategoryTheme?.light || "#EEF5F5",
+      color: selectedCategoryTheme?.primary || "#0D9488",
+      fontSize: "12px",
+      fontWeight: 900,
+      letterSpacing: "0.2px",
+    }}
+  >
+    01
+  </span>
+  <span style={{ display: "grid", placeItems: "center", width: "34px", height: "34px", flex: "0 0 34px", borderRadius: "9px", background: selectedCategoryTheme?.light || "#E8F5F2", color: selectedCategoryTheme?.primary || "#138A75" }}><PropertyDetailIcon name="building-2" size="17px" /></span>
+  <span style={{ color: "#17324D", fontSize: "15px", fontWeight: 850, letterSpacing: "0.1px" }}>
+    BASIC PROPERTY DETAILS
+  </span>
 </div>
 
 <div
@@ -5586,14 +5229,14 @@ style={{
             minHeight: "85px",
             border: `1px solid ${selectedCategoryTheme?.border}`,
             borderRadius: "7px",
-            background: selectedCategoryTheme?.light,
+            background: "#FFFFFF",
             fontSize: "13px",
             resize: "vertical",
           }}
         />
       ) : fieldConfig.type === "select" ? (
         <>
-          <select
+          <OrbitzSelect
             value={hotelFormData[fieldConfig.name] || ""}
             required={fieldConfig.required}
             onChange={(e) =>
@@ -5603,7 +5246,7 @@ style={{
               padding: "11px",
               border: `1px solid ${selectedCategoryTheme?.border}`,
               borderRadius: "7px",
-              background: selectedCategoryTheme?.light,
+              background: "#FFFFFF",
               fontSize: "13px",
             }}
           >
@@ -5619,7 +5262,7 @@ style={{
               !fieldConfig.options.includes("Other") && (
                 <option value="Other">Other / Enter Manually</option>
               )}
-          </select>
+          </OrbitzSelect>
 
           {fieldConfig.allowCustom &&
             hotelFormData[fieldConfig.name] === "Other" && (
@@ -5670,7 +5313,7 @@ style={{
             padding: "11px",
             border: `1px solid ${selectedCategoryTheme?.border}`,
             borderRadius: "7px",
-            background: selectedCategoryTheme?.light,
+            background: "#FFFFFF",
             outlineColor: selectedCategoryTheme?.primary,
             fontSize: "13px",
           }}
@@ -5737,7 +5380,7 @@ style={{
 
               {fieldConfig.type === "select" ? (
                 <>
-                  <select
+                  <OrbitzSelect
                     value={hotelFormData[fieldConfig.name] || ""}
                     required={fieldConfig.required}
                     onChange={(e) =>
@@ -5747,7 +5390,7 @@ style={{
                       padding: "11px",
                       border: `1px solid ${selectedCategoryTheme?.border}`,
                       borderRadius: "7px",
-                      background: selectedCategoryTheme?.light,
+                      background: "#FFFFFF",
                       fontSize: "13px",
                     }}
                   >
@@ -5763,7 +5406,7 @@ style={{
                       !fieldConfig.options?.includes("Other") && (
                         <option value="Other">Other / Enter Manually</option>
                       )}
-                  </select>
+                  </OrbitzSelect>
 
                   {fieldConfig.allowCustom &&
                     hotelFormData[fieldConfig.name] === "Other" && (
@@ -5801,7 +5444,7 @@ style={{
                     padding: "11px",
                     border: `1px solid ${selectedCategoryTheme?.border}`,
                     borderRadius: "7px",
-                    background: selectedCategoryTheme?.light,
+                    background: "#FFFFFF",
                     fontSize: "13px",
                   }}
                 />
@@ -5852,7 +5495,7 @@ style={{
 
                 {fieldConfig.type === "select" ? (
                   <>
-                    <select
+                    <OrbitzSelect
                       value={hotelFormData[fieldConfig.name] || ""}
                       required={fieldConfig.required}
                       onChange={(e) =>
@@ -5862,7 +5505,7 @@ style={{
                         padding: "11px",
                         border: `1px solid ${selectedCategoryTheme?.border}`,
                         borderRadius: "7px",
-                        background: selectedCategoryTheme?.light,
+                        background: "#FFFFFF",
                         fontSize: "13px",
                       }}
                     >
@@ -5878,7 +5521,7 @@ style={{
                         !fieldConfig.options?.includes("Other") && (
                           <option value="Other">Other / Enter Manually</option>
                         )}
-                    </select>
+                    </OrbitzSelect>
 
                     {fieldConfig.allowCustom &&
                       hotelFormData[fieldConfig.name] === "Other" && (
@@ -5927,7 +5570,7 @@ style={{
                       padding: "11px",
                       border: `1px solid ${selectedCategoryTheme?.border}`,
                       borderRadius: "7px",
-                      background: selectedCategoryTheme?.light,
+                      background: "#FFFFFF",
                       fontSize: "13px",
                     }}
                   />
@@ -5945,34 +5588,52 @@ style={{
 </div>
 
 
-<div
+<div id="add-edit-section-location"
+
   style={{
+    scrollMarginTop: addEditViewMode === "full" ? "165px" : "0px",
+    display: addEditViewMode === "full" || activeAddEditSection === "location" ? "block" : "none",
     marginTop: "20px",
-    padding: "16px",
-    background: selectedCategoryTheme?.light,
-    border: `1px solid ${selectedCategoryTheme?.border}`,
-    borderLeft: `4px solid ${selectedCategoryTheme?.primary || "#0D9488"}`,
-    borderRadius: "9px",
+    padding: "20px",
+    background: "#D4EAE8",
+    border: "1px solid #83BDB8",
+    borderRadius: "12px",
+    boxShadow: "0 3px 12px rgba(15, 35, 60, 0.035)",
   }}
 >
 {/* LOCATION DETAILS */}
 <div
   style={{
-      display: "inline-flex",
-      alignItems: "center",
-      maxWidth: "100%",
-      padding: "6px 42px 6px 10px",
-      marginBottom: "14px",
-      borderRadius: "6px",
-      background: `linear-gradient(90deg, ${selectedCategoryTheme?.primary || "#0D9488"} 0%, ${selectedCategoryTheme?.primary || "#0D9488"} calc(100% - 44px), ${selectedCategoryTheme?.light || "#F1F5F9"} 100%)`,
-      color: "#FFFFFF",
-      fontSize: "15px",
-      fontWeight: 800,
-      letterSpacing: "0.4px",
-      lineHeight: 1.3,
-    }}
+    display: "flex",
+    alignItems: "center",
+    gap: "11px",
+    width: "100%",
+    marginBottom: "18px",
+    paddingBottom: "13px",
+    borderBottom: "1px solid #E9EEF3",
+  }}
 >
-  02. LOCATION DETAILS
+  <span
+    style={{
+      display: "inline-grid",
+      placeItems: "center",
+      width: "34px",
+      height: "34px",
+      flex: "0 0 34px",
+      borderRadius: "9px",
+      background: selectedCategoryTheme?.light || "#EEF5F5",
+      color: selectedCategoryTheme?.primary || "#0D9488",
+      fontSize: "12px",
+      fontWeight: 900,
+      letterSpacing: "0.2px",
+    }}
+  >
+    02
+  </span>
+  <span style={{ display: "grid", placeItems: "center", width: "34px", height: "34px", flex: "0 0 34px", borderRadius: "9px", background: selectedCategoryTheme?.light || "#E8F5F2", color: selectedCategoryTheme?.primary || "#138A75" }}><PropertyDetailIcon name="map-pin" size="17px" /></span>
+  <span style={{ color: "#17324D", fontSize: "15px", fontWeight: 850, letterSpacing: "0.1px" }}>
+    LOCATION DETAILS
+  </span>
 </div>
 
 <div
@@ -6024,6 +5685,7 @@ style={{
       loading={countriesLoading}
       theme={selectedCategoryTheme}
       onChange={(country) => {
+        setIsHotelFormDirty(true);
         setHotelFormData((prev) => ({
   ...prev,
   country,
@@ -6070,6 +5732,7 @@ style={{
     loading={statesLoading}
     theme={selectedCategoryTheme}
     onChange={(stateProvince) => {
+      setIsHotelFormDirty(true);
       setHotelFormData((prev) => ({
   ...prev,
   stateProvince,
@@ -6130,6 +5793,7 @@ style={{
     loading={citiesLoading}
     theme={selectedCategoryTheme}
     onChange={(city) => {
+  setIsHotelFormDirty(true);
   setHotelFormData((prev) => ({
     ...prev,
     city,
@@ -6308,34 +5972,52 @@ style={{
    
 
 </div>
-<div
+<div id="add-edit-section-contact"
+
   style={{
+    scrollMarginTop: addEditViewMode === "full" ? "165px" : "0px",
+    display: addEditViewMode === "full" || activeAddEditSection === "contact" ? "block" : "none",
     marginTop: "20px",
-    padding: "16px",
-    background: selectedCategoryTheme?.light,
-    border: `1px solid ${selectedCategoryTheme?.border}`,
-    borderLeft: `4px solid ${selectedCategoryTheme?.primary || "#0D9488"}`,
-    borderRadius: "9px",
+    padding: "20px",
+    background: "#E2DDF1",
+    border: "1px solid #B2A5D2",
+    borderRadius: "12px",
+    boxShadow: "0 3px 12px rgba(15, 35, 60, 0.035)",
   }}
 >
 {/* CONTACT DETAILS */}
 <div
   style={{
-      display: "inline-flex",
-      alignItems: "center",
-      maxWidth: "100%",
-      padding: "6px 42px 6px 10px",
-      marginBottom: "14px",
-      borderRadius: "6px",
-      background: `linear-gradient(90deg, ${selectedCategoryTheme?.primary || "#0D9488"} 0%, ${selectedCategoryTheme?.primary || "#0D9488"} calc(100% - 44px), ${selectedCategoryTheme?.light || "#F1F5F9"} 100%)`,
-      color: "#FFFFFF",
-      fontSize: "15px",
-      fontWeight: 800,
-      letterSpacing: "0.4px",
-      lineHeight: 1.3,
-    }}
+    display: "flex",
+    alignItems: "center",
+    gap: "11px",
+    width: "100%",
+    marginBottom: "18px",
+    paddingBottom: "13px",
+    borderBottom: "1px solid #E9EEF3",
+  }}
 >
-  03. CONTACT DETAILS
+  <span
+    style={{
+      display: "inline-grid",
+      placeItems: "center",
+      width: "34px",
+      height: "34px",
+      flex: "0 0 34px",
+      borderRadius: "9px",
+      background: selectedCategoryTheme?.light || "#EEF5F5",
+      color: selectedCategoryTheme?.primary || "#0D9488",
+      fontSize: "12px",
+      fontWeight: 900,
+      letterSpacing: "0.2px",
+    }}
+  >
+    03
+  </span>
+  <span style={{ display: "grid", placeItems: "center", width: "34px", height: "34px", flex: "0 0 34px", borderRadius: "9px", background: selectedCategoryTheme?.light || "#E8F5F2", color: selectedCategoryTheme?.primary || "#138A75" }}><PropertyDetailIcon name="contact" size="17px" /></span>
+  <span style={{ color: "#17324D", fontSize: "15px", fontWeight: 850, letterSpacing: "0.1px" }}>
+    CONTACT DETAILS
+  </span>
 </div>
 
 <div
@@ -6415,56 +6097,72 @@ style={{
     
 
 </div>
-<div
+<div id="add-edit-section-units"
+
   style={{
+    scrollMarginTop: addEditViewMode === "full" ? "165px" : "0px",
+    display: addEditViewMode === "full" || activeAddEditSection === "units" ? "block" : "none",
     marginTop: "20px",
-    padding: "16px",
-    background: selectedCategoryTheme?.light,
-    border: `1px solid ${selectedCategoryTheme?.border}`,
-    borderLeft: `4px solid ${selectedCategoryTheme?.primary || "#0D9488"}`,
-    borderRadius: "9px",
+    padding: "20px",
+    background: "#F0DED2",
+    border: "1px solid #C99B7B",
+    borderRadius: "12px",
+    boxShadow: "0 3px 12px rgba(15, 35, 60, 0.035)",
   }}
 >
 {/* CATEGORY-SPECIFIC ACCOMMODATION UNITS */}
 <div
   style={{
-      display: "inline-flex",
-      alignItems: "center",
-      maxWidth: "100%",
-      padding: "6px 42px 6px 10px",
-      marginBottom: "14px",
-      borderRadius: "6px",
-      background: `linear-gradient(90deg, ${selectedCategoryTheme?.primary || "#0D9488"} 0%, ${selectedCategoryTheme?.primary || "#0D9488"} calc(100% - 44px), ${selectedCategoryTheme?.light || "#F1F5F9"} 100%)`,
-      color: "#FFFFFF",
-      fontSize: "15px",
-      fontWeight: 800,
-      letterSpacing: "0.4px",
-      lineHeight: 1.3,
-    }}
+    display: "flex",
+    alignItems: "center",
+    gap: "11px",
+    width: "100%",
+    marginBottom: "18px",
+    paddingBottom: "13px",
+    borderBottom: "1px solid #E9EEF3",
+  }}
 >
-  
-{selectedAccommodationCategory?.id === "RESORT"
-  ? "04. RESORT ACCOMMODATION CATEGORIES"
-  : selectedAccommodationCategory?.id === "VILLA"
-  ? "04. VILLA ACCOMMODATION CATEGORIES"
-  : selectedAccommodationCategory?.id === "HOMESTAY"
-  ? "04. HOMESTAY ROOM CATEGORIES"
-  : selectedAccommodationCategory?.id === "SAFARI_CAMP"
-  ? "04. TENT / CAMP ACCOMMODATION CATEGORIES"
-  : selectedAccommodationCategory?.id === "SAFARI_LODGE"
-  ? "04. LODGE ACCOMMODATION CATEGORIES"
-  : selectedAccommodationCategory?.id === "GUEST_HOUSE"
-  ? "04. GUEST HOUSE ROOM CATEGORIES"
-  : selectedAccommodationCategory?.id === "SERVICED_APARTMENT"
-  ? "04. APARTMENT CATEGORIES"
-  : selectedAccommodationCategory?.id === "BOUTIQUE_STAY"
-  ? "04. BOUTIQUE ACCOMMODATION CATEGORIES"
-  : selectedAccommodationCategory?.id === "HOSTEL"
-  ? "04. DORMITORY / PRIVATE ROOM CATEGORIES"
-  : selectedAccommodationCategory?.id === "OTHER"
-  ? "04. ACCOMMODATION CATEGORIES"
-  : "04. ROOM CATEGORIES"}
-
+  <span
+    style={{
+      display: "inline-grid",
+      placeItems: "center",
+      width: "34px",
+      height: "34px",
+      flex: "0 0 34px",
+      borderRadius: "9px",
+      background: selectedCategoryTheme?.light || "#EEF5F5",
+      color: selectedCategoryTheme?.primary || "#0D9488",
+      fontSize: "12px",
+      fontWeight: 900,
+      letterSpacing: "0.2px",
+    }}
+  >
+    04
+  </span>
+  <span style={{ display: "grid", placeItems: "center", width: "34px", height: "34px", flex: "0 0 34px", borderRadius: "9px", background: selectedCategoryTheme?.light || "#E8F5F2", color: selectedCategoryTheme?.primary || "#138A75" }}><PropertyDetailIcon name="bed-double" size="17px" /></span>
+  <span style={{ color: "#17324D", fontSize: "15px", fontWeight: 850, letterSpacing: "0.1px", lineHeight: 1.35 }}>
+    {selectedAccommodationCategory?.id === "RESORT"
+      ? "RESORT ACCOMMODATION CATEGORIES"
+      : selectedAccommodationCategory?.id === "VILLA"
+      ? "VILLA ACCOMMODATION CATEGORIES"
+      : selectedAccommodationCategory?.id === "HOMESTAY"
+      ? "HOMESTAY ROOM CATEGORIES"
+      : selectedAccommodationCategory?.id === "SAFARI_CAMP"
+      ? "TENT / CAMP ACCOMMODATION CATEGORIES"
+      : selectedAccommodationCategory?.id === "SAFARI_LODGE"
+      ? "LODGE ACCOMMODATION CATEGORIES"
+      : selectedAccommodationCategory?.id === "GUEST_HOUSE"
+      ? "GUEST HOUSE ROOM CATEGORIES"
+      : selectedAccommodationCategory?.id === "SERVICED_APARTMENT"
+      ? "APARTMENT CATEGORIES"
+      : selectedAccommodationCategory?.id === "BOUTIQUE_STAY"
+      ? "BOUTIQUE ACCOMMODATION CATEGORIES"
+      : selectedAccommodationCategory?.id === "HOSTEL"
+      ? "DORMITORY / PRIVATE ROOM CATEGORIES"
+      : selectedAccommodationCategory?.id === "OTHER"
+      ? "ACCOMMODATION CATEGORIES"
+      : "ROOM CATEGORIES"}
+  </span>
 </div>
 
 
@@ -6591,12 +6289,13 @@ style={{
 ) : selectedAccommodationCategory?.id === "OTHER" ? (
   <OtherAccommodationForm
     value={hotelFormData.otherAccommodation || {}}
-    onChange={(next) =>
+    onChange={(next) => {
+      setIsHotelFormDirty(true);
       setHotelFormData((prev) => ({
         ...prev,
         otherAccommodation: next,
-      }))
-    }
+      }));
+    }}
     theme={selectedCategoryTheme}
     templates={otherAccommodationTemplates.filter((template) => template.isActive !== false)}
     onTemplatesChange={handleOtherAccommodationTemplatesChange}
@@ -6705,7 +6404,7 @@ hotelRoomCategories.map((room, index) => {
     letterSpacing: "0.2px",
   }}
 >
-  <icon name="bed-double" size="xs" />
+  <PropertyDetailIcon name="bed-double" size="xs" />
   <span style={{ marginLeft: "5px" }}>
     {room.numberOfRooms
       ? `${room.numberOfRooms} ROOMS`
@@ -7508,8 +7207,9 @@ hotelRoomCategories.map((room, index) => {
 
 <div
   style={{
+    display: (activeAddEditSection === "amenities" || activeAddEditSection === "operational") ? "grid" : "none",
     display: "grid",
-    gridTemplateColumns: "minmax(0, 1.2fr) minmax(280px, 1fr)",
+    gridTemplateColumns: "minmax(0, 1fr)",
     gap: "14px",
     alignItems: "stretch",
     marginTop: "20px",
@@ -7520,33 +7220,58 @@ hotelRoomCategories.map((room, index) => {
 
 
 {/* PROPERTY AMENITIES */}
-<div
+<div id="add-edit-section-amenities"
+
   style={{
+    scrollMarginTop: addEditViewMode === "full" ? "165px" : "0px",
+    display: addEditViewMode === "full" || activeAddEditSection === "amenities" ? "block" : "none",
     marginTop: "20px",
     padding: "16px",
-    background: selectedCategoryTheme?.light,
-    border: `1px solid ${selectedCategoryTheme?.border}`,
-    borderLeft: `4px solid ${selectedCategoryTheme?.primary || "#0D9488"}`,
-    borderRadius: "9px",
+    background: "#D9EADF",
+    border: "1px solid #8DB99A",
+    borderRadius: "10px",
+    boxShadow: "0 2px 8px rgba(15, 35, 60, 0.035)",
   }}
 >
   <div
     style={{
-      display: "inline-flex",
+      display: "flex",
       alignItems: "center",
-      maxWidth: "100%",
-      padding: "6px 42px 6px 10px",
-      marginBottom: "14px",
-      borderRadius: "6px",
-      background: `linear-gradient(90deg, ${selectedCategoryTheme?.primary || "#0D9488"} 0%, ${selectedCategoryTheme?.primary || "#0D9488"} calc(100% - 44px), ${selectedCategoryTheme?.light || "#F1F5F9"} 100%)`,
-      color: "#FFFFFF",
-      fontSize: "15px",
-      fontWeight: 800,
-      letterSpacing: "0.4px",
-      lineHeight: 1.3,
+      gap: "10px",
+      marginBottom: "16px",
+      paddingBottom: "12px",
+      borderBottom: "1px solid #E8EEF4",
     }}
   >
-    05. PROPERTY AMENITIES & FACILITIES
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        width: "34px",
+        height: "34px",
+        flex: "0 0 34px",
+        borderRadius: "8px",
+        background: selectedCategoryTheme?.light || "#EEF3FA",
+        color: selectedCategoryTheme?.primary || "#173B70",
+        fontSize: "12px",
+        fontWeight: 900,
+      }}
+    >
+      05
+    </span>
+  <span style={{ display: "grid", placeItems: "center", width: "34px", height: "34px", flex: "0 0 34px", borderRadius: "9px", background: selectedCategoryTheme?.light || "#E8F5F2", color: selectedCategoryTheme?.primary || "#138A75" }}><PropertyDetailIcon name="sparkles" size="17px" /></span>
+    <span
+      style={{
+        color: "#17324F",
+        fontSize: "14px",
+        fontWeight: 850,
+        letterSpacing: "0.25px",
+        lineHeight: 1.3,
+      }}
+    >
+      PROPERTY AMENITIES & FACILITIES
+    </span>
   </div>
 
   <div
@@ -7579,33 +7304,58 @@ hotelRoomCategories.map((room, index) => {
 
 
 {/* PROPERTY OPERATIONAL DETAILS */}
-<div
+<div id="add-edit-section-operational"
+
   style={{
+    scrollMarginTop: addEditViewMode === "full" ? "165px" : "0px",
+    display: addEditViewMode === "full" || activeAddEditSection === "operational" ? "block" : "none",
     marginTop: "20px",
     padding: "16px",
-    background: selectedCategoryTheme?.light,
-    border: `1px solid ${selectedCategoryTheme?.border}`,
-    borderLeft: `4px solid ${selectedCategoryTheme?.primary || "#0D9488"}`,
-    borderRadius: "9px",
+    background: "#D8E7F0",
+    border: "1px solid #8EB4CC",
+    borderRadius: "10px",
+    boxShadow: "0 2px 8px rgba(15, 35, 60, 0.035)",
   }}
 >
   <div
     style={{
-      display: "inline-flex",
+      display: "flex",
       alignItems: "center",
-      maxWidth: "100%",
-      padding: "6px 42px 6px 10px",
-      marginBottom: "14px",
-      borderRadius: "6px",
-      background: `linear-gradient(90deg, ${selectedCategoryTheme?.primary || "#0D9488"} 0%, ${selectedCategoryTheme?.primary || "#0D9488"} calc(100% - 44px), ${selectedCategoryTheme?.light || "#F1F5F9"} 100%)`,
-      color: "#FFFFFF",
-      fontSize: "15px",
-      fontWeight: 800,
-      letterSpacing: "0.4px",
-      lineHeight: 1.3,
+      gap: "10px",
+      marginBottom: "16px",
+      paddingBottom: "12px",
+      borderBottom: "1px solid #E8EEF4",
     }}
   >
-    06. PROPERTY OPERATIONAL DETAILS
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        minWidth: "34px",
+        height: "34px",
+        padding: "0 8px",
+        borderRadius: "9px",
+        background: selectedCategoryTheme?.light || "#EEF3FA",
+        color: selectedCategoryTheme?.primary || "#173B70",
+        fontSize: "12px",
+        fontWeight: 900,
+      }}
+    >
+      06
+    </span>
+  <span style={{ display: "grid", placeItems: "center", width: "34px", height: "34px", flex: "0 0 34px", borderRadius: "9px", background: selectedCategoryTheme?.light || "#E8F5F2", color: selectedCategoryTheme?.primary || "#138A75" }}><PropertyDetailIcon name="clipboard-list" size="17px" /></span>
+    <span
+      style={{
+        color: "#17324F",
+        fontSize: "14px",
+        fontWeight: 850,
+        letterSpacing: "0.25px",
+        lineHeight: 1.3,
+      }}
+    >
+      PROPERTY OPERATIONAL DETAILS
+    </span>
   </div>
 
   
@@ -7753,33 +7503,51 @@ minWidth: "180px",
 
 
 {/* PROPERTY PHOTOS */}
-<div
+<div id="add-edit-section-photos"
+
   style={{
+    scrollMarginTop: addEditViewMode === "full" ? "165px" : "0px",
+    display: addEditViewMode === "full" || activeAddEditSection === "photos" ? "block" : "none",
     marginTop: "20px",
-    padding: "16px",
-    background: selectedCategoryTheme?.light,
-    border: `1px solid ${selectedCategoryTheme?.border}`,
-    borderLeft: `4px solid ${selectedCategoryTheme?.primary || "#0D9488"}`,
-    borderRadius: "9px",
+    padding: "18px",
+    background: "#EEDCE4",
+    border: "1px solid #C99AAF",
+    borderRadius: "11px",
+    boxShadow: "0 3px 12px rgba(15, 35, 60, 0.045)",
   }}
 >
   <div
     style={{
-      display: "inline-flex",
+      display: "flex",
       alignItems: "center",
-      maxWidth: "100%",
-      padding: "6px 42px 6px 10px",
-      marginBottom: "14px",
-      borderRadius: "6px",
-      background: `linear-gradient(90deg, ${selectedCategoryTheme?.primary || "#0D9488"} 0%, ${selectedCategoryTheme?.primary || "#0D9488"} calc(100% - 44px), ${selectedCategoryTheme?.light || "#F1F5F9"} 100%)`,
-      color: "#FFFFFF",
-      fontSize: "15px",
-      fontWeight: 800,
-      letterSpacing: "0.4px",
-      lineHeight: 1.3,
+      gap: "11px",
+      width: "100%",
+      paddingBottom: "13px",
+      marginBottom: "16px",
+      borderBottom: "1px solid #E7EDF3",
     }}
   >
-    07. PROPERTY PHOTOS
+    <span
+      aria-hidden="true"
+      style={{
+        display: "grid",
+        placeItems: "center",
+        flex: "0 0 auto",
+        width: "34px",
+        height: "34px",
+        borderRadius: "9px",
+        background: selectedCategoryTheme?.light || "#EEF3FA",
+        color: selectedCategoryTheme?.primary || "#173B70",
+        fontSize: "12px",
+        fontWeight: 900,
+      }}
+    >
+      07
+    </span>
+  <span style={{ display: "grid", placeItems: "center", width: "34px", height: "34px", flex: "0 0 34px", borderRadius: "9px", background: selectedCategoryTheme?.light || "#E8F5F2", color: selectedCategoryTheme?.primary || "#138A75" }}><PropertyDetailIcon name="images" size="17px" /></span>
+    <span style={{ color: "#17324F", fontSize: "14px", fontWeight: 850, letterSpacing: "0.2px" }}>
+      PROPERTY PHOTOS
+    </span>
   </div>
 
   <div
@@ -7980,33 +7748,51 @@ minWidth: "180px",
 
 
 {/* PROPERTY STATUS */}
-<div
+<div id="add-edit-section-status"
+
   style={{
+    scrollMarginTop: addEditViewMode === "full" ? "165px" : "0px",
+    display: addEditViewMode === "full" || activeAddEditSection === "status" ? "block" : "none",
     marginTop: "20px",
-    padding: "16px",
-    background: selectedCategoryTheme?.light,
-    border: `1px solid ${selectedCategoryTheme?.border}`,
-    borderLeft: `4px solid ${selectedCategoryTheme?.primary || "#0D9488"}`,
-    borderRadius: "9px",
+    padding: "18px",
+    background: "#EEE5D0",
+    border: "1px solid #C8B27A",
+    borderRadius: "11px",
+    boxShadow: "0 3px 12px rgba(15, 35, 60, 0.045)",
   }}
 >
   <div
     style={{
-      display: "inline-flex",
+      display: "flex",
       alignItems: "center",
-      maxWidth: "100%",
-      padding: "6px 42px 6px 10px",
-      marginBottom: "14px",
-      borderRadius: "6px",
-      background: `linear-gradient(90deg, ${selectedCategoryTheme?.primary || "#0D9488"} 0%, ${selectedCategoryTheme?.primary || "#0D9488"} calc(100% - 44px), ${selectedCategoryTheme?.light || "#F1F5F9"} 100%)`,
-      color: "#FFFFFF",
-      fontSize: "15px",
-      fontWeight: 800,
-      letterSpacing: "0.4px",
-      lineHeight: 1.3,
+      gap: "11px",
+      width: "100%",
+      paddingBottom: "13px",
+      marginBottom: "16px",
+      borderBottom: "1px solid #E7EDF3",
     }}
   >
-    08. PROPERTY STATUS
+    <span
+      aria-hidden="true"
+      style={{
+        display: "grid",
+        placeItems: "center",
+        flex: "0 0 auto",
+        width: "34px",
+        height: "34px",
+        borderRadius: "9px",
+        background: selectedCategoryTheme?.light || "#EEF3FA",
+        color: selectedCategoryTheme?.primary || "#173B70",
+        fontSize: "12px",
+        fontWeight: 900,
+      }}
+    >
+      08
+    </span>
+  <span style={{ display: "grid", placeItems: "center", width: "34px", height: "34px", flex: "0 0 34px", borderRadius: "9px", background: selectedCategoryTheme?.light || "#E8F5F2", color: selectedCategoryTheme?.primary || "#138A75" }}><PropertyDetailIcon name="badge-check" size="17px" /></span>
+    <span style={{ color: "#17324F", fontSize: "14px", fontWeight: 850, letterSpacing: "0.2px" }}>
+      PROPERTY STATUS
+    </span>
   </div>
 
   <div
@@ -8022,7 +7808,7 @@ minWidth: "180px",
   >
     <span>Registration Status</span>
 
-    <select
+    <OrbitzSelect
       value={hotelFormData.status || "Active"}
       onChange={(e) =>
         handleHotelFormChange("status", e.target.value)
@@ -8045,7 +7831,7 @@ minWidth: "180px",
     >
       <option value="Active">Active</option>
       <option value="Inactive">Inactive</option>
-    </select>
+    </OrbitzSelect>
 
     <small
       style={{
@@ -8107,12 +7893,23 @@ minWidth: "180px",
         justifyContent: "flex-end",
         gap: "10px",
         marginTop: "25px",
+        padding: "12px 14px",
         flexWrap: "wrap",
+        position: "sticky",
+        bottom: "0",
+        zIndex: 20,
+        background: "rgba(255,255,255,0.96)",
+        border: "1px solid #DCE5EC",
+        borderRadius: "10px",
+        boxShadow: "0 -5px 18px rgba(25,48,62,0.09)",
+        backdropFilter: "blur(8px)",
       }}
     >
       <button
         type="button"
       onClick={() => {
+  if (!confirmDiscardHotelForm()) return;
+  setIsHotelFormDirty(false);
   setHotelPropertySaveMessage("");
   setHotelPropertySaveError("");
 
@@ -8171,7 +7968,7 @@ minWidth: "180px",
 
 
 ) : activeSection === "hotel-suppliers" ? (
-  <div style={{ marginTop: "12px", padding: "10px", background: "#FFFFFF", border: "1px solid #E1E8F0", borderRadius: "12px" }}>
+  <div className="orbitz-glass-surface" style={{ marginTop: "12px", padding: "10px", background: "rgba(255,255,255,.10)", border: "1px solid #E1E8F0", borderRadius: "12px", width:"100%", maxWidth:"none", minWidth:0, boxSizing:"border-box", backdropFilter:"none", WebkitBackdropFilter:"none" }}>
     <HotelSuppliers
       isAdmin={isAdmin}
       accommodationTemplates={otherAccommodationTemplates}
@@ -8193,6 +7990,7 @@ minWidth: "180px",
         setSupplierReturnSupplierId(supplierId || "");
         setSelectedAccommodationCategory(category);
         setSelectedHotelProperty(property);
+        setActivePropertyDetailSection("home");
         setHotelMasterPage("details-preview");
         setActiveSection("hotel-master");
       }}

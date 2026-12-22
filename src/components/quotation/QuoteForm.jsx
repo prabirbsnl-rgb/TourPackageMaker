@@ -1,3 +1,4 @@
+import OrbitzSelect from "../OrbitzSelect.jsx";
 
 
 import { useState, useEffect } from "react";
@@ -56,7 +57,8 @@ setQuotationLink,
 quotationContext,
 availableLeads,
 loadingLeads,
-openItineraryLibraryRequest
+openItineraryLibraryRequest,
+closeItineraryLibraryRequest
 
 } = props;
 
@@ -175,6 +177,12 @@ const [expandedPolicyId, setExpandedPolicyId] =
             setShowItineraryTemplateLibrary(true);
         }
     }, [openItineraryLibraryRequest]);
+
+    useEffect(() => {
+        if (closeItineraryLibraryRequest > 0) {
+            setShowItineraryTemplateLibrary(false);
+        }
+    }, [closeItineraryLibraryRequest]);
 
 
     const [showPdfSectionAdder, setShowPdfSectionAdder] =
@@ -775,7 +783,7 @@ return (
 
             {/* QUOTATION MODE */}
 
-            <select
+            <OrbitzSelect
                 value={commonData?.quoteMode || ""}
                 onChange={(e) =>
                     setCommonData({
@@ -813,7 +821,7 @@ return (
                 <option value="itinerary">
                     Day Wise Itinerary
                 </option>
-            </select>
+            </OrbitzSelect>
 
 
             {/* TEMPLATE LIBRARY */}
@@ -1110,7 +1118,7 @@ flexShrink: 1
 
     {/* THEME SELECTOR */}
 
-    <select
+    <OrbitzSelect
       value={
         commonData?.pdfTheme?.name ||
         "Default"
@@ -1181,7 +1189,7 @@ flexShrink: 1
         Custom
       </option>
 
-    </select>
+    </OrbitzSelect>
 
   </div>
 
@@ -2450,7 +2458,8 @@ overflow: "visible",
 
 <div
   style={{
-    display: "flex",
+    display: "grid",
+    gridTemplateColumns: "auto minmax(260px, 1fr) minmax(220px, 0.8fr)",
     alignItems: "center",
     gap: "10px",
     marginBottom: "8px",
@@ -2480,7 +2489,7 @@ overflow: "visible",
 
 
 
-  <select
+  <OrbitzSelect
     value={quotationLink.leadId}
    onChange={(e) => {
 
@@ -2637,7 +2646,7 @@ customDestination:
 
     style={{
       ...inputStyle,
-      width: "360px",
+      width: "100%",
       maxWidth: "100%",
       marginBottom: 0,
       boxSizing: "border-box",
@@ -2674,7 +2683,7 @@ customDestination:
 
     ))}
 
-  </select>
+  </OrbitzSelect>
 
   {quotationLink.leadId && (
 
@@ -2691,6 +2700,60 @@ customDestination:
 
 )}
 
+  <div
+    style={{
+      display: "grid",
+      gridTemplateColumns: "auto minmax(130px, 1fr) auto",
+      alignItems: "center",
+      gap: "6px",
+      minWidth: 0
+    }}
+  >
+    <label style={{
+      fontSize: "11px",
+      fontWeight: 700,
+      color: "#475569",
+      whiteSpace: "nowrap"
+    }}>
+      Quotation Date
+    </label>
+    <input
+      type="date"
+      value={commonData?.quotationDate || ""}
+      onChange={(e) => setCommonData({
+        ...commonData,
+        quotationDate: e.target.value
+      })}
+      style={{
+        ...inputStyle,
+        marginBottom: 0,
+        boxSizing: "border-box",
+        width: "100%",
+        minWidth: 0
+      }}
+    />
+    {commonData?.quotationDate && (
+      <button
+        type="button"
+        title="Clear quotation date"
+        onClick={() => setCommonData({
+          ...commonData,
+          quotationDate: ""
+        })}
+        style={{
+          border: "1px solid #cbd5e1",
+          background: "#fff",
+          color: "#64748b",
+          borderRadius: "5px",
+          width: "25px",
+          height: "30px",
+          cursor: "pointer",
+          fontWeight: 700
+        }}
+      >×</button>
+    )}
+  </div>
+
 </div>
 
 
@@ -2699,50 +2762,11 @@ customDestination:
   style={{
     display: "grid",
     gridTemplateColumns:
-      "minmax(170px, 0.7fr) minmax(220px, 1fr) minmax(170px, 0.75fr) minmax(280px, 1.25fr)",
+      "minmax(220px, 1fr) minmax(200px, 0.75fr) minmax(280px, 1.25fr)",
     gap: "10px",
     marginBottom: "10px"
   }}
 >
-
-
-  {/* QUOTATION DATE */}
-
-<div
-  style={{
-    minWidth: 0
-  }}
->
-  <label
-    style={{
-      display: "block",
-      marginBottom: "4px",
-      fontSize: "11px",
-      fontWeight: 700,
-      color: "#475569"
-    }}
-  >
-    Quotation Date
-  </label>
-
-  <input
-    type="date"
-    value={commonData?.quotationDate || ""}
-    onChange={(e) =>
-      setCommonData({
-        ...commonData,
-        quotationDate: e.target.value
-      })
-    }
-    style={{
-      ...inputStyle,
-      marginBottom: 0,
-      boxSizing: "border-box",
-      width: "100%"
-    }}
-  />
-</div>
-
 
 
       <input
@@ -2810,13 +2834,15 @@ customDestination:
       "minmax(220px, 1fr) minmax(230px, 1fr) minmax(150px, 0.7fr) minmax(150px, 0.7fr)",
     gap: "8px",
     marginBottom: "10px",
-    alignItems: "center"
+    alignItems: "center",
+    position: "relative",
+    zIndex: 120
   }}
 >
 
   {/* DESTINATION */}
 
-  <select
+  <OrbitzSelect
     value={commonData?.destination || ""}
     onChange={(e) => {
 
@@ -2908,7 +2934,7 @@ customDestination:
       <option value="Maldives">Maldives</option>
     </optgroup>
 
-  </select>
+  </OrbitzSelect>
 
 
   {/* CUSTOM DESTINATION */}
@@ -2944,7 +2970,9 @@ customDestination:
     display: "flex",
     alignItems: "center",
     gap: "5px",
-    minWidth: 0
+    minWidth: 0,
+    position: "relative",
+    zIndex: 121
   }}
 >
 
@@ -2997,6 +3025,36 @@ customDestination:
 }}
     />
 
+    {commonData?.travelFrom && (
+      <button
+        type="button"
+        title="Clear travel start date"
+        onClick={() => {
+          setCommonData(prev => ({
+            ...prev,
+            travelFrom: "",
+            travelTo: "",
+            totalDays: "",
+            totalNights: ""
+          }));
+          setDurationMode("date");
+          setDurationDaysInput("");
+          setDurationNightsInput("");
+        }}
+        style={{
+          border: "1px solid #cbd5e1",
+          background: "#fff",
+          color: "#64748b",
+          borderRadius: "5px",
+          width: "24px",
+          height: "28px",
+          flex: "0 0 24px",
+          cursor: "pointer",
+          fontWeight: 700
+        }}
+      >×</button>
+    )}
+
   </div>
 
 
@@ -3007,7 +3065,9 @@ customDestination:
     display: "flex",
     alignItems: "center",
     gap: "5px",
-    minWidth: 0
+    minWidth: 0,
+    position: "relative",
+    zIndex: 121
   }}
 >
 
@@ -3103,6 +3163,35 @@ setDurationNightsInput(String(totalNights));
 
       }}
     />
+
+    {commonData?.travelTo && (
+      <button
+        type="button"
+        title="Clear travel end date"
+        onClick={() => {
+          setCommonData(prev => ({
+            ...prev,
+            travelTo: "",
+            totalDays: "",
+            totalNights: ""
+          }));
+          setDurationMode("date");
+          setDurationDaysInput("");
+          setDurationNightsInput("");
+        }}
+        style={{
+          border: "1px solid #cbd5e1",
+          background: "#fff",
+          color: "#64748b",
+          borderRadius: "5px",
+          width: "24px",
+          height: "28px",
+          flex: "0 0 24px",
+          cursor: "pointer",
+          fontWeight: 700
+        }}
+      >×</button>
+    )}
 
   </div>
 

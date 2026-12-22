@@ -1,3 +1,4 @@
+import OrbitzSelect from "../OrbitzSelect.jsx";
 
 
 import React from "react";
@@ -208,21 +209,33 @@ const filteredDrafts =
                 zIndex: 9999,
                 background: "rgba(15, 23, 42, 0.45)",
                 display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                padding: "30px",
+                alignItems: "stretch",
+                justifyContent: "stretch",
+                padding: 0,
+                width: "100%",
+                maxWidth: "100%",
+                height: "100vh",
+                minHeight: 0,
+                overflowX: "hidden",
+                overflowY: "hidden",
                 boxSizing: "border-box"
             }}
         >
 
            <div
     style={{
-        width: "min(1400px, 96vw)",
-        height: "92vh",
-        maxHeight: "92vh",
-        overflowY: "auto",
+        width: "100%",
+        maxWidth: "100%",
+        height: "100%",
+        minWidth: 0,
+        minHeight: 0,
+        maxHeight: "100%",
+        boxSizing: "border-box",
+        display: "flex",
+        flexDirection: "column",
+        overflow: "hidden",
         background: "#f8fafc",
-        borderRadius: "14px",
+        borderRadius: 0,
         boxShadow:
             "0 20px 60px rgba(0,0,0,.25)"
     }}
@@ -235,7 +248,11 @@ const filteredDrafts =
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "space-between",
-                        padding: "20px 24px",
+                        padding: "14px 20px",
+                        flex: "0 0 auto",
+                        width: "100%",
+                        minWidth: 0,
+                        boxSizing: "border-box",
                         background: "#17334F",
                         color: "#fff",
                         borderTopLeftRadius: "14px",
@@ -376,7 +393,7 @@ const filteredDrafts =
             }}
         />
 
-        <select
+        <OrbitzSelect
             value={searchMonth}
             onChange={e =>
                 setSearchMonth(e.target.value)
@@ -408,7 +425,7 @@ const filteredDrafts =
             <option value="10">October</option>
             <option value="11">November</option>
             <option value="12">December</option>
-        </select>
+        </OrbitzSelect>
 
         <button
             type="button"
@@ -439,7 +456,15 @@ const filteredDrafts =
 
                 <div
                     style={{
-                        padding: "24px"
+                        padding: "12px",
+                        flex: "1 1 auto",
+                        minHeight: 0,
+                        minWidth: 0,
+                        width: "100%",
+                        maxWidth: "100%",
+                        overflowY: "auto",
+                        overflowX: "hidden",
+                        boxSizing: "border-box"
                     }}
                 >
 
@@ -452,7 +477,12 @@ const filteredDrafts =
         border:
             "1px solid #cfe8dc",
         borderRadius: "12px",
-        padding: "18px",
+        padding: "14px",
+        width: "100%",
+        maxWidth: "100%",
+        minWidth: 0,
+        boxSizing: "border-box",
+        overflow: "hidden",
         boxShadow:
             "0 4px 14px rgba(23,51,79,.06)"
     }}
@@ -978,7 +1008,12 @@ alert(
             "linear-gradient(135deg, #f8faff 0%, #ffffff 70%)",
         border: "1px solid #cfdcff",
         borderRadius: "12px",
-        padding: "18px",
+        padding: "14px",
+        width: "100%",
+        maxWidth: "100%",
+        minWidth: 0,
+        boxSizing: "border-box",
+        overflow: "hidden",
         boxShadow:
             "0 4px 14px rgba(23,51,79,.06)"
     }}
@@ -1055,24 +1090,43 @@ alert(
                                        ) : (
 
                         <>
+                            {/* INVOICE TABLE VIEWPORT */}
+                            <div
+                                style={{
+                                    width: "100%",
+                                    maxWidth: "100%",
+                                    minWidth: 0,
+                                    direction: "ltr",
+                                    boxSizing: "border-box",
+                                    overflowX: "hidden",
+                                    overflowY: "visible",
+                                    paddingBottom: "4px",
+                                    scrollBehavior: "auto"
+                                }}
+                            >
+
                             {/* COLUMN HEADINGS */}
 
                             <div
                                 style={{
     display: "grid",
 gridTemplateColumns:
-    "1fr 1.15fr 1.15fr 1.15fr 1.1fr 1.25fr 1.2fr 1.05fr 1.1fr 1.1fr 0.65fr",
+    "8.5% 10% 10% 8.8% 8.8% 10% 9.5% 8.5% 9.8% 16.1%",
     alignItems: "center",
-    minHeight: "42px",
+    width: "100%",
+    minWidth: 0,
+    boxSizing: "border-box",
+    minHeight: "46px",
     marginBottom: "8px",
-    background: "#f4f7ff",
-    border: "1px solid #d8e1f3",
+    background: "linear-gradient(180deg, #174f68 0%, #10384f 100%)",
+    border: "1px solid #0d3449",
     borderRadius: "8px",
-    color: "#17334F",
-    fontSize: "10px",
-    fontWeight: 800,
+    color: "#ffffff",
+    fontSize: "9px",
+    fontWeight: 900,
     textTransform: "uppercase",
-    letterSpacing: "0.55px"
+    letterSpacing: "0",
+    overflow: "hidden"
 }}
                             >
 
@@ -1083,10 +1137,15 @@ gridTemplateColumns:
         padding: "0 5px",
         borderRight: "1px solid #cbd5e1",
         boxSizing: "border-box",
-        whiteSpace: "normal",
-        lineHeight: "1.25",
+        fontSize: "9px",
+        fontWeight: 900,
+        letterSpacing: "0",
+        whiteSpace: "nowrap",
+        lineHeight: "1.2",
         textAlign: "center",
-        overflow: "hidden"
+        overflow: "hidden",
+        textOverflow: "clip",
+        minWidth: 0
     }}
 >
     Invoice No.
@@ -1100,10 +1159,15 @@ gridTemplateColumns:
         padding: "0 5px",
         borderRight: "1px solid #cbd5e1",
         boxSizing: "border-box",
-        whiteSpace: "normal",
-        lineHeight: "1.25",
+        fontSize: "9px",
+        fontWeight: 900,
+        letterSpacing: "0",
+        whiteSpace: "nowrap",
+        lineHeight: "1.2",
         textAlign: "center",
-        overflow: "hidden"
+        overflow: "hidden",
+        textOverflow: "clip",
+        minWidth: 0
     }}
 >
     Customer
@@ -1117,10 +1181,15 @@ gridTemplateColumns:
         padding: "0 5px",
         borderRight: "1px solid #cbd5e1",
         boxSizing: "border-box",
-        whiteSpace: "normal",
-        lineHeight: "1.25",
+        fontSize: "9px",
+        fontWeight: 900,
+        letterSpacing: "0",
+        whiteSpace: "nowrap",
+        lineHeight: "1.2",
         textAlign: "center",
-        overflow: "hidden"
+        overflow: "hidden",
+        textOverflow: "clip",
+        minWidth: 0
     }}
 >
     Destination
@@ -1134,10 +1203,15 @@ gridTemplateColumns:
         padding: "0 5px",
         borderRight: "1px solid #cbd5e1",
         boxSizing: "border-box",
-        whiteSpace: "normal",
-        lineHeight: "1.25",
+        fontSize: "9px",
+        fontWeight: 900,
+        letterSpacing: "0",
+        whiteSpace: "nowrap",
+        lineHeight: "1.2",
         textAlign: "center",
-        overflow: "hidden"
+        overflow: "hidden",
+        textOverflow: "clip",
+        minWidth: 0
     }}
 >
     Total Amount
@@ -1151,10 +1225,15 @@ gridTemplateColumns:
         padding: "0 5px",
         borderRight: "1px solid #cbd5e1",
         boxSizing: "border-box",
-        whiteSpace: "normal",
-        lineHeight: "1.25",
+        fontSize: "9px",
+        fontWeight: 900,
+        letterSpacing: "0",
+        whiteSpace: "nowrap",
+        lineHeight: "1.2",
         textAlign: "center",
-        overflow: "hidden"
+        overflow: "hidden",
+        textOverflow: "clip",
+        minWidth: 0
     }}
 >
     Amount Paid
@@ -1168,10 +1247,15 @@ gridTemplateColumns:
         padding: "0 5px",
         borderRight: "1px solid #cbd5e1",
         boxSizing: "border-box",
-        whiteSpace: "normal",
-        lineHeight: "1.25",
+        fontSize: "9px",
+        fontWeight: 900,
+        letterSpacing: "0",
+        whiteSpace: "nowrap",
+        lineHeight: "1.2",
         textAlign: "center",
-        overflow: "hidden"
+        overflow: "hidden",
+        textOverflow: "clip",
+        minWidth: 0
     }}
 >
     Payment Status
@@ -1185,10 +1269,15 @@ gridTemplateColumns:
         padding: "0 5px",
         borderRight: "1px solid #cbd5e1",
         boxSizing: "border-box",
-        whiteSpace: "normal",
-        lineHeight: "1.25",
+        fontSize: "9px",
+        fontWeight: 900,
+        letterSpacing: "0",
+        whiteSpace: "nowrap",
+        lineHeight: "1.2",
         textAlign: "center",
-        overflow: "hidden"
+        overflow: "hidden",
+        textOverflow: "clip",
+        minWidth: 0
     }}
 >
     Invoice Status
@@ -1202,10 +1291,15 @@ gridTemplateColumns:
         padding: "0 5px",
         borderRight: "1px solid #cbd5e1",
         boxSizing: "border-box",
-        whiteSpace: "normal",
-        lineHeight: "1.25",
+        fontSize: "9px",
+        fontWeight: 900,
+        letterSpacing: "0",
+        whiteSpace: "nowrap",
+        lineHeight: "1.2",
         textAlign: "center",
-        overflow: "hidden"
+        overflow: "hidden",
+        textOverflow: "clip",
+        minWidth: 0
     }}
 >
     Confirmed On
@@ -1216,13 +1310,18 @@ gridTemplateColumns:
 
 <div
     style={{
-        padding: "0 5px",
+        padding: "0 7px",
         borderRight: "1px solid #cbd5e1",
         boxSizing: "border-box",
-        whiteSpace: "normal",
-        lineHeight: "1.25",
+        fontSize: "9px",
+        fontWeight: 900,
+        letterSpacing: "0",
+        whiteSpace: "nowrap",
+        lineHeight: "1.2",
         textAlign: "center",
-        overflow: "hidden"
+        overflow: "hidden",
+        textOverflow: "clip",
+        minWidth: 0
     }}
 >
     Invoice Created
@@ -1236,30 +1335,22 @@ gridTemplateColumns:
         padding: "0 5px",
         borderRight: "1px solid #cbd5e1",
         boxSizing: "border-box",
-        whiteSpace: "normal",
-        lineHeight: "1.25",
+        fontSize: "9px",
+        fontWeight: 900,
+        letterSpacing: "0",
+        whiteSpace: "nowrap",
+        lineHeight: "1.2",
         textAlign: "center",
-        overflow: "hidden"
+        overflow: "hidden",
+        textOverflow: "clip",
+        minWidth: 0
     }}
 >
     Action
 </div>
 
 
-{/* DELETE */}
 
-<div
-    style={{
-        padding: "0 3px",
-        textAlign: "center",
-        whiteSpace: "nowrap",
-        boxSizing: "border-box",
-        overflow: "hidden",
-        borderRight: "none"
-    }}
->
-    Delete
-</div>
 
                                
 
@@ -1464,7 +1555,11 @@ const formattedInvoiceCreatedDate =
     style={{
         display: "grid",
    gridTemplateColumns:
-    "1fr 1.15fr 1.15fr 1.15fr 1.1fr 1.25fr 1.2fr 1.05fr 1.1fr 1.1fr 0.65fr",
+    "8.5% 10% 10% 8.8% 8.8% 10% 9.5% 8.5% 9.8% 16.1%",
+        width: "100%",
+        minWidth: 0,
+        maxWidth: "100%",
+        boxSizing: "border-box",
         minHeight: "54px",
         background: "#fff",
         border: "1px solid #dce5ea",
@@ -1481,12 +1576,16 @@ const formattedInvoiceCreatedDate =
     style={{
         padding: "0 5px",
         fontSize: "12px",
-        fontWeight: 700,
-        color: "#17334F",
+        fontWeight: 800,
+        color: "#102b45",
         borderRight: "1px solid #e2e8f0",
         whiteSpace: "nowrap",
+        textOverflow: "ellipsis",
         boxSizing: "border-box",
-        overflow: "hidden"
+        minWidth: 0,
+        overflow: "visible",
+        textOverflow: "clip",
+        minWidth: 0
     }}
 >
     {taxInvoice?.displayQuotationNo ||
@@ -1496,12 +1595,13 @@ const formattedInvoiceCreatedDate =
 
                                   <div
     style={{
-    padding: "0 6px",
+    padding: "0 4px",
     fontSize: "13px",
     fontWeight: 700,
     color: "#1f2937",
     borderRight: "1px solid #e2e8f0",
     boxSizing: "border-box",
+        minWidth: 0,
     lineHeight: "1.25",
     display: "-webkit-box",
     WebkitLineClamp: 2,
@@ -1516,12 +1616,13 @@ const formattedInvoiceCreatedDate =
 
                                    <div
    style={{
-    padding: "0 6px",
+    padding: "0 4px",
     fontSize: "12px",
     fontWeight: 700,
     color: "#234e70",
     borderRight: "1px solid #e2e8f0",
     boxSizing: "border-box",
+        minWidth: 0,
     lineHeight: "1.25",
     display: "-webkit-box",
     WebkitLineClamp: 2,
@@ -1539,16 +1640,18 @@ const formattedInvoiceCreatedDate =
 
 <div
     style={{
-        padding: "0 10px",
+        padding: "0 5px",
        
 boxSizing: "border-box",
+        minWidth: 0,
 overflow: "hidden",
         fontSize: "12px",
         fontWeight: 700,
         color: "#17334F",
         borderRight: "1px solid #e2e8f0",
         textAlign: "right",
-        whiteSpace: "nowrap"
+        whiteSpace: "nowrap",
+        textOverflow: "ellipsis"
     }}
 >
     ₹{Number(
@@ -1562,16 +1665,18 @@ overflow: "hidden",
 
 <div
     style={{
-        padding: "0 10px",
+        padding: "0 5px",
         
 boxSizing: "border-box",
+        minWidth: 0,
 overflow: "hidden",
         fontSize: "12px",
         fontWeight: 700,
         color: "#15803d",
         borderRight: "1px solid #e2e8f0",
         textAlign: "right",
-        whiteSpace: "nowrap"
+        whiteSpace: "nowrap",
+        textOverflow: "ellipsis"
     }}
 >
     ₹{Number(
@@ -1585,9 +1690,11 @@ overflow: "hidden",
 
 <div
     style={{
-       padding: "0 6px",
+       padding: "0 4px",
         whiteSpace: "nowrap",
+        textOverflow: "ellipsis",
 boxSizing: "border-box",
+        minWidth: 0,
 overflow: "hidden",
         fontSize: "11px",
         fontWeight: 700,
@@ -1618,16 +1725,18 @@ overflow: "hidden",
 
 <div
     style={{
-        padding: "0 10px",
+        padding: "0 5px",
         
 boxSizing: "border-box",
+        minWidth: 0,
 overflow: "hidden",
         fontSize: "11px",
         fontWeight: 700,
        color: invoiceStatusColor,
         borderRight: "1px solid #e2e8f0",
         textAlign: "center",
-        whiteSpace: "nowrap"
+        whiteSpace: "nowrap",
+        textOverflow: "ellipsis"
     }}
 >
     {isCompleted
@@ -1641,14 +1750,18 @@ overflow: "hidden",
 
 <div
     style={{
-    padding: "0 8px",
+    padding: "0 4px",
     fontSize: "11px",
     fontWeight: 600,
     color: "#475569",
     borderRight:
         "1px solid #e2e8f0",
     textAlign: "center",
-    whiteSpace: "nowrap"
+    whiteSpace: "nowrap",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    boxSizing: "border-box",
+    minWidth: 0
 }}
 >
     {formattedConfirmedDate}
@@ -1659,7 +1772,7 @@ overflow: "hidden",
 
 <div
     style={{
-    padding: "0 8px",
+    padding: "0 4px",
     fontSize: "11px",
     fontWeight: taxInvoice ? 600 : 500,
     color: taxInvoice
@@ -1668,7 +1781,11 @@ overflow: "hidden",
     borderRight:
         "1px solid #e2e8f0",
     textAlign: "center",
-    whiteSpace: "nowrap"
+    whiteSpace: "nowrap",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    boxSizing: "border-box",
+    minWidth: 0
 }}
 >
     {formattedInvoiceCreatedDate}
@@ -1678,11 +1795,15 @@ overflow: "hidden",
 
                              <div
     style={{
-        padding: "0 3px",
+        padding: "0 4px",
         display: "flex",
         justifyContent: "center",
         alignItems: "center",
+        gap: "4px",
         boxSizing: "border-box",
+        width: "100%",
+        minWidth: 0,
+        maxWidth: "100%",
         overflow: "hidden"
     }}
 >
@@ -1701,23 +1822,36 @@ overflow: "hidden",
             : "#17334F",
     color: "#fff",
     border: "none",
-    padding: "6px 7px",
-    borderRadius: "6px",
+    padding: "5px 5px",
+    borderRadius: "5px",
     cursor: "pointer",
-    fontSize: "9px",
+    fontSize: "8px",
     fontWeight: 700,
     whiteSpace: "nowrap",
+        textOverflow: "ellipsis",
     boxSizing: "border-box",
-    maxWidth: "100%",
-    overflow: "hidden"
+        minWidth: 0,
+    width: "88px",
+    flex: "0 1 88px",
+    minWidth: 0,
+    overflow: "hidden",
+    textOverflow: "ellipsis"
 }}
     >
        {isCompleted
     ? "Open / Update"
     : "Create Invoice"}
     </button>
-</div>
 
+    <div style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        flex: "0 0 30px",
+        width: "30px",
+        minWidth: "30px",
+        maxWidth: "30px"
+    }}>
 <div
     style={{
         padding: "0 3px",
@@ -1725,6 +1859,7 @@ overflow: "hidden",
         justifyContent: "center",
         alignItems: "center",
         boxSizing: "border-box",
+        minWidth: 0,
         borderRight: "none"
     }}
 >
@@ -1840,6 +1975,8 @@ overflow: "hidden",
 >
     🗑
 </button>
+    </div>
+</div>
 </div>
 
 
@@ -1849,6 +1986,7 @@ overflow: "hidden",
 
                         })}
 
+                            </div>
                         </>
 
                     )}

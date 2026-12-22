@@ -1,3 +1,4 @@
+import OrbitzSelect from "../OrbitzSelect.jsx";
 
 
 
@@ -90,7 +91,7 @@ const VillaAccommodationForm = ({
           alignItems: "start",
         }}
       >
-        <select
+        <OrbitzSelect
           value={villa.roomEntryMode || "NAMES"}
           onChange={(e) => {
             const mode = e.target.value;
@@ -108,7 +109,7 @@ const VillaAccommodationForm = ({
         >
           <option value="NAMES">Villa Names / Numbers</option>
           <option value="COUNT">Enter Villa Count</option>
-        </select>
+        </OrbitzSelect>
 
         <div
           style={{
@@ -520,7 +521,7 @@ style={{
 
                 <div style={fieldStyle}>
                   <label style={labelStyle}>Extra Bed Availability</label>
-                  <select
+                  <OrbitzSelect
                     value={villa.extraBedAvailable || ""}
                     onChange={(e) =>
                       update(villa.id, "extraBedAvailable", e.target.value)
@@ -531,12 +532,12 @@ style={{
                     <option value="Available">Available</option>
                     <option value="Not Available">Not Available</option>
                     <option value="On Request">On Request</option>
-                  </select>
+                  </OrbitzSelect>
                 </div>
 
                 <div style={fieldStyle}>
                   <label style={labelStyle}>Pool Type</label>
-                  <select
+                  <OrbitzSelect
                     value={villa.poolType || ""}
                     onChange={(e) =>
                       update(villa.id, "poolType", e.target.value)
@@ -547,7 +548,7 @@ style={{
                     <option value="No Pool">No Pool</option>
                     <option value="Private Pool">Private Pool</option>
                     <option value="Shared Pool">Shared Pool</option>
-                  </select>
+                  </OrbitzSelect>
                 </div>
 
                 <div style={fieldStyle}>

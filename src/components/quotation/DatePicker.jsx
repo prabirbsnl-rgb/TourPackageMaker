@@ -1,6 +1,7 @@
 
 
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 export default function DatePicker({
     value,
@@ -28,6 +29,11 @@ export default function DatePicker({
         });
 
     const pickerRef = useRef(null);
+    const calendarRef = useRef(null);
+    const [popupPosition, setPopupPosition] = useState({
+        top: 0,
+        left: 0
+    });
 
 
     /* ---------------------------------- */
@@ -62,12 +68,15 @@ export default function DatePicker({
 
         const handleOutsideClick = (event) => {
 
-            if (
+            const clickedPicker =
                 pickerRef.current &&
-                !pickerRef.current.contains(
-                    event.target
-                )
-            ) {
+                pickerRef.current.contains(event.target);
+
+            const clickedCalendar =
+                calendarRef.current &&
+                calendarRef.current.contains(event.target);
+
+            if (!clickedPicker && !clickedCalendar) {
 
                 setOpen(false);
 
@@ -91,6 +100,52 @@ export default function DatePicker({
 
     }, []);
 
+
+    /* ---------------------------------- */
+    /* Position popup in the document layer */
+    /* ---------------------------------- */
+
+    useEffect(() => {
+        if (!open) return;
+
+        const updatePosition = () => {
+            const anchor = pickerRef.current;
+            if (!anchor) return;
+
+            const rect = anchor.getBoundingClientRect();
+            const popupWidth = 290;
+            const popupHeight = 330;
+            const margin = 8;
+
+            let left = alignRight
+                ? rect.right - popupWidth
+                : rect.left;
+
+            left = Math.max(
+                margin,
+                Math.min(left, window.innerWidth - popupWidth - margin)
+            );
+
+            let top = rect.bottom + 6;
+            if (top + popupHeight > window.innerHeight - margin) {
+                top = Math.max(margin, rect.top - popupHeight - 6);
+            }
+
+            setPopupPosition({ top, left });
+        };
+
+        updatePosition();
+
+        const handleViewportChange = () => updatePosition();
+        window.addEventListener("resize", handleViewportChange);
+        // Capture scroll events from nested scrolling containers as well.
+        window.addEventListener("scroll", handleViewportChange, true);
+
+        return () => {
+            window.removeEventListener("resize", handleViewportChange);
+            window.removeEventListener("scroll", handleViewportChange, true);
+        };
+    }, [open, alignRight]);
 
     /* ---------------------------------- */
     /* Helpers                            */
@@ -343,14 +398,14 @@ export default function DatePicker({
 
             {/* CALENDAR */}
 
-            {open && (
+            {open && createPortal(
 
                 <div
+                    ref={calendarRef}
                     style={{
-                        position: "absolute",
-top: "46px",
-left: alignRight ? "auto" : 0,
-right: alignRight ? 0 : "auto",
+                        position: "fixed",
+                        top: `${popupPosition.top}px`,
+                        left: `${popupPosition.left}px`,
 
 width: "290px",
 
@@ -366,7 +421,7 @@ width: "290px",
 
                         padding: "12px",
 
-                        zIndex: 1000
+                        zIndex: 2147483000
                     }}
                 >
 
@@ -606,7 +661,9 @@ width: "290px",
 
                     </div>
 
-                </div>
+                </div>,
+
+                document.body
 
             )}
 

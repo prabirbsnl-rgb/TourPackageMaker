@@ -1,3 +1,4 @@
+import OrbitzSelect from "../components/OrbitzSelect.jsx";
 
 
 
@@ -20,7 +21,8 @@ import {
 
 import {
     getAllLeads,
-    createLead
+    createLead,
+    updateLead
 } from "../utils/leadStorage";
 
 
@@ -74,7 +76,10 @@ export default function ClientAgencyMaster({
     onEditClient,
     clientToEdit,
     currentUser,
-    userProfile
+    userProfile,
+    onOpenServiceRecord,
+    returnToClientDetails,
+    onConsumeClientDetailsReturn
 }) {
 
     const [clients, setClients] = useState([]);
@@ -252,6 +257,13 @@ if (active) {
     const [selectedClient, setSelectedClient] =
         useState(null);
 
+    useEffect(() => {
+        if (returnToClientDetails?.client) {
+            setSelectedClient(returnToClientDetails.client);
+            onConsumeClientDetailsReturn?.();
+        }
+    }, [returnToClientDetails, onConsumeClientDetailsReturn]);
+
 
         const [leadFormData, setLeadFormData] =
     useState({
@@ -289,6 +301,8 @@ const [savingLead, setSavingLead] =
 
         const [pendingClientUpdate, setPendingClientUpdate] =
     useState(null);
+
+const [savingClientUpdate, setSavingClientUpdate] = useState(false);
 
 
 
@@ -479,6 +493,10 @@ if (enteredMobile) {
 
             if (changedFields.length > 0) {
 
+                // Close the edit drawer before showing the confirmation preview.
+                // Keep the pending snapshot so confirmation can proceed independently.
+                setEditingClient(null);
+
                 setPendingClientUpdate({
                     client: { ...editingClient },
                     changedFields
@@ -511,6 +529,99 @@ if (enteredMobile) {
         alert("Unable to save client. Please try again.");
     }
 }
+
+
+    async function handleConfirmClientUpdate(syncLinkedLeads) {
+        const pending = pendingClientUpdate;
+        if (!pending || savingClientUpdate) return;
+
+        if (
+            !currentUser?.uid ||
+            !userProfile?.username ||
+            !userProfile?.role
+        ) {
+            alert("Unable to verify your staff identity. Please log in again and retry.");
+            return;
+        }
+
+        const mobileChanged = pending.changedFields.some(field => field.field === "mobile");
+        let linkedLeads = [];
+        const updatedLeadIds = [];
+        let previousLeadMobiles = [];
+        let clientSaved = false;
+
+        setSavingClientUpdate(true);
+        try {
+            // Refresh the Lead list before deciding which records are linked.
+            const latestLeads = await getAllLeads();
+            linkedLeads = (latestLeads || []).filter(lead =>
+                (pending.client.id && lead.clientDocId === pending.client.id) ||
+                (pending.client.clientId && lead.clientId === pending.client.clientId)
+            );
+
+            if (mobileChanged && syncLinkedLeads && linkedLeads.length > 0) {
+                previousLeadMobiles = linkedLeads.map(lead => ({
+                    id: lead.id,
+                    mobile: lead.mobile || ""
+                }));
+                for (const lead of linkedLeads) {
+                    await updateLead(lead.id, { mobile: pending.client.mobile || "" });
+                    updatedLeadIds.push(lead.id);
+                }
+            }
+
+            await updateClient(
+                pending.client.id,
+                { ...pending.client },
+                {
+                    uid: currentUser.uid,
+                    username: userProfile.username,
+                    role: userProfile.role,
+                    reason: "Client details updated from Client Agency Master"
+                }
+            );
+            clientSaved = true;
+
+            const [updatedHistory, refreshedLeads] = await Promise.all([
+                getClientChangeHistory(),
+                getAllLeads()
+            ]);
+            setClientHistory(updatedHistory);
+            setLeads(refreshedLeads || []);
+            setClients(previous => previous.map(client =>
+                client.clientId === pending.client.clientId
+                    ? { ...client, ...pending.client }
+                    : client
+            ));
+
+            setPendingClientUpdate(null);
+            setEditingClient(null);
+            alert(
+                mobileChanged && syncLinkedLeads && linkedLeads.length > 0
+                    ? `Client and ${linkedLeads.length} linked Lead(s) updated successfully.`
+                    : "Client details updated successfully."
+            );
+        } catch (error) {
+            console.error("Client update failed:", error);
+
+            // If the Client write failed, restore any Leads already changed.
+            // Once the Client write succeeds, never roll Leads back because a
+            // later UI refresh/history read failed.
+            for (const previous of previousLeadMobiles) {
+                if (!clientSaved && updatedLeadIds.includes(previous.id)) {
+                    try {
+                        await updateLead(previous.id, { mobile: previous.mobile });
+                    } catch (rollbackError) {
+                        console.error("Unable to roll back linked Lead mobile:", previous.id, rollbackError);
+                    }
+                }
+            }
+
+            alert(error?.message || "Unable to update customer details. Please try again.");
+        } finally {
+            setSavingClientUpdate(false);
+        }
+    }
 
 
     async function handleDeleteClient(client) {
@@ -640,23 +751,27 @@ async function handleCreateLeadFromClient() {
 
     const labelStyle = {
         display: "block",
-        marginBottom: "5px",
-        fontSize: "10px",
-        fontWeight: 800,
-        color: "#64748b",
-        textTransform: "uppercase"
+        marginBottom: "7px",
+        fontSize: "10.5px",
+        fontWeight: 900,
+        color: "#31547e",
+        textTransform: "uppercase",
+        letterSpacing: "0.45px"
     };
 
     const fieldStyle = {
         width: "100%",
         boxSizing: "border-box",
-        border: "1px solid #cbd5e1",
-        borderRadius: "7px",
-        padding: "9px 10px",
-        fontSize: "12px",
-        color: "#334155",
+        border: "1px solid #c8d7e9",
+        borderRadius: "10px",
+        padding: "11px 13px",
+        minHeight: "42px",
+        fontSize: "13px",
+        fontWeight: 600,
+        color: "#17365f",
         outline: "none",
-        background: "#fff"
+        background: "#ffffff",
+        boxShadow: "0 1px 3px rgba(25, 55, 95, 0.04)"
     };
 
 
@@ -699,9 +814,9 @@ async function handleCreateLeadFromClient() {
         justifyContent: "space-between",
         flexWrap: "wrap",
         gap: "14px",
-        padding: "14px 20px",
-        marginBottom: "16px",
-        minHeight: "78px",
+        padding: "10px 20px",
+        marginBottom: "10px",
+        minHeight: "66px",
         background: "linear-gradient(105deg, #a9d9d2 0%, #cce8e2 45%, #eff8f5 100%)",
         border: "1px solid #b9ddd4",
         borderRadius: "12px",
@@ -714,6 +829,9 @@ async function handleCreateLeadFromClient() {
     <div>
         <h1
             style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "10px",
                 margin: 0,
                 fontSize: "23px",
                 fontWeight: 900,
@@ -721,6 +839,36 @@ async function handleCreateLeadFromClient() {
                 letterSpacing: "-0.3px",
             }}
         >
+            <span
+                aria-hidden="true"
+                style={{
+                    width: "42px",
+                    height: "42px",
+                    minWidth: "42px",
+                    borderRadius: "50%",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    background: "linear-gradient(145deg, #253b70 0%, #5267a8 100%)",
+                    boxShadow: "0 3px 8px rgba(37, 59, 112, 0.24)",
+                    border: "1px solid rgba(255,255,255,0.85)",
+                }}
+            >
+                <svg
+                    width="25"
+                    height="25"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    xmlns="http://www.w3.org/2000/svg"
+                    style={{ display: "block", flex: "0 0 auto" }}
+                >
+                    <circle cx="9" cy="8" r="3.1" fill="#FFFFFF" />
+                    <path d="M2.8 19.2c.25-3.35 2.7-5.55 6.2-5.55s5.95 2.2 6.2 5.55c.03.45-.3.8-.75.8H3.55c-.45 0-.78-.35-.75-.8Z" fill="#FFFFFF" />
+                    <path d="M16.2 5.45a2.75 2.75 0 0 1 0 5.35" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
+                    <path d="M17.1 13.95c2.45.55 3.85 2.35 4.05 4.95.03.4-.28.72-.68.72h-3.1" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" />
+                    <circle cx="9" cy="8" r="3.1" stroke="#FFFFFF" strokeWidth="0.35" />
+                </svg>
+            </span>
             Client Master
         </h1>
 
@@ -780,8 +928,8 @@ async function handleCreateLeadFromClient() {
         alignItems: "center",
         flexWrap: "wrap",
         gap: "14px",
-        marginBottom: "18px",
-        padding: "13px 16px",
+        marginBottom: "10px",
+        padding: "9px 16px",
         background: "linear-gradient(105deg, #a9d9d2 0%, #cce8e2 45%, #eff8f5 100%)",
         border: "1px solid #b9ddd4",
         borderRadius: "10px",
@@ -801,7 +949,7 @@ async function handleCreateLeadFromClient() {
         VIEW CLIENTS BY SERVICE
     </label>
 
-    <select
+    <OrbitzSelect
         value={selectedService}
         onChange={e => setSelectedService(e.target.value)}
         style={{
@@ -823,7 +971,7 @@ async function handleCreateLeadFromClient() {
                 {service.label}
             </option>
         ))}
-    </select>
+    </OrbitzSelect>
 </div>
 
 
@@ -841,7 +989,7 @@ async function handleCreateLeadFromClient() {
                 style={{
                     background: "#fff",
                     border:
-                        "1px solid #dbe3ea",
+                        "1px solid #cbd4eb",
                     borderRadius: "10px",
                     overflow: "hidden"
                 }}
@@ -852,7 +1000,7 @@ async function handleCreateLeadFromClient() {
 
 <div
     style={{
-        padding: "12px 16px",
+        padding: "8px 16px",
         background: "linear-gradient(105deg, #a9d9d2 0%, #cce8e2 45%, #eff8f5 100%)",
         borderBottom: "1px solid #b9ddd4",
         display: "flex",
@@ -860,7 +1008,7 @@ async function handleCreateLeadFromClient() {
         justifyContent: "space-between",
         flexWrap: "wrap",
         gap: "12px",
-        minHeight: "60px",
+        minHeight: "48px",
         boxSizing: "border-box",
     }}
 >
@@ -873,15 +1021,15 @@ async function handleCreateLeadFromClient() {
             letterSpacing: "0.1px",
         }}
     >
-        {
-            SERVICE_FILTERS.find(
+        {selectedService === "all"
+            ? "All Clients — Complete Customer Database"
+            : SERVICE_FILTERS.find(
                 service => service.value === selectedService
             )?.label === "Travel Package"
                 ? "Travel Package Clients"
-                : SERVICE_FILTERS.find(
+                : `${SERVICE_FILTERS.find(
                     service => service.value === selectedService
-                )?.label || "Clients"
-        }
+                )?.label || "Clients"}`}
     </div>
 
     <input
@@ -912,31 +1060,40 @@ async function handleCreateLeadFromClient() {
                     <div
                         style={{
                             display: "grid",
-                          gridTemplateColumns:
-    "120px 1.5fr 1.2fr 125px 1.3fr 110px 90px 180px",
-                            gap: "10px",
-                            padding:
-                                "10px 16px",
-                            background:
-                                "#f8fafc",
-                            borderBottom:
-                                "1px solid #e2e8f0",
+                            gridTemplateColumns: "120px minmax(190px, 1.6fr) 135px minmax(170px, 1.4fr) 90px 110px 90px 180px",
+                            gap: 0,
+                            padding: "0 8px",
+                            background: "linear-gradient(105deg, #253B70 0%, #394F89 52%, #5267A8 100%)",
+                            borderBottom: "1px solid #263d75",
                             fontSize: "9px",
-                            fontWeight: 800,
-                            color:
-                                "#64748b",
-                            textTransform:
-                                "uppercase"
+                            fontWeight: 900,
+                            color: "#ffffff",
+                            textTransform: "uppercase",
+                            letterSpacing: "0.35px",
+                            alignItems: "stretch",
                         }}
                     >
-                        <div>Client ID</div>
-<div>Client / Agency</div>
-<div>Contact Person</div>
-<div>Mobile</div>
-<div>Email</div>
-<div>Type</div>
-<div>Status</div>
-<div>Action</div>
+                        {[
+                            "🪪  Client ID",
+                            "👤  Client / Agency",
+                            "📞  Mobile",
+                            "✉️  Email",
+                            "📚  Records",
+                            "🏷️  Type",
+                            "🟢  Status",
+                            "⚙️  Action"
+                        ].map((label, i) => (
+                            <div key={label} style={{
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: i === 1 || i === 3 ? "flex-start" : "center",
+                                minHeight: "42px",
+                                padding: "8px 9px",
+                                borderRight: i === 7 ? "none" : "1px solid rgba(255,255,255,0.22)",
+                                boxSizing: "border-box",
+                                whiteSpace: "nowrap"
+                            }}>{label}</div>
+                        ))}
                     </div>
                 )}
 
@@ -1005,30 +1162,33 @@ async function handleCreateLeadFromClient() {
                                 }
                                 style={{
     display: "grid",
-    gridTemplateColumns:
-       "120px 1.5fr 1.2fr 125px 1.3fr 110px 90px 180px",
-    gap: "10px",
-    padding: "13px 16px",
-    minHeight: "54px",
+    gridTemplateColumns: "120px minmax(190px, 1.6fr) 135px minmax(170px, 1.4fr) 90px 110px 90px 180px",
+    gap: 0,
+    padding: "0 8px",
+    minHeight: "62px",
     boxSizing: "border-box",
-    borderBottom: "1px solid #dce8f6",
-    alignItems: "center",
+    borderBottom: "1px solid #d7def2",
+    alignItems: "stretch",
     cursor: "pointer",
     background: index % 2 === 0
-        ? "linear-gradient(100deg, #edf5ff, #f8fbff)"
-        : "linear-gradient(100deg, #ffffff, #f1f6ff)",
+        ? "linear-gradient(100deg, #eaeffd 0%, #f5f7fc 100%)"
+        : "linear-gradient(100deg, #ffffff 0%, #f3f5fb 100%)",
     transition: "background 0.2s ease",
 }}
                             >
 
                                 <div
                                     style={{
-                                        fontSize:
-                                            "11px",
-                                        color:
-                                            "#64748b",
-                                        fontWeight:
-                                            700
+                                        display: "flex",
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        minWidth: 0,
+                                        padding: "10px 9px",
+                                        borderRight: "1px solid #d8def0",
+                                        boxSizing: "border-box",
+                                        fontSize: "11px",
+                                        color: "#344a78",
+                                        fontWeight: 800
                                     }}
                                 >
                                     {
@@ -1038,9 +1198,15 @@ async function handleCreateLeadFromClient() {
 
                                 <div
     style={{
+        display: "flex",
+        alignItems: "center",
+        minWidth: 0,
+        padding: "10px 12px",
+        borderRight: "1px solid #d8def0",
+        boxSizing: "border-box",
         fontSize: "12px",
-        fontWeight: 800,
-        color: "#172033"
+        fontWeight: 900,
+        color: "#172b52"
     }}
 >
     {client.clientName}
@@ -1052,26 +1218,20 @@ async function handleCreateLeadFromClient() {
 
 
 
-                                <div
-                                    style={{
-                                        fontSize:
-                                            "12px",
-                                        color:
-                                            "#334155"
-                                    }}
-                                >
-                                    {
-                                        client.contactPerson ||
-                                        "—"
-                                    }
-                                </div>
+
 
                                 <div
                                     style={{
-                                        fontSize:
-                                            "11px",
-                                        color:
-                                            "#334155"
+                                        display: "flex",
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        minWidth: 0,
+                                        padding: "10px 9px",
+                                        borderRight: "1px solid #d8def0",
+                                        boxSizing: "border-box",
+                                        fontSize: "11px",
+                                        color: "#20365f",
+                                        fontWeight: 800
                                     }}
                                 >
                                     {
@@ -1083,20 +1243,56 @@ async function handleCreateLeadFromClient() {
 
 <div
     style={{
+        display: "flex",
+        alignItems: "center",
+        minWidth: 0,
+        padding: "10px 10px",
+        borderRight: "1px solid #d8def0",
+        boxSizing: "border-box",
         fontSize: "11px",
-        color: "#334155"
+        color: "#20365f",
+        fontWeight: 700,
+        overflowWrap: "anywhere"
     }}
 >
     {client.email || "—"}
 </div>
 
+<div
+    style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        minWidth: 0,
+        padding: "10px 8px",
+        borderRight: "1px solid #d8def0",
+        boxSizing: "border-box",
+        fontSize: "12px",
+        color: "#344a78",
+        fontWeight: 900
+    }}
+>
+    {serviceRecords.filter(record =>
+        (record.clientDocId && record.clientDocId === client.id) ||
+        (record.clientId && record.clientId === client.clientId)
+    ).length + leads.filter(lead =>
+        (lead.clientDocId && lead.clientDocId === client.id) ||
+        (lead.clientId && lead.clientId === client.clientId)
+    ).length}
+</div>
 
                                 <div
                                     style={{
-                                        fontSize:
-                                            "11px",
-                                        color:
-                                            "#334155"
+                                        display: "flex",
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        minWidth: 0,
+                                        padding: "10px 9px",
+                                        borderRight: "1px solid #d8def0",
+                                        boxSizing: "border-box",
+                                        fontSize: "11px",
+                                        color: "#3d4f7a",
+                                        fontWeight: 750
                                     }}
                                 >
                                     {
@@ -1104,23 +1300,30 @@ async function handleCreateLeadFromClient() {
                                     }
                                 </div>
 
-                                <div>
+                                <div style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    padding: "8px 7px",
+                                    borderRight: "1px solid #d8def0",
+                                    boxSizing: "border-box"
+                                }}>
     <span
         style={{
             display: "inline-block",
             padding: "4px 10px",
-            borderRadius: "20px",
+            borderRadius: "8px",
             background: client.status === "Active"
-                ? "#dcfce7"
-                : "#f1f5f9",
+                ? "#d9f7eb"
+                : "#fff0f1",
             color: client.status === "Active"
-                ? "#15803d"
-                : "#64748b",
+                ? "#08764f"
+                : "#b4233b",
             fontSize: "10px",
             fontWeight: 900,
             border: client.status === "Active"
-                ? "1px solid #bbf7d0"
-                : "1px solid #e2e8f0",
+                ? "1px solid #9ce7c8"
+                : "1px solid #f5bdc6",
             whiteSpace: "nowrap",
         }}
     >
@@ -1132,7 +1335,11 @@ async function handleCreateLeadFromClient() {
                                     style={{
                                         display: "flex",
                                         gap: "5px",
-                                        alignItems: "center"
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        padding: "8px 7px",
+                                        minWidth: 0,
+                                        boxSizing: "border-box"
                                     }}
                                 >
 
@@ -1225,193 +1432,7 @@ async function handleCreateLeadFromClient() {
 
 
 
-{/* ALL CLIENTS VIEW */}
-
-{selectedService === "all" && (
-    <div
-        style={{
-            background: "#fff",
-            border: "1px solid #dbe3ea",
-            borderRadius: "10px",
-            overflow: "hidden"
-        }}
-    >
-        {/* HEADER */}
-
-        <div
-            style={{
-                padding: "14px 16px",
-                borderBottom: "1px solid #e2e8f0",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: "12px"
-            }}
-        >
-            <div
-                style={{
-                    fontSize: "13px",
-                    fontWeight: 800,
-                    color: "#334155"
-                }}
-            >
-                All Clients — Complete Customer Database
-            </div>
-
-            <div
-                style={{
-                    fontSize: "11px",
-                    fontWeight: 700,
-                    color: "#64748b"
-                }}
-            >
-                {filteredClients.length} Clients
-            </div>
-        </div>
-
-        {/* TABLE HEADER */}
-
-        {filteredClients.length > 0 && (
-            <div
-                style={{
-                    display: "grid",
-                    gridTemplateColumns:
-    "120px 1.5fr 130px 1.5fr 100px 90px",
-                    gap: "10px",
-                    padding: "10px 16px",
-                    background: "#f8fafc",
-                    borderBottom: "1px solid #e2e8f0",
-                    fontSize: "9px",
-                    fontWeight: 800,
-                    color: "#64748b",
-                    textTransform: "uppercase"
-                }}
-            >
-                <div>Client ID</div>
-                <div>Client Name</div>
-                <div>Mobile</div>
-                <div>Email</div>
-                
-                <div>Records</div>
-                <div>Status</div>
-            </div>
-        )}
-
-        {/* CLIENT ROWS */}
-
-        {filteredClients.length === 0 ? (
-            <div
-                style={{
-                    padding: "55px 20px",
-                    textAlign: "center",
-                    fontSize: "13px",
-                    color: "#64748b"
-                }}
-            >
-                No clients found.
-            </div>
-        ) : (
-            filteredClients.map(client => {
-    const clientRecords = serviceRecords.filter(record =>
-        (
-            record.clientDocId &&
-            record.clientDocId === client.id
-        ) ||
-
-        (
-            record.clientId &&
-            record.clientId === client.clientId
-        )
-    );
-
-    const relatedTravelPackageRecords = leads.filter(lead =>
-        (
-            lead.clientDocId &&
-            lead.clientDocId === client.id
-        ) ||
-        (
-            lead.clientId &&
-            lead.clientId === client.clientId
-        )
-    );
-
-    const totalRecords =
-        clientRecords.length +
-        relatedTravelPackageRecords.length;
-
-    return (
-                    <div
-                        key={client.id || client.clientId}
-                        onClick={() => setSelectedClient(client)}
-                        style={{
-                            display: "grid",
-                           gridTemplateColumns:
-    "120px 1.5fr 130px 1.5fr 100px 90px",
-                            gap: "10px",
-                            padding: "12px 16px",
-                            borderBottom: "1px solid #f1f5f9",
-                            alignItems: "center",
-                            cursor: "pointer"
-                        }}
-                    >
-                        <div
-                            style={{
-                                fontSize: "11px",
-                                color: "#64748b",
-                                fontWeight: 700
-                            }}
-                        >
-                            {client.clientId || "—"}
-                        </div>
-
-                        <div
-                            style={{
-                                fontSize: "12px",
-                                fontWeight: 800,
-                                color: "#172033"
-                            }}
-                        >
-                            {client.clientName || "—"}
-                        </div>
-
-                        <div style={{ fontSize: "11px", color: "#334155" }}>
-                            {client.mobile || "—"}
-                        </div>
-
-                        <div style={{ fontSize: "11px", color: "#334155" }}>
-                            {client.email || "—"}
-                        </div>
-
-                        
-
-                        <div style={{ fontSize: "11px", color: "#334155" }}>
-                            {totalRecords}
-                        </div>
-
-                        <div
-                            style={{
-                                fontSize: "11px",
-                                fontWeight: 700,
-                                color:
-                                    client.status === "Active"
-                                        ? "#047857"
-                                        : "#64748b"
-                            }}
-                        >
-                            {client.status || "—"}
-                        </div>
-                    </div>
-                );
-            })
-        )}
-    </div>
-)}
-
-
-
-
-
-            {/* CLIENT DETAILS DRAWER */}
+{/* CLIENT DETAILS DRAWER */}
 
            {selectedClient && (
    <ClientDetailsModal
@@ -1503,6 +1524,10 @@ async function handleCreateLeadFromClient() {
     setSelectedClient(null);
     onOpenLead(lead);
 }}
+   onOpenServiceRecord={record => {
+    if (!record?.id || !onOpenServiceRecord) return;
+    onOpenServiceRecord({ record, client: selectedClient });
+}}
 
 
     onDelete={handleDeleteClient}
@@ -1572,37 +1597,45 @@ async function handleCreateLeadFromClient() {
             {/* ADD / EDIT DRAWER */}
 
             {editingClient && (
-
                 <div
+                    role="presentation"
+                    onClick={() => setEditingClient(null)}
                     style={{
-                        position:
-                            "fixed",
-                        top: 0,
-                        right: 0,
-                        bottom: 0,
-                        width: "420px",
-                        maxWidth:
-                            "90vw",
-                        background:
-                            "#fff",
-                        boxShadow:
-                            "-8px 0 30px rgba(15, 23, 42, 0.16)",
-                        borderLeft:
-                            "1px solid #dbe3ea",
-                        zIndex: 1001,
-                        display:
-                            "flex",
-                        flexDirection:
-                            "column"
+                        position: "fixed",
+                        inset: 0,
+                        zIndex: 9998,
+                        display: "flex",
+                        justifyContent: "flex-end",
+                        background: "rgba(10, 25, 48, 0.48)",
+                        backdropFilter: "blur(3px)",
+                        WebkitBackdropFilter: "blur(3px)"
+                    }}
+                >
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label={editingClient.clientId ? "Edit Client" : "Add Client"}
+                    onClick={event => event.stopPropagation()}
+                    style={{
+                        position: "relative",
+                        height: "100%",
+                        width: "480px",
+                        maxWidth: "min(94vw, 520px)",
+                        background: "linear-gradient(180deg, #f8fbff 0%, #ffffff 28%)",
+                        boxShadow: "-16px 0 48px rgba(8, 25, 54, 0.28)",
+                        borderLeft: "1px solid #d5e1f0",
+                        display: "flex",
+                        flexDirection: "column",
+                        overflow: "hidden"
                     }}
                 >
 
                     <div
                         style={{
                             minHeight:
-                                "58px",
+                                "76px",
                             padding:
-                                "10px 16px",
+                                "14px 22px",
                             display:
                                 "flex",
                             alignItems:
@@ -1610,20 +1643,23 @@ async function handleCreateLeadFromClient() {
                             justifyContent:
                                 "space-between",
                             borderBottom:
-                                "1px solid #e2e8f0",
+                                "1px solid #d7e4f2",
                             background:
-                                "#f8fafc"
+                                "linear-gradient(105deg, #17365f 0%, #315b91 58%, #7fc8c4 100%)",
+                            color: "#ffffff",
+                            boxShadow: "0 4px 14px rgba(23, 54, 95, 0.14)"
                         }}
                     >
 
                         <div
                             style={{
                                 fontSize:
-                                    "15px",
+                                    "18px",
                                 fontWeight:
-                                    800,
+                                    900,
                                 color:
-                                    "#172033"
+                                    "#ffffff",
+                                letterSpacing: "0.1px"
                             }}
                         >
                             {
@@ -1642,17 +1678,17 @@ async function handleCreateLeadFromClient() {
                             }
                             style={{
                                 width:
-                                    "30px",
+                                    "36px",
                                 height:
-                                    "30px",
+                                    "36px",
                                 border:
-                                    "none",
+                                    "1px solid rgba(255,255,255,0.55)",
                                 borderRadius:
-                                    "7px",
+                                    "10px",
                                 background:
-                                    "#e2e8f0",
+                                    "#ffffff",
                                 color:
-                                    "#334155",
+                                    "#17365f",
                                 cursor:
                                     "pointer",
                                 fontSize:
@@ -1671,7 +1707,8 @@ async function handleCreateLeadFromClient() {
                             overflowY:
                                 "auto",
                             padding:
-                                "18px"
+                                "22px",
+                            background: "#f7faff"
                         }}
                     >
 
@@ -1750,7 +1787,7 @@ async function handleCreateLeadFromClient() {
                                     gridTemplateColumns:
                                         "1fr 1fr",
                                     gap:
-                                        "12px"
+                                        "16px"
                                 }}
                             >
 
@@ -1832,7 +1869,7 @@ async function handleCreateLeadFromClient() {
                                         Client Type
                                     </label>
 
-                                    <select
+                                    <OrbitzSelect
                                         value={
                                             editingClient.clientType ||
                                             "Individual"
@@ -1866,7 +1903,7 @@ async function handleCreateLeadFromClient() {
                                                 )
                                             )
                                         }
-                                    </select>
+                                    </OrbitzSelect>
                                 </div>
 
 
@@ -1879,7 +1916,7 @@ async function handleCreateLeadFromClient() {
                                         Status
                                     </label>
 
-                                    <select
+                                    <OrbitzSelect
                                         value={
                                             editingClient.status ||
                                             "Active"
@@ -1913,7 +1950,7 @@ async function handleCreateLeadFromClient() {
                                                 )
                                             )
                                         }
-                                    </select>
+                                    </OrbitzSelect>
                                 </div>
 
                             </div>
@@ -2047,9 +2084,11 @@ async function handleCreateLeadFromClient() {
                                     gap:
                                         "8px",
                                     paddingTop:
-                                        "4px",
+                                        "16px",
                                     paddingBottom:
-                                        "10px"
+                                        "4px",
+                                    marginTop: "4px",
+                                    borderTop: "1px solid #e0e9f3"
                                 }}
                             >
 
@@ -2062,15 +2101,15 @@ async function handleCreateLeadFromClient() {
                                     }
                                     style={{
                                         background:
-                                            "#e2e8f0",
+                                            "#e8eef6",
                                         color:
-                                            "#334155",
+                                            "#294766",
                                         border:
-                                            "none",
+                                            "1px solid #d4dfeb",
                                         borderRadius:
-                                            "7px",
+                                            "9px",
                                         padding:
-                                            "9px 16px",
+                                            "10px 18px",
                                         cursor:
                                             "pointer",
                                         fontWeight:
@@ -2087,15 +2126,15 @@ async function handleCreateLeadFromClient() {
                                     }
                                     style={{
                                         background:
-                                            "#0f766e",
+                                            "linear-gradient(105deg, #1769aa 0%, #138a83 100%)",
                                         color:
                                             "#fff",
                                         border:
-                                            "none",
+                                            "1px solid #1769aa",
                                         borderRadius:
-                                            "7px",
+                                            "9px",
                                         padding:
-                                            "9px 16px",
+                                            "10px 20px",
                                         cursor:
                                             "pointer",
                                         fontWeight:
@@ -2112,7 +2151,7 @@ async function handleCreateLeadFromClient() {
                     </div>
 
                 </div>
-
+                </div>
             )}
 
 
@@ -2216,76 +2255,52 @@ async function handleCreateLeadFromClient() {
                     Cancel
                 </button>
 
+                {pendingClientUpdate.changedFields.some(field => field.field === "mobile") && (() => {
+                    const linkedCount = leads.filter(lead =>
+                        (pendingClientUpdate.client.id && lead.clientDocId === pendingClientUpdate.client.id) ||
+                        (pendingClientUpdate.client.clientId && lead.clientId === pendingClientUpdate.client.clientId)
+                    ).length;
+                    return linkedCount > 0 ? (
+                        <div style={{ width: "100%", marginRight: "auto", color: "#475569", fontSize: "12px", lineHeight: 1.5 }}>
+                            <strong>{linkedCount} linked Lead(s) found.</strong> Choose whether the new mobile number should also be applied to those Leads.
+                        </div>
+                    ) : null;
+                })()}
+
                 <button
                     type="button"
-                    onClick={async () => {
-    try {
-        const pending = pendingClientUpdate;
+                    disabled={savingClientUpdate}
+                    onClick={() => handleConfirmClientUpdate(false)}
+                    style={{
+                        padding: "10px 17px",
+                        border: "1px solid #0f766e",
+                        borderRadius: "8px",
+                        background: "#ffffff",
+                        color: "#0f766e",
+                        cursor: savingClientUpdate ? "not-allowed" : "pointer",
+                        fontWeight: 700,
+                        opacity: savingClientUpdate ? 0.6 : 1
+                    }}
+                >
+                    Update Client Only
+                </button>
 
-if (
-    !currentUser?.uid ||
-    !userProfile?.username ||
-    !userProfile?.role
-) {
-    alert(
-        "Unable to verify your staff identity. Please log in again and retry."
-    );
-    return;
-}
-
-        const result = await updateClient(
-            pending.client.id,
-            {
-                ...pending.client
-            },
-            {
-                uid: currentUser?.uid || "",
-                username: userProfile?.username || "Unknown",
-                role: userProfile?.role || "unknown",
-                reason: "Client details updated from Client Agency Master"
-            }
-        );
-
-
-                // Refresh customer history immediately after update
-        const updatedHistory = await getClientChangeHistory();
-        setClientHistory(updatedHistory);
-
-
-        
-
-        setClients(previous =>
-            previous.map(client =>
-                client.clientId === pending.client.clientId
-                    ? {
-                        ...client,
-                        ...pending.client
-                    }
-                    : client
-            )
-        );
-
-        setPendingClientUpdate(null);
-        setEditingClient(null);
-
-        alert("Client details updated successfully.");
-
-    } catch (error) {
-        console.error("Customer update failed:", error);
-        alert("Unable to update customer details. Please try again.");
-    }
-}}
+                <button
+                    type="button"
+                    disabled={savingClientUpdate}
+                    onClick={() => handleConfirmClientUpdate(true)}
                     style={{
                         padding: "10px 17px",
                         border: "none",
                         borderRadius: "8px",
                         background: "#0f766e",
                         color: "#ffffff",
-                        cursor: "pointer",
-                        fontWeight: 700
+                        cursor: savingClientUpdate ? "not-allowed" : "pointer",
+                        fontWeight: 700,
+                        opacity: savingClientUpdate ? 0.6 : 1
                     }}
                 >
-                    Confirm Update
+                    {savingClientUpdate ? "Updating..." : "Update Client & Linked Lead(s)"}
                 </button>
             </div>
         </div>

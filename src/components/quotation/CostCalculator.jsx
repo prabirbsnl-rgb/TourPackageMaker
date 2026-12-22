@@ -1,3 +1,4 @@
+import OrbitzSelect from "../OrbitzSelect.jsx";
 
 
 import React from "react";
@@ -167,7 +168,7 @@ export default function CostCalculator({
           Select Currency
         </label>
 
-        <select
+        <OrbitzSelect
           value={
             commonData?.currency ||
             DEFAULT_CURRENCY
@@ -199,7 +200,7 @@ export default function CostCalculator({
               </option>
             )
           )}
-        </select>
+        </OrbitzSelect>
 
       </div>
 

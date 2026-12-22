@@ -1,3 +1,4 @@
+import OrbitzSelect from "../OrbitzSelect.jsx";
 
 
 
@@ -90,7 +91,7 @@ const SafariLodgeAccommodationForm = ({
           alignItems: "start",
         }}
       >
-        <select
+        <OrbitzSelect
           value={unit.roomEntryMode || "NAMES"}
           onChange={(e) => {
             const mode = e.target.value;
@@ -108,7 +109,7 @@ const SafariLodgeAccommodationForm = ({
         >
           <option value="NAMES">Unit Names / Numbers</option>
           <option value="COUNT">Enter Unit Count</option>
-        </select>
+        </OrbitzSelect>
 
         <div
           style={{
@@ -525,7 +526,7 @@ const SafariLodgeAccommodationForm = ({
 
                 <div style={fieldStyle}>
                   <label style={labelStyle}>Extra Bed Availability</label>
-                  <select
+                  <OrbitzSelect
                     value={unit.extraBedAvailable || ""}
                     onChange={(e) =>
                       update(unit.id, "extraBedAvailable", e.target.value)
@@ -536,12 +537,12 @@ const SafariLodgeAccommodationForm = ({
                     <option value="Available">Available</option>
                     <option value="Not Available">Not Available</option>
                     <option value="On Request">On Request</option>
-                  </select>
+                  </OrbitzSelect>
                 </div>
 
                 <div style={fieldStyle}>
                   <label style={labelStyle}>Bathroom Type</label>
-                  <select
+                  <OrbitzSelect
                     value={unit.bathroomType || ""}
                     onChange={(e) =>
                       update(unit.id, "bathroomType", e.target.value)
@@ -553,7 +554,7 @@ const SafariLodgeAccommodationForm = ({
                     <option value="Shared Bathroom">Shared Bathroom</option>
                     <option value="Outdoor Bathroom">Outdoor Bathroom</option>
                     <option value="Other">Other</option>
-                  </select>
+                  </OrbitzSelect>
                 </div>
 
                 {unit.bathroomType === "Other" && (

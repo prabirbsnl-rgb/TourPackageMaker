@@ -1,3 +1,4 @@
+import OrbitzSelect from "../OrbitzSelect.jsx";
 
 
 import React from "react";
@@ -210,6 +211,11 @@ customServices:
     invoice?.serviceData?.customServices ??
     [],
 
+// Restore all persisted invoice editor fields on first mount.
+...(invoice?.serviceData
+    ? structuredClone(invoice.serviceData)
+    : {})
+
     }));
 
 
@@ -237,22 +243,65 @@ React.useEffect(() => {
 
     if (!invoice) return;
 
+    const savedServiceData =
+        invoice?.serviceData || {};
+
     setServiceData(prev => ({
         ...prev,
+        ...structuredClone(savedServiceData),
+
+        rate:
+            Object.prototype.hasOwnProperty.call(
+                savedServiceData,
+                "rate"
+            )
+                ? savedServiceData.rate
+                : prev.rate,
+
+        qty:
+            Object.prototype.hasOwnProperty.call(
+                savedServiceData,
+                "qty"
+            )
+                ? savedServiceData.qty
+                : prev.qty,
+
+        taxPercent:
+            Object.prototype.hasOwnProperty.call(
+                savedServiceData,
+                "taxPercent"
+            )
+                ? savedServiceData.taxPercent
+                : prev.taxPercent,
+
+        taxTreatment:
+            savedServiceData.taxTreatment ??
+            prev.taxTreatment,
 
         advancePaid:
-            invoice?.serviceData?.advancePaid ??
+            savedServiceData.advancePaid ??
             invoice?.advancePaid ??
             "",
 
         discountOtherCharges:
-            invoice?.serviceData?.discountOtherCharges ??
+            savedServiceData.discountOtherCharges ??
             invoice?.discountOtherCharges ??
             "",
 
         customServices:
-            invoice?.serviceData?.customServices ??
-            []
+            Array.isArray(savedServiceData.customServices)
+                ? structuredClone(savedServiceData.customServices)
+                : [],
+
+        paymentModes:
+            savedServiceData.paymentModes ??
+            prev.paymentModes ??
+            {
+                bank: false,
+                upi: false,
+                cash: false,
+                card: false
+            }
 
     }));
 
@@ -263,6 +312,20 @@ React.useEffect(() => {
   React.useEffect(() => {
 
     if (!invoice) return;
+
+    // Reopened invoices must retain their saved editor rate.
+    // Only new invoices without a persisted serviceData.rate should
+    // derive the initial rate from the quotation total.
+    const hasSavedEditorRate =
+        invoice?.serviceData &&
+        Object.prototype.hasOwnProperty.call(
+            invoice.serviceData,
+            "rate"
+        );
+
+    if (hasSavedEditorRate) {
+        return;
+    }
 
     const invoiceRate =
         Number(
@@ -2804,7 +2867,7 @@ fontWeight: 700
                         }}
                     />
 
-                    <select
+                    <OrbitzSelect
                         value={
                             service.taxTreatment
                         }
@@ -2865,7 +2928,7 @@ fontWeight: 700
     No GST / Exempt
 </option>
 
-                    </select>
+                    </OrbitzSelect>
 
 
                     {/* DELETE */}
@@ -3258,7 +3321,7 @@ fontWeight: 700
             Additional Service:
         </strong>
 
-        <select
+        <OrbitzSelect
             value={
                 selectedCustomService
             }
@@ -3296,7 +3359,7 @@ fontWeight: 700
                 )
             )}
 
-        </select>
+        </OrbitzSelect>
 
         <button
             type="button"
@@ -3360,7 +3423,7 @@ fontWeight: 700
     Package Tax Treatment:
 </strong>
 
-        <select
+        <OrbitzSelect
             value={
                 serviceData.taxTreatment
             }
@@ -3394,7 +3457,7 @@ fontWeight: 700
                 No GST / Exempt
             </option>
 
-        </select>
+        </OrbitzSelect>
 
     </div>
 

@@ -1,3 +1,4 @@
+import OrbitzSelect from "../OrbitzSelect.jsx";
 
 
 
@@ -73,7 +74,7 @@ export default function ServicedApartmentAccommodationForm({
       );
     }
     return (
-      <select
+      <OrbitzSelect
         multiple
         value={apartment[field] || []}
         onChange={(event) =>
@@ -86,7 +87,7 @@ export default function ServicedApartmentAccommodationForm({
         style={{ ...inputStyle, minHeight: "76px" }}
       >
         {options.map((option) => <option key={option} value={option}>{option}</option>)}
-      </select>
+      </OrbitzSelect>
     );
   };
 
@@ -196,7 +197,7 @@ export default function ServicedApartmentAccommodationForm({
 >
   <div style={fieldStyle}>
     <label style={labelStyle}>Apartment Type</label>
-    <select
+    <OrbitzSelect
       value={apartment.apartmentType || ""}
       onChange={(e) => update(apartment.id, "apartmentType", e.target.value)}
       style={inputStyle}
@@ -205,7 +206,7 @@ export default function ServicedApartmentAccommodationForm({
       {["Studio", "1 BHK", "2 BHK", "3 BHK", "Penthouse", "Duplex", "Other"].map((v) => (
         <option key={v}>{v}</option>
       ))}
-    </select>
+    </OrbitzSelect>
   </div>
 
   <div style={fieldStyle}>
@@ -217,7 +218,7 @@ export default function ServicedApartmentAccommodationForm({
         gap: "12px",
       }}
     >
-      <select
+      <OrbitzSelect
         value={apartment.roomEntryMode || "NAMES"}
         onChange={(e) => {
           const mode = e.target.value;
@@ -230,7 +231,7 @@ export default function ServicedApartmentAccommodationForm({
       >
         <option value="NAMES">Apartment Names / Numbers</option>
         <option value="COUNT">Enter Apartment Count</option>
-      </select>
+      </OrbitzSelect>
 
       {apartment.roomEntryMode === "COUNT" ? (
         <input
@@ -312,27 +313,27 @@ export default function ServicedApartmentAccommodationForm({
 
               <div style={fieldStyle}>
                 <label style={labelStyle}>Extra Bed Availability</label>
-                <select value={apartment.extraBedAvailable || ""} onChange={(e) => update(apartment.id, "extraBedAvailable", e.target.value)} style={inputStyle}>
+                <OrbitzSelect value={apartment.extraBedAvailable || ""} onChange={(e) => update(apartment.id, "extraBedAvailable", e.target.value)} style={inputStyle}>
                   <option value="">Select</option>
                   {["Available", "Not Available", "On Request"].map((v) => <option key={v}>{v}</option>)}
-                </select>
+                </OrbitzSelect>
               </div>
 
               <div style={fieldStyle}>
                 <label style={labelStyle}>Bathroom Type</label>
-                <select value={apartment.bathroomType || ""} onChange={(e) => update(apartment.id, "bathroomType", e.target.value)} style={inputStyle}>
+                <OrbitzSelect value={apartment.bathroomType || ""} onChange={(e) => update(apartment.id, "bathroomType", e.target.value)} style={inputStyle}>
                   <option value="">Select Bathroom Type</option>
                   {["Attached", "Shared", "Multiple Bathrooms", "Other"].map((v) => <option key={v}>{v}</option>)}
-                </select>
+                </OrbitzSelect>
                 {apartment.bathroomType === "Other" && <input value={apartment.customBathroomType || ""} onChange={(e) => update(apartment.id, "customBathroomType", e.target.value)} style={{ ...inputStyle, marginTop: "7px" }} placeholder="Enter bathroom type" />}
               </div>
 
               <div style={fieldStyle}>
                 <label style={labelStyle}>Kitchen Type</label>
-                <select value={apartment.kitchenType || ""} onChange={(e) => update(apartment.id, "kitchenType", e.target.value)} style={inputStyle}>
+                <OrbitzSelect value={apartment.kitchenType || ""} onChange={(e) => update(apartment.id, "kitchenType", e.target.value)} style={inputStyle}>
                   <option value="">Select Kitchen Type</option>
                   {["Fully Equipped", "Kitchenette", "Shared Kitchen", "No Kitchen", "Other"].map((v) => <option key={v}>{v}</option>)}
-                </select>
+                </OrbitzSelect>
                 {apartment.kitchenType === "Other" && <input value={apartment.customKitchenType || ""} onChange={(e) => update(apartment.id, "customKitchenType", e.target.value)} style={{ ...inputStyle, marginTop: "7px" }} placeholder="Enter kitchen type" />}
               </div>
 

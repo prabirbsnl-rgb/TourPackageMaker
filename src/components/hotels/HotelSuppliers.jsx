@@ -1,3 +1,4 @@
+import OrbitzSelect from "../OrbitzSelect.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { auth } from "../../firebase";
 import { getHotelProperties } from "../../utils/hotelPropertyStorage";
@@ -107,7 +108,7 @@ const EMPTY_FORM = {
   officeAddress: "",
   taxRegistration: "",
   notes: "",
-  accommodationCoverage: [{ market: "Domestic", country: "India", stateProvince: "", city: "", supplierTypes: ["Hotels"] }],
+  accommodationCoverage: [{ market: "Domestic", country: "India", stateProvince: "", city: "", supplierTypes: [] }],
   serviceCapabilities: [],
 };
 
@@ -946,9 +947,9 @@ function SupplierCoverageLocationFields({ entry, index, suppliers, updateCoverag
   return <>
     <Field label="STATE / UT *">
       {entry.market === "Domestic" ? (
-        <select required style={styles.input} value={entry.stateProvince || ""} onChange={(e) => { updateCoverageField(index, "stateProvince", e.target.value); updateCoverageField(index, "city", ""); setCustomCity(false); }}>
+        <OrbitzSelect required style={styles.input} value={entry.stateProvince || ""} onChange={(e) => { updateCoverageField(index, "stateProvince", e.target.value); updateCoverageField(index, "city", ""); setCustomCity(false); }}>
           <option value="">Select State / UT</option>{INDIA_STATES_AND_UTS.map((state) => <option key={state} value={state}>{state}</option>)}
-        </select>
+        </OrbitzSelect>
       ) : (
         <input required list={`orbitz-coverage-states-${index}`} style={styles.input} value={entry.stateProvince || ""} onChange={(e) => { updateCoverageField(index, "stateProvince", e.target.value); updateCoverageField(index, "city", ""); }} placeholder={statesLoading ? "Loading states / provinces..." : "Select or type state / province"} />
       )}
@@ -956,11 +957,11 @@ function SupplierCoverageLocationFields({ entry, index, suppliers, updateCoverag
       <small style={{ color: "#64748B", fontSize: 10 }}>{statesLoading ? "Loading location suggestions..." : entry.market === "Domestic" ? "Select from all Indian States and Union Territories." : states.length ? `${states.length} suggestions loaded. Custom entry is also available.` : "No suggestions available; enter state / province manually."}</small>
     </Field>
     <Field label="CITY / DESTINATION (OPTIONAL)">
-      <select style={styles.input} disabled={!entry.stateProvince} value={showCustomCity ? "__custom__" : (entry.city || "")} onChange={(e) => { const value = e.target.value; setCustomCity(value === "__custom__"); updateCoverageField(index, "city", value === "__custom__" ? "" : value); }}>
+      <OrbitzSelect style={styles.input} disabled={!entry.stateProvince} value={showCustomCity ? "__custom__" : (entry.city || "")} onChange={(e) => { const value = e.target.value; setCustomCity(value === "__custom__"); updateCoverageField(index, "city", value === "__custom__" ? "" : value); }}>
         <option value="">Entire state / province</option>
         {cities.map((city) => <option key={city} value={city}>{city}</option>)}
         <option value="__custom__">＋ Custom entry</option>
-      </select>
+      </OrbitzSelect>
       {showCustomCity && <input style={{ ...styles.input, marginTop: 6 }} value={entry.city || ""} onChange={(e) => updateCoverageField(index, "city", e.target.value)} placeholder="Enter custom city / destination" />}
       <small style={{ color: "#64748B", fontSize: 10 }}>{citiesLoading ? "Loading cities for selected state..." : cities.length ? `${cities.length} city / destination suggestions available.` : "Select a state to load city suggestions."}</small>
     </Field>
@@ -1018,16 +1019,16 @@ function HotelAccommodationQueryForm({ value, onChange }) {
                           </label>
                           <label style={{ display: "grid", gap: 5, color: "#34436A", fontSize: 10, fontWeight: 900 }}>
                             ACCOMMODATION CATEGORY
-                            <select value={value.accommodationCategory} onChange={(e)=>setValue(v=>({...v,accommodationCategory:e.target.value}))} style={{ width:"100%", boxSizing:"border-box", border:"1px solid #CBD5E1", padding:"9px 10px", fontSize:12, color:"#172554", background:"#FFFFFF" }}>
+                            <OrbitzSelect value={value.accommodationCategory} onChange={(e)=>setValue(v=>({...v,accommodationCategory:e.target.value}))} style={{ width:"100%", boxSizing:"border-box", border:"1px solid #CBD5E1", padding:"9px 10px", fontSize:12, color:"#172554", background:"#FFFFFF" }}>
                               <option value="">Select category</option>
                               <option>Budget</option><option>Standard</option><option>Deluxe</option><option>Premium</option><option>Luxury</option><option>Any suitable category</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                           <label style={{ display: "grid", gap: 5, color: "#34436A", fontSize: 10, fontWeight: 900 }}>
                             MEAL PLAN
-                            <select value={value.mealPlan} onChange={(e)=>setValue(v=>({...v,mealPlan:e.target.value}))} style={{ width:"100%", boxSizing:"border-box", border:"1px solid #CBD5E1", padding:"9px 10px", fontSize:12, color:"#172554", background:"#FFFFFF" }}>
+                            <OrbitzSelect value={value.mealPlan} onChange={(e)=>setValue(v=>({...v,mealPlan:e.target.value}))} style={{ width:"100%", boxSizing:"border-box", border:"1px solid #CBD5E1", padding:"9px 10px", fontSize:12, color:"#172554", background:"#FFFFFF" }}>
                               <option value="">Select meal plan</option><option>Room Only</option><option>EP</option><option>CP / Breakfast</option><option>MAP</option><option>AP</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                           <label style={{ display: "grid", gap: 5, color: "#34436A", fontSize: 10, fontWeight: 900, gridColumn:"span 2" }}>
                             ROOM CONFIGURATION
@@ -1080,9 +1081,9 @@ function VillaAccommodationQueryForm({ value, onChange }) {
                         <div style={{ display:"grid", gridTemplateColumns:"repeat(4,minmax(0,1fr))", gap:11 }}>
                           <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                             VILLA TYPE
-                            <select value={value.villaType} onChange={e=>setValue(v=>({...v,villaType:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
+                            <OrbitzSelect value={value.villaType} onChange={e=>setValue(v=>({...v,villaType:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
                               <option value="">Select villa type</option><option>Private Villa</option><option>Luxury Villa</option><option>Pool Villa</option><option>Beachfront Villa</option><option>Hill / Mountain Villa</option><option>Garden Villa</option><option>Serviced Villa</option><option>Holiday Home</option><option>Other / Specify</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                           <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                             BEDROOMS
@@ -1112,9 +1113,9 @@ function VillaAccommodationQueryForm({ value, onChange }) {
                           ].map(([label,key,options])=>(
                             <label key={key} style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                               {label}
-                              <select value={value[key]} onChange={e=>setValue(v=>({...v,[key]:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
+                              <OrbitzSelect value={value[key]} onChange={e=>setValue(v=>({...v,[key]:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
                                 <option value="">No preference</option>{options.map(option=><option key={option}>{option}</option>)}
-                              </select>
+                              </OrbitzSelect>
                             </label>
                           ))}
                         </div>
@@ -1178,7 +1179,7 @@ function ResortAccommodationQueryForm({ value, onChange }) {
                           </label>
                           <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                             ROOM / SUITE CATEGORY
-                            <select value={value.roomCategory} onChange={e=>setValue(v=>({...v,roomCategory:e.target.value,customRoomCategory:e.target.value==="Other / Specify"?v.customRoomCategory:""}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
+                            <OrbitzSelect value={value.roomCategory} onChange={e=>setValue(v=>({...v,roomCategory:e.target.value,customRoomCategory:e.target.value==="Other / Specify"?v.customRoomCategory:""}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
                               <option value="">Select room / suite category</option>
                               <option>Standard Room</option>
                               <option>Deluxe Room</option>
@@ -1193,7 +1194,7 @@ function ResortAccommodationQueryForm({ value, onChange }) {
                               <option>Pool Villa</option>
                               <option>Presidential / Luxury Suite</option>
                               <option>Other / Specify</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                           {value.roomCategory === "Other / Specify" && (
                             <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
@@ -1203,21 +1204,21 @@ function ResortAccommodationQueryForm({ value, onChange }) {
                           )}
                           <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                             MEAL PLAN
-                            <select value={value.mealPlan} onChange={e=>setValue(v=>({...v,mealPlan:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
+                            <OrbitzSelect value={value.mealPlan} onChange={e=>setValue(v=>({...v,mealPlan:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
                               <option value="">Select meal plan</option><option>Room Only</option><option>Breakfast</option><option>Half Board</option><option>Full Board</option><option>All Inclusive</option><option>As per resort plan</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                           <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                             RESORT SETTING
-                            <select value={value.resortSetting} onChange={e=>setValue(v=>({...v,resortSetting:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
+                            <OrbitzSelect value={value.resortSetting} onChange={e=>setValue(v=>({...v,resortSetting:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
                               <option value="">No preference</option><option>Beach</option><option>Hill / Mountain</option><option>Forest / Nature</option><option>Island</option><option>Wildlife / Safari</option><option>City / Urban</option><option>Other</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                           <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                             PREFERRED VIEW
-                            <select value={value.preferredView} onChange={e=>setValue(v=>({...v,preferredView:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
+                            <OrbitzSelect value={value.preferredView} onChange={e=>setValue(v=>({...v,preferredView:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
                               <option value="">No preference</option><option>Sea / Ocean</option><option>Mountain / Valley</option><option>Garden</option><option>Pool</option><option>Forest / Nature</option><option>Any suitable view</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                         </div>
                         <div style={{marginTop:14,padding:12,background:"#F7F8FF",border:"1px solid #DCE3F5"}}>
@@ -1284,27 +1285,27 @@ function HomestayAccommodationQueryForm({ value, onChange }) {
                           </label>
                           <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                             MEAL ARRANGEMENT
-                            <select value={value.mealArrangement} onChange={e=>setValue(v=>({...v,mealArrangement:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
+                            <OrbitzSelect value={value.mealArrangement} onChange={e=>setValue(v=>({...v,mealArrangement:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
                               <option value="">Select meal arrangement</option><option>Room Only</option><option>Breakfast</option><option>Breakfast & Dinner</option><option>All Meals</option><option>As available at property</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                           <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                             HOMESTAY STYLE
-                            <select value={value.propertyStyle} onChange={e=>setValue(v=>({...v,propertyStyle:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
+                            <OrbitzSelect value={value.propertyStyle} onChange={e=>setValue(v=>({...v,propertyStyle:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
                               <option value="">No preference</option><option>Family-run homestay</option><option>Traditional / Local home</option><option>Heritage homestay</option><option>Premium homestay</option><option>Any suitable homestay</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                           <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                             HOST INTERACTION
-                            <select value={value.hostInteraction} onChange={e=>setValue(v=>({...v,hostInteraction:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
+                            <OrbitzSelect value={value.hostInteraction} onChange={e=>setValue(v=>({...v,hostInteraction:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
                               <option value="">No preference</option><option>Prefer interaction with host</option><option>Independent stay preferred</option><option>Not important</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                           <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                             ATTACHED BATHROOM
-                            <select value={value.attachedBathroom} onChange={e=>setValue(v=>({...v,attachedBathroom:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
+                            <OrbitzSelect value={value.attachedBathroom} onChange={e=>setValue(v=>({...v,attachedBathroom:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
                               <option value="">No preference</option><option>Required</option><option>Not required</option><option>Mix of attached / shared</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                         </div>
                         <div style={{marginTop:14,padding:12,background:"#F7F8FF",border:"1px solid #DCE3F5"}}>
@@ -1347,9 +1348,9 @@ function SafariCampAccommodationQueryForm({ value, onChange }) {
                         <div style={{display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:11}}>
                           <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                             TENT / ACCOMMODATION CATEGORY
-                            <select value={value.tentCategory} onChange={e=>setValue(v=>({...v,tentCategory:e.target.value,tentCategoryCustom:e.target.value==="Other / Specify"?v.tentCategoryCustom:""}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
+                            <OrbitzSelect value={value.tentCategory} onChange={e=>setValue(v=>({...v,tentCategory:e.target.value,tentCategoryCustom:e.target.value==="Other / Specify"?v.tentCategoryCustom:""}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
                               <option value="">Select tent category</option><option>Standard Safari Tent</option><option>Luxury Safari Tent</option><option>Deluxe Safari Tent</option><option>Luxury Tented Suite</option><option>Family Tent</option><option>Honeymoon / Romantic Tent</option><option>Canvas Tent</option><option>Permanent Tented Room</option><option>Other / Specify</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                           {value.tentCategory === "Other / Specify" && (
                             <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
@@ -1373,33 +1374,33 @@ function SafariCampAccommodationQueryForm({ value, onChange }) {
                           </label>
                           <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                             OCCUPANCY / BED CONFIGURATION
-                            <select value={value.occupancy} onChange={e=>setValue(v=>({...v,occupancy:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
+                            <OrbitzSelect value={value.occupancy} onChange={e=>setValue(v=>({...v,occupancy:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
                               <option value="">Select configuration</option><option>Double</option><option>Twin</option><option>Triple</option><option>Family</option><option>Single</option><option>As per camp availability</option><option>Other / Specify</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                           <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                             BATHROOM TYPE
-                            <select value={value.bathroomType} onChange={e=>setValue(v=>({...v,bathroomType:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
+                            <OrbitzSelect value={value.bathroomType} onChange={e=>setValue(v=>({...v,bathroomType:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
                               <option value="">No preference</option><option>En-suite attached bathroom</option><option>Shared bathroom</option><option>Private outdoor bathroom</option><option>Open-air / nature bathroom</option><option>Mix of attached / shared</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                           <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                             BOARD BASIS
-                            <select value={value.boardBasis} onChange={e=>setValue(v=>({...v,boardBasis:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
+                            <OrbitzSelect value={value.boardBasis} onChange={e=>setValue(v=>({...v,boardBasis:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
                               <option value="">Select board basis</option><option>Room Only</option><option>Bed & Breakfast</option><option>Half Board</option><option>Full Board</option><option>All Inclusive</option><option>Game Package / Fully Inclusive</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                           <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                             CAMP STYLE
-                            <select value={value.campStyle} onChange={e=>setValue(v=>({...v,campStyle:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
+                            <OrbitzSelect value={value.campStyle} onChange={e=>setValue(v=>({...v,campStyle:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
                               <option value="">No preference</option><option>Classic / Traditional Safari Camp</option><option>Luxury Safari Camp</option><option>Mobile Tented Camp</option><option>Eco / Conservation Camp</option><option>Glamping</option><option>Family Safari Camp</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                           <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                             GAME DRIVE ARRANGEMENT
-                            <select value={value.gameDrivePreference} onChange={e=>setValue(v=>({...v,gameDrivePreference:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
+                            <OrbitzSelect value={value.gameDrivePreference} onChange={e=>setValue(v=>({...v,gameDrivePreference:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
                               <option value="">No preference / quote options</option><option>Included game drives preferred</option><option>Private game drives</option><option>Shared game drives</option><option>Self-drive arrangement</option><option>Not required</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                         </div>
                         <div style={{marginTop:14,padding:12,background:"#F7F8FF",border:"1px solid #DCE3F5"}}>
@@ -1450,9 +1451,9 @@ function SafariLodgeAccommodationQueryForm({ value, onChange }) {
                         <div style={{display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:11}}>
                           <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                             LODGE ROOM CATEGORY
-                            <select value={value.roomCategory} onChange={e=>setValue(v=>({...v,roomCategory:e.target.value,roomCategoryCustom:e.target.value==="Other / Specify"?v.roomCategoryCustom:""}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
+                            <OrbitzSelect value={value.roomCategory} onChange={e=>setValue(v=>({...v,roomCategory:e.target.value,roomCategoryCustom:e.target.value==="Other / Specify"?v.roomCategoryCustom:""}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
                               <option value="">Select room category</option><option>Standard Room</option><option>Classic Room</option><option>Deluxe Room</option><option>Superior Room</option><option>Luxury Room</option><option>Suite</option><option>Family Suite</option><option>Private Chalet</option><option>Luxury Chalet</option><option>Villa / Lodge Residence</option><option>Other / Specify</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                           {value.roomCategory === "Other / Specify" && (
                             <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
@@ -1476,33 +1477,33 @@ function SafariLodgeAccommodationQueryForm({ value, onChange }) {
                           </label>
                           <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                             OCCUPANCY / BED CONFIGURATION
-                            <select value={value.occupancy} onChange={e=>setValue(v=>({...v,occupancy:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
+                            <OrbitzSelect value={value.occupancy} onChange={e=>setValue(v=>({...v,occupancy:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
                               <option value="">Select configuration</option><option>Single</option><option>Double</option><option>Twin</option><option>Triple</option><option>Family</option><option>As per lodge availability</option><option>Other / Specify</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                           <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                             BATHROOM TYPE
-                            <select value={value.bathroomType} onChange={e=>setValue(v=>({...v,bathroomType:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
+                            <OrbitzSelect value={value.bathroomType} onChange={e=>setValue(v=>({...v,bathroomType:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
                               <option value="">No preference</option><option>En-suite attached bathroom</option><option>Private outdoor bathroom</option><option>Shared bathroom</option><option>Indoor / outdoor bathroom</option><option>Accessible bathroom required</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                           <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                             BOARD BASIS
-                            <select value={value.boardBasis} onChange={e=>setValue(v=>({...v,boardBasis:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
+                            <OrbitzSelect value={value.boardBasis} onChange={e=>setValue(v=>({...v,boardBasis:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
                               <option value="">Select board basis</option><option>Bed & Breakfast</option><option>Half Board</option><option>Full Board</option><option>All Inclusive</option><option>Game Package / Fully Inclusive</option><option>As per lodge plan</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                           <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                             LODGE SETTING
-                            <select value={value.lodgeSetting} onChange={e=>setValue(v=>({...v,lodgeSetting:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
+                            <OrbitzSelect value={value.lodgeSetting} onChange={e=>setValue(v=>({...v,lodgeSetting:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
                               <option value="">No preference</option><option>Inside National Park / Reserve</option><option>Private Conservancy</option><option>Waterfront / River</option><option>Forest / Woodland</option><option>Mountain / Highland</option><option>Near Park / Reserve Gate</option><option>Other</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                           <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                             GAME DRIVE ARRANGEMENT
-                            <select value={value.gameDrivePreference} onChange={e=>setValue(v=>({...v,gameDrivePreference:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
+                            <OrbitzSelect value={value.gameDrivePreference} onChange={e=>setValue(v=>({...v,gameDrivePreference:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
                               <option value="">No preference / quote options</option><option>Included game drives preferred</option><option>Private game drives</option><option>Shared game drives</option><option>Self-drive arrangement</option><option>Not required</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                         </div>
                         <div style={{marginTop:14,padding:12,background:"#F7F8FF",border:"1px solid #DCE3F5"}}>
@@ -1552,9 +1553,9 @@ function ServicedApartmentAccommodationQueryForm({ value, onChange }) {
                         <div style={{display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:11}}>
                           <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                             APARTMENT TYPE
-                            <select value={value.apartmentType} onChange={e=>setValue(v=>({...v,apartmentType:e.target.value,apartmentTypeCustom:e.target.value==="Other / Specify"?v.apartmentTypeCustom:""}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
+                            <OrbitzSelect value={value.apartmentType} onChange={e=>setValue(v=>({...v,apartmentType:e.target.value,apartmentTypeCustom:e.target.value==="Other / Specify"?v.apartmentTypeCustom:""}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
                               <option value="">Select apartment type</option><option>Studio Apartment</option><option>One-Bedroom Apartment</option><option>Two-Bedroom Apartment</option><option>Three-Bedroom Apartment</option><option>Four-Bedroom / Larger Apartment</option><option>Executive Apartment</option><option>Luxury Serviced Apartment</option><option>Penthouse Apartment</option><option>Duplex Apartment</option><option>Other / Specify</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                           {value.apartmentType === "Other / Specify" && (
                             <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
@@ -1587,9 +1588,9 @@ function ServicedApartmentAccommodationQueryForm({ value, onChange }) {
                           ].map(([label,key,options])=>(
                             <label key={key} style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                               {label}
-                              <select value={value[key]} onChange={e=>setValue(v=>({...v,[key]:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
+                              <OrbitzSelect value={value[key]} onChange={e=>setValue(v=>({...v,[key]:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
                                 <option value="">No preference</option>{options.map(option=><option key={option}>{option}</option>)}
-                              </select>
+                              </OrbitzSelect>
                             </label>
                           ))}
                         </div>
@@ -1636,9 +1637,9 @@ function GuestHouseAccommodationQueryForm({ value, onChange }) {
                         <div style={{display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:11}}>
                           <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                             ROOM CATEGORY
-                            <select value={value.roomCategory} onChange={e=>setValue(v=>({...v,roomCategory:e.target.value,roomCategoryCustom:e.target.value==="Other / Specify"?v.roomCategoryCustom:""}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
+                            <OrbitzSelect value={value.roomCategory} onChange={e=>setValue(v=>({...v,roomCategory:e.target.value,roomCategoryCustom:e.target.value==="Other / Specify"?v.roomCategoryCustom:""}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
                               <option value="">Select room category</option><option>Standard Room</option><option>Deluxe Room</option><option>Superior Room</option><option>Family Room</option><option>Triple Room</option><option>Single Room</option><option>Double Room</option><option>Twin Room</option><option>Suite</option><option>Other / Specify</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                           {value.roomCategory === "Other / Specify" && (
                             <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
@@ -1662,39 +1663,39 @@ function GuestHouseAccommodationQueryForm({ value, onChange }) {
                           </label>
                           <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                             ROOM CONFIGURATION
-                            <select value={value.roomConfiguration} onChange={e=>setValue(v=>({...v,roomConfiguration:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
+                            <OrbitzSelect value={value.roomConfiguration} onChange={e=>setValue(v=>({...v,roomConfiguration:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
                               <option value="">Select configuration</option><option>Single Bed</option><option>Double Bed</option><option>Twin Beds</option><option>King Bed</option><option>Queen Bed</option><option>Triple Sharing</option><option>Family Setup</option><option>As per availability</option><option>Other / Specify</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                           <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                             BATHROOM
-                            <select value={value.bathroomType} onChange={e=>setValue(v=>({...v,bathroomType:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
+                            <OrbitzSelect value={value.bathroomType} onChange={e=>setValue(v=>({...v,bathroomType:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
                               <option value="">No preference</option><option>Attached / En-suite</option><option>Shared Bathroom</option><option>Mix of attached / shared</option><option>Accessible bathroom required</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                           <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                             MEAL PLAN
-                            <select value={value.mealPlan} onChange={e=>setValue(v=>({...v,mealPlan:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
+                            <OrbitzSelect value={value.mealPlan} onChange={e=>setValue(v=>({...v,mealPlan:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
                               <option value="">Select meal plan</option><option>Room Only</option><option>Bed & Breakfast</option><option>Breakfast & Dinner</option><option>Half Board</option><option>Full Board</option><option>As available at property</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                           <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                             PROPERTY STYLE
-                            <select value={value.propertyStyle} onChange={e=>setValue(v=>({...v,propertyStyle:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
+                            <OrbitzSelect value={value.propertyStyle} onChange={e=>setValue(v=>({...v,propertyStyle:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
                               <option value="">No preference</option><option>Family-run Guest House</option><option>Traditional / Local Property</option><option>Heritage Guest House</option><option>Business Guest House</option><option>Budget Stay</option><option>Premium Guest House</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                           <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                             RECEPTION / CHECK-IN
-                            <select value={value.receptionAvailability} onChange={e=>setValue(v=>({...v,receptionAvailability:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
+                            <OrbitzSelect value={value.receptionAvailability} onChange={e=>setValue(v=>({...v,receptionAvailability:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
                               <option value="">No preference</option><option>24-hour reception preferred</option><option>Daytime reception is fine</option><option>Self check-in acceptable</option><option>Confirm check-in arrangements</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                           <label style={{display:"grid",gap:5,color:"#34436A",fontSize:10,fontWeight:900}}>
                             HOUSEKEEPING
-                            <select value={value.housekeeping} onChange={e=>setValue(v=>({...v,housekeeping:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
+                            <OrbitzSelect value={value.housekeeping} onChange={e=>setValue(v=>({...v,housekeeping:e.target.value}))} style={{width:"100%",boxSizing:"border-box",border:"1px solid #CBD5E1",padding:"9px 10px",fontSize:12,color:"#172554",background:"#FFFFFF"}}>
                               <option value="">No preference</option><option>Daily</option><option>On request</option><option>Not required</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                         </div>
                         <div style={{marginTop:14,padding:12,background:"#F7F8FF",border:"1px solid #DCE3F5"}}>
@@ -1750,9 +1751,9 @@ function HostelAccommodationQueryForm({ value, onChange }) {
                           ].map(([label,key,options])=>(
                             <label key={key} style={{ display: "grid", gap: 5, color: "#34436A", fontSize: 10, fontWeight: 900 }}>
                               {label}
-                              <select value={value[key]} onChange={e=>setValue(v=>({...v,[key]:e.target.value}))} style={{ width: "100%", boxSizing: "border-box", border: "1px solid #CBD5E1", padding: "9px 10px", fontSize: 12, color: "#172554", background: "#FFFFFF" }}>
+                              <OrbitzSelect value={value[key]} onChange={e=>setValue(v=>({...v,[key]:e.target.value}))} style={{ width: "100%", boxSizing: "border-box", border: "1px solid #CBD5E1", padding: "9px 10px", fontSize: 12, color: "#172554", background: "#FFFFFF" }}>
                                 <option value="">No preference</option>{options.map(option=><option key={option}>{option}</option>)}
-                              </select>
+                              </OrbitzSelect>
                             </label>
                           ))}
                           {[
@@ -1814,10 +1815,10 @@ function BoutiqueStayAccommodationQueryForm({ value, onChange }) {
                         <div style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 11 }}>
                           <label style={{ display: "grid", gap: 5, color: "#34436A", fontSize: 10, fontWeight: 900 }}>
                             ROOM CATEGORY
-                            <select value={value.roomCategory} onChange={e=>setValue(v=>({...v,roomCategory:e.target.value,roomCategoryCustom:e.target.value==="Other / Specify"?v.roomCategoryCustom:""}))} style={{ width: "100%", boxSizing: "border-box", border: "1px solid #CBD5E1", padding: "9px 10px", fontSize: 12, color: "#172554", background: "#FFFFFF" }}>
+                            <OrbitzSelect value={value.roomCategory} onChange={e=>setValue(v=>({...v,roomCategory:e.target.value,roomCategoryCustom:e.target.value==="Other / Specify"?v.roomCategoryCustom:""}))} style={{ width: "100%", boxSizing: "border-box", border: "1px solid #CBD5E1", padding: "9px 10px", fontSize: 12, color: "#172554", background: "#FFFFFF" }}>
                               <option value="">Select room category</option>
                               <option>Classic Room</option><option>Deluxe Room</option><option>Premium Room</option><option>Heritage Room</option><option>Garden View Room</option><option>Terrace / Balcony Room</option><option>Luxury Suite</option><option>Heritage Suite</option><option>Private Cottage</option><option>Other / Specify</option>
-                            </select>
+                            </OrbitzSelect>
                           </label>
                           {value.roomCategory === "Other / Specify" && (
                             <label style={{ display: "grid", gap: 5, color: "#34436A", fontSize: 10, fontWeight: 900 }}>
@@ -1847,9 +1848,9 @@ function BoutiqueStayAccommodationQueryForm({ value, onChange }) {
                           ].map(([label,key,options])=>(
                             <label key={key} style={{ display: "grid", gap: 5, color: "#34436A", fontSize: 10, fontWeight: 900 }}>
                               {label}
-                              <select value={value[key]} onChange={e=>setValue(v=>({...v,[key]:e.target.value}))} style={{ width: "100%", boxSizing: "border-box", border: "1px solid #CBD5E1", padding: "9px 10px", fontSize: 12, color: "#172554", background: "#FFFFFF" }}>
+                              <OrbitzSelect value={value[key]} onChange={e=>setValue(v=>({...v,[key]:e.target.value}))} style={{ width: "100%", boxSizing: "border-box", border: "1px solid #CBD5E1", padding: "9px 10px", fontSize: 12, color: "#172554", background: "#FFFFFF" }}>
                                 <option value="">No preference</option>{options.map(option=><option key={option}>{option}</option>)}
-                              </select>
+                              </OrbitzSelect>
                             </label>
                           ))}
                         </div>
@@ -1915,10 +1916,10 @@ function CommonOtherAccommodationBaseForm({ value, onChange }) {
           <input value={value.childrenAges || ""} onChange={e => update("childrenAges", e.target.value)} placeholder="e.g. 5, 9" style={inputStyle} />
         </label>
         <label style={labelStyle}>MEAL ARRANGEMENT
-          <select value={value.mealArrangement || ""} onChange={e => update("mealArrangement", e.target.value)} style={inputStyle}>
+          <OrbitzSelect value={value.mealArrangement || ""} onChange={e => update("mealArrangement", e.target.value)} style={inputStyle}>
             <option value="">No preference</option>
             {["Room Only", "Breakfast", "Breakfast & Dinner", "Full Board", "Self-catering / kitchen access", "Meals on request"].map(option => <option key={option}>{option}</option>)}
-          </select>
+          </OrbitzSelect>
         </label>
         <label style={{ ...labelStyle, gridColumn: "1 / -1", textAlign: "left", justifyItems: "start"}}>SPECIAL REQUIREMENTS
           <textarea value={value.specialRequirements || ""} onChange={e => update("specialRequirements", e.target.value)} rows={2} style={{ ...inputStyle, resize: "vertical" }} />
@@ -1998,6 +1999,7 @@ export default function HotelSuppliers({
   const [suppliers, setSuppliers] = useState([]);
   const [directorySupplierMasterLinks, setDirectorySupplierMasterLinks] = useState({});
   const [expandedDirectoryServices, setExpandedDirectoryServices] = useState({});
+  const [expandedDirectoryLocations, setExpandedDirectoryLocations] = useState({});
   const [supplierTypeMenuOpen, setSupplierTypeMenuOpen] = useState(false);
   const [expandedCoverageIndex, setExpandedCoverageIndex] = useState(0);
   const supplierTypeMenuRef = useRef(null);
@@ -2007,7 +2009,33 @@ export default function HotelSuppliers({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [view, setView] = useState("directory");
+  const [supplierFormViewMode, setSupplierFormViewMode] = useState("section");
+  const [activeSupplierFormSection, setActiveSupplierFormSection] = useState("identity");
+  const [isSupplierDashboardStuck, setIsSupplierDashboardStuck] = useState(false);
+  const [supplierDashboardHeight, setSupplierDashboardHeight] = useState(0);
+  const supplierDashboardRef = useRef(null);
   const [selected, setSelected] = useState(null);
+
+  useEffect(() => {
+    if (view !== "form" || supplierFormViewMode !== "full") {
+      setIsSupplierDashboardStuck(false);
+      return;
+    }
+    const updateStickyDashboardState = () => {
+      const node = supplierDashboardRef.current;
+      if (!node) return;
+      const stuck = node.getBoundingClientRect().top <= 1;
+      if (stuck) setSupplierDashboardHeight(node.firstElementChild?.getBoundingClientRect().height || node.getBoundingClientRect().height);
+      setIsSupplierDashboardStuck(stuck);
+    };
+    updateStickyDashboardState();
+    window.addEventListener("scroll", updateStickyDashboardState, { passive: true });
+    window.addEventListener("resize", updateStickyDashboardState);
+    return () => {
+      window.removeEventListener("scroll", updateStickyDashboardState);
+      window.removeEventListener("resize", updateStickyDashboardState);
+    };
+  }, [view, supplierFormViewMode]);
   const [querySupplier, setQuerySupplier] = useState(null);
   const [newQueryOpen, setNewQueryOpen] = useState(false);
   const [directoryMoreOpen, setDirectoryMoreOpen] = useState(false);
@@ -2561,6 +2589,8 @@ export default function HotelSuppliers({
   }, [supplierTypeMenuOpen]);
 
   function openNew() {
+    setSupplierFormViewMode("section");
+    setActiveSupplierFormSection("identity");
     setSelected(null);
     setForm({ ...EMPTY_FORM });
     setExpandedCoverageIndex(0);
@@ -2580,6 +2610,8 @@ export default function HotelSuppliers({
   }
 
   async function openEdit(item) {
+    setSupplierFormViewMode("section");
+    setActiveSupplierFormSection("identity");
     setSelected(item);
     const existingTypes = Array.isArray(item?.supplierTypes) && item.supplierTypes.length
       ? item.supplierTypes.map((value) => String(value || "").trim()).filter(Boolean)
@@ -3118,24 +3150,32 @@ export default function HotelSuppliers({
   const supplierServiceLabels = useMemo(() => {
     const labels = [];
     const seen = new Set();
-    const add = (label) => {
-      const clean = String(label || "").trim();
-      const key = clean.toLocaleLowerCase();
-      if (clean && !seen.has(key)) { seen.add(key); labels.push(clean); }
-    };
     (Array.isArray(selected?.serviceCapabilities) ? selected.serviceCapabilities : [])
-      .forEach((item) => add(capabilityLabel(item.serviceKey)));
-    linkedSupplierMasterRecords
-      .filter((row) => !row.ineligibleSupplierMasterRecord && !row.missingSupplierMasterRecord)
-      .flatMap((row) => Array.isArray(row.categories) ? row.categories : [])
-      .forEach((category) => add(supplierMasterCategoryLabel(category)));
+      .forEach((item) => {
+        const label = String(capabilityLabel(item.serviceKey) || "").trim();
+        const key = label.toLocaleLowerCase();
+        if (label && !seen.has(key)) { seen.add(key); labels.push(label); }
+      });
     return labels;
-  }, [selected, linkedSupplierMasterRecords]);
+  }, [selected]);
 
-  const supplierCollageCategories = useMemo(
-    () => [originalSupplierCategory, ...linkedSupplierCategories].filter(Boolean),
-    [originalSupplierCategory, linkedSupplierCategories]
-  );
+  // Original accommodation services come from the supplier's own coverage records,
+  // not from linked Supplier Master records (those are displayed in their own section).
+  const supplierCollageCategories = useMemo(() => {
+    const seen = new Set();
+    const values = [
+      originalSupplierCategory,
+      ...getSupplierCoverageEntries(selected).flatMap((entry) =>
+        Array.isArray(entry?.supplierTypes) ? entry.supplierTypes : []
+      ),
+    ];
+    return values.map((value) => String(value || "").trim()).filter((value) => {
+      const key = value.toLocaleLowerCase();
+      if (!value || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [selected, originalSupplierCategory]);
 
   function getDirectoryAccommodationTypes(item) {
     const raw = getSupplierCoverageEntries(item).flatMap((entry) =>
@@ -3562,11 +3602,160 @@ export default function HotelSuppliers({
     }
   };
 
+  const SupplierActionIcon = ({ name, size = 16 }) => {
+    const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.9, strokeLinecap: "round", strokeLinejoin: "round" };
+    const paths = {
+      plus: <><path {...common} d="M12 5v14M5 12h14" /></>,
+      generalQuery: <><path {...common} d="M10.8 18.2a7.2 7.2 0 1 1 5.1-2.1"/><path {...common} d="m16.2 16.2 4.3 4.3M9 9h6M9 12h4"/></>,
+      layers: <><path {...common} d="m12 3 9 5-9 5-9-5 9-5Z"/><path {...common} d="m3 12 9 5 9-5M3 16l9 5 9-5"/></>,
+      edit: <><path {...common} d="m4 16.5-.8 4.3 4.3-.8L19 8.5 15.5 5 4 16.5Z"/><path {...common} d="m13.8 6.7 3.5 3.5"/></>,
+      power: <><path {...common} d="M12 2v10"/><path {...common} d="M6.2 5.8a8 8 0 1 0 11.6 0"/></>,
+      trash: <><path {...common} d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></>,
+      back: <><path {...common} d="M19 12H5m7-7-7 7 7 7"/></>,
+      pin: <><path {...common} d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle {...common} cx="12" cy="10" r="2.5"/></>,
+      user: <><circle {...common} cx="12" cy="8" r="4"/><path {...common} d="M4 21a8 8 0 0 1 16 0"/></>,
+      phone: <><path {...common} d="M7 3h3l2 5-2 2a15 15 0 0 0 4 4l2-2 5 2v3c0 1.1-.9 2-2 2C10 19 5 14 5 5c0-1.1.9-2 2-2Z"/></>,
+      whatsapp: <><path {...common} d="M20 11.5a8 8 0 0 1-11.8 7L4 20l1.5-4A8 8 0 1 1 20 11.5Z"/><path {...common} d="M9 8.5c.5 2.5 2 4 4.5 5l1.2-1.2 2 1c-.3 1.5-1.4 2.2-2.8 2-3.5-.7-6.5-3.7-7.2-7.2-.2-1.4.5-2.5 2-2.8l1 2L9 8.5Z"/></>,
+      mail: <><rect {...common} x="3" y="5" width="18" height="14" rx="2"/><path {...common} d="m4 7 8 6 8-6"/></>,
+      globe: <><circle {...common} cx="12" cy="12" r="9"/><path {...common} d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></>,
+      building: <><path {...common} d="M4 21V4h16v17M8 8h2m4 0h2M8 12h2m4 0h2M8 16h2m4 0h2M2 21h20"/></>,
+      layers: <><path {...common} d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5"/></>,
+      market: <><path {...common} d="M4 7h16M6 7l1-4h10l1 4M5 7v14h14V7M9 11h6"/></>,
+      status: <><circle {...common} cx="12" cy="12" r="9"/><path {...common} d="m8 12 2.5 2.5L16 9"/></>,
+      eye: <><path {...common} d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle {...common} cx="12" cy="12" r="2.6"/></>
+    };
+    return <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" style={{display:"block",flex:"0 0 auto"}}>{paths[name] || paths.plus}</svg>;
+  };
+
   return (
-    <div style={styles.page}>
-      <div style={{ ...styles.panel, background: "linear-gradient(105deg,#F7F8FF 0%,#FFFFFF 72%)", borderLeft: "4px solid #7656C9", padding: "14px 18px", marginBottom: 9 }}>
+    <div className="orbitz-supplier-page" style={{ ...styles.page, width:"100%", maxWidth:"none", minWidth:0, boxSizing:"border-box" }}>
+      <style>{`
+        .orbitz-supplier-page { width:100%; max-width:none; min-width:0; box-sizing:border-box; }
+        .orbitz-supplier-page > .orbitz-glass-surface { display:block; width:100%; }
+
+        .orbitz-supplier-editorial-action {
+          appearance:none; display:inline-flex; align-items:center; justify-content:center; gap:7px;
+          padding:7px 3px; border:0; border-radius:0; background:transparent;
+          box-shadow:none; font:inherit; font-size:12px; font-weight:850; letter-spacing:.01em;
+          text-decoration:none; text-underline-offset:5px; text-decoration-thickness:1.5px;
+          cursor:pointer; transition:color .16s ease, text-decoration-color .16s ease;
+          white-space:nowrap;
+        }
+        .orbitz-supplier-editorial-action:hover,
+        .orbitz-supplier-editorial-action:focus-visible { text-decoration:underline; }
+        .orbitz-supplier-editorial-action:focus-visible { outline:2px solid currentColor; outline-offset:4px; }
+        .orbitz-supplier-editorial-action:disabled { opacity:.48; cursor:not-allowed; text-decoration:none; }
+        .orbitz-supplier-nav { color:#2455A4; }
+        .orbitz-supplier-primary-action { color:#087F8C; }
+        .orbitz-supplier-edit-action { color:#7652B5; }
+        .orbitz-supplier-danger-action { color:#B93848; }
+        .orbitz-supplier-secondary-action { color:#526579; }
+        .orbitz-supplier-action-divider { width:1px; height:22px; flex:0 0 1px; background:rgba(71,91,112,.34); }
+        .orbitz-supplier-action-group { display:inline-flex; align-items:center; gap:13px; flex-wrap:wrap; }
+        /* Orbitz glass surface baseline: use for grouped actions, never as individual action capsules. */
+        /* Generic glass overlay: block-level and width-preserving; never overrides host panel borders. */
+        .orbitz-glass-surface {
+          display:block; width:100%; max-width:none; min-width:0; box-sizing:border-box;
+          background:linear-gradient(135deg,rgba(255,255,255,.12),rgba(219,239,250,.055));
+          -webkit-backdrop-filter:blur(20px) saturate(160%); backdrop-filter:blur(20px) saturate(160%);
+          box-shadow:inset 0 1px 0 rgba(255,255,255,.22);
+        }
+        /* Action-group glass has its own compact container and does not affect panel sizing. */
+        .orbitz-glass-action-surface {
+          display:inline-flex; align-items:center; gap:13px; flex-wrap:wrap;
+          padding:7px 13px; border:1px solid rgba(255,255,255,.46); border-radius:12px;
+          background:linear-gradient(135deg,rgba(255,255,255,.18),rgba(219,239,250,.075));
+          -webkit-backdrop-filter:blur(20px) saturate(160%); backdrop-filter:blur(20px) saturate(160%);
+          box-shadow:0 5px 18px rgba(20,55,85,.055), inset 0 1px 0 rgba(255,255,255,.34);
+        }
+        .orbitz-supplier-more-action { color:#C2186A; font-weight:950; letter-spacing:.045em; text-shadow:0 1px 0 rgba(255,255,255,.72); }
+        .orbitz-supplier-directory-actions {
+          margin:0 24px 0 12px; flex:0 1 auto; max-width:calc(100% - 42px);
+          padding:7px 15px; border:1px solid rgba(255,255,255,.24);
+          background:linear-gradient(115deg,rgba(255,255,255,.085),rgba(216,237,250,.025));
+          box-shadow:0 3px 12px rgba(20,55,85,.025),inset 0 1px 0 rgba(255,255,255,.18);
+        }
+        .orbitz-supplier-directory-actions .orbitz-supplier-action-divider {
+          background:rgba(30,67,101,.34); box-shadow:1px 0 rgba(255,255,255,.42);
+        }
+        .orbitz-supplier-directory-actions .orbitz-supplier-primary-action {
+          color:#5636B5; font-size:12px; font-weight:950; letter-spacing:.035em;
+          text-shadow:0 1px 0 rgba(255,255,255,.92),0 0 7px rgba(255,255,255,.36);
+        }
+        .orbitz-supplier-directory-actions .orbitz-supplier-add-action {
+          color:#C62828; font-size:12px; font-weight:1000; letter-spacing:.045em;
+          text-shadow:0 1px 0 rgba(255,255,255,.96),0 0 8px rgba(255,255,255,.48);
+        }
+        .orbitz-supplier-directory-actions .orbitz-supplier-more-action {
+          color:#C2186A; font-size:12px; font-weight:1000; letter-spacing:.055em;
+          text-shadow:0 1px 0 rgba(255,255,255,.96),0 0 8px rgba(255,255,255,.48);
+        }
+        .orbitz-supplier-directory-actions button { transition:color .16s ease,text-shadow .16s ease,transform .16s ease; }
+        .orbitz-supplier-directory-actions button:hover {
+          filter:brightness(.82); transform:translateY(-1px);
+        }
+        .orbitz-supplier-details-action-row {
+          position:relative; z-index:2; display:flex; align-items:center; justify-content:center;
+          width:100%; min-width:0; max-width:100%; box-sizing:border-box;
+          margin:2px 0 0; padding:18px 14px;
+          border-top:1px solid rgba(148,163,184,.30);
+          border-radius:0 0 9px 9px;
+          background:linear-gradient(110deg,rgba(211,227,250,.58),rgba(231,240,253,.46));
+        }
+        .orbitz-supplier-details-action-surface {
+          display:inline-flex; align-items:center; justify-content:center; gap:22px; flex-wrap:nowrap;
+          flex:0 1 auto; width:max-content; min-width:0; max-width:100%; box-sizing:border-box;
+          padding:12px 22px; margin:0; border-radius:18px;
+          border:1px solid rgba(255,255,255,.88);
+          background:linear-gradient(115deg,rgba(255,255,255,.62),rgba(232,241,255,.48));
+          -webkit-backdrop-filter:blur(18px) saturate(155%); backdrop-filter:blur(18px) saturate(155%);
+          box-shadow:0 5px 15px rgba(37,67,105,.13),inset 0 1px 0 rgba(255,255,255,.92);
+          position:relative; align-self:center;
+        }
+        .orbitz-supplier-identity-meta-actions > div:first-child { min-width:0; width:100%; }
+        .orbitz-supplier-details-action-surface .orbitz-supplier-action-divider { background:rgba(35,67,99,.32); }
+        .orbitz-supplier-details-action-surface .orbitz-supplier-edit-action { color:#6940B5; }
+        .orbitz-supplier-details-action-surface .orbitz-supplier-secondary-action { color:#34536F; }
+        .orbitz-supplier-details-action-surface .orbitz-supplier-danger-action { color:#B42332; }
+        .orbitz-supplier-detail-header-actions { flex-wrap:wrap; }
+        .orbitz-supplier-detail-header-actions .orbitz-supplier-edit-action { color:#6940B5; }
+        .orbitz-supplier-detail-header-actions .orbitz-supplier-nav { color:#174A91; }
+        @media (max-width:760px) {
+          .orbitz-supplier-detail-header-actions { width:100%; justify-content:flex-end !important; gap:7px !important; }
+          .orbitz-supplier-detail-header-actions .orbitz-glass-action-surface { padding:7px 9px !important; font-size:10px !important; }
+        }
+        @media (max-width:430px) {
+          .orbitz-supplier-detail-header-actions { justify-content:flex-start !important; }
+        }
+        .orbitz-supplier-more-menu {
+          position:relative;z-index:9999;
+          min-width:190px; padding:6px; border:1px solid rgba(166,194,213,.8); border-radius:12px;
+          background:rgba(250,253,255,.90); -webkit-backdrop-filter:blur(18px) saturate(155%); backdrop-filter:blur(18px) saturate(155%);
+          box-shadow:0 14px 34px rgba(20,45,70,.20);
+        }
+        .orbitz-supplier-action-icon { width:15px; height:15px; display:block; flex:0 0 15px; }
+        @media (prefers-reduced-motion: reduce) { .orbitz-supplier-editorial-action { transition:none; } }
+
+                        .orbitz-supplier-management-network {
+          position:absolute;z-index:0;right:0;top:0;bottom:0;width:63%;
+          display:block;box-sizing:border-box;overflow:hidden;border-radius:0 12px 12px 0;pointer-events:none;
+          background-image:url("/supplier-management-network-banner.png");
+          background-repeat:no-repeat;background-position:center center;background-size:100% 100%;
+          -webkit-mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.10) 12%,#000 30%);
+          mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.10) 12%,#000 30%);
+        }
+        @media (max-width:900px) {
+          .orbitz-supplier-management-network {width:58%;background-position:center center;}
+        }
+        @media (max-width:680px) {.orbitz-supplier-management-network {display:none;}}
+        @media (max-width:680px) {
+          .orbitz-supplier-management-header-copy {max-width:100%!important;flex-basis:100%!important;}
+        }
+
+      `}</style>
+      <div style={{ ...styles.panel, position:"relative", overflow:"visible", zIndex:0, background:"#FFFFFF", borderLeft: "4px solid #7656C9", padding: "14px 18px", marginBottom: 9 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 14 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 18, minWidth: 0, flex: "1 1 500px" }}>
+          <div className="orbitz-supplier-management-header-copy" style={{ display: "flex", alignItems: "center", gap: 18, minWidth: 0, flex: "0 1 56%", maxWidth:"56%", position:"relative", zIndex:2 }}>
             <div style={{ width: 66, height: 66, minWidth: 66, borderRadius: 17, overflow: "hidden", border: "1px solid #d8d0ff", boxShadow: "0 5px 12px rgba(58,43,132,.18)", background: "#eeeaff" }}>
               <img
                 src="https://images.unsplash.com/photo-1566073771259-6a8506099945?w=240&h=240&fit=crop&crop=center&auto=format&q=85"
@@ -3582,8 +3771,36 @@ export default function HotelSuppliers({
               <p style={{ ...styles.muted, margin: "6px 0 0", textAlign: "left", fontSize: 13 }}>Register suppliers, maintain supplier details and connect them with properties in Hotel Master.</p>
             </div>
           </div>
-          {view !== "directory" && <button style={{ ...styles.secondary, background: "#173B70", color: "#FFFFFF", borderColor: "#173B70", fontWeight: 850 }} onClick={() => { setView("directory"); setError(""); }}>← BACK TO DIRECTORY</button>}
-          {view === "directory" && <button style={styles.primary} onClick={openNew}>＋ ADD SUPPLIER</button>}
+          {view === "details" && selected ? (
+            <div className="orbitz-supplier-detail-header-actions" style={{display:"flex",alignItems:"center",justifyContent:"flex-end",gap:10,flex:"0 0 auto",position:"relative",zIndex:120,marginLeft:"auto"}}>
+              <button type="button" className="orbitz-supplier-editorial-action orbitz-supplier-edit-action orbitz-glass-action-surface" style={{padding:"9px 13px",background:"rgba(255,255,255,.22)"}} onClick={() => openEdit(selected)}>
+                <SupplierActionIcon name="edit" size={16}/> EDIT SUPPLIER
+              </button>
+              <span className="orbitz-supplier-action-divider" aria-hidden="true" style={{height:25,background:"rgba(35,67,99,.30)"}}/>
+              <button type="button" className="orbitz-supplier-editorial-action orbitz-supplier-nav orbitz-glass-action-surface" style={{padding:"9px 13px",background:"rgba(255,255,255,.22)"}} onClick={() => { setDirectoryMoreOpen(false); setView("directory"); setError(""); }}>
+                <svg className="orbitz-supplier-action-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5M8.5 12H21" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                BACK TO DIRECTORY
+              </button>
+              <div style={{position:"relative",flex:"0 0 auto"}}>
+                <button type="button" className="orbitz-supplier-editorial-action orbitz-supplier-more-action orbitz-glass-action-surface" style={{width:42,height:42,padding:0,justifyContent:"center",borderRadius:12,background:"rgba(255,255,255,.28)"}} aria-label="More supplier actions" aria-haspopup="menu" aria-expanded={directoryMoreOpen} onClick={() => setDirectoryMoreOpen((value)=>!value)}>
+                  <span aria-hidden="true" style={{fontSize:23,lineHeight:1,fontWeight:900}}>⋮</span>
+                </button>
+                {directoryMoreOpen && <div className="orbitz-supplier-more-menu" role="menu" style={{position:"absolute",right:0,top:"calc(100% + 8px)",zIndex:9999,minWidth:205}}>
+                  <button type="button" role="menuitem" className="orbitz-supplier-editorial-action orbitz-supplier-secondary-action" style={{display:"flex",alignItems:"center",gap:9,width:"100%",justifyContent:"flex-start",padding:"10px 11px"}} onClick={()=>{setDirectoryMoreOpen(false);toggleStatus(selected);}}>
+                    <SupplierActionIcon name="power" size={16}/>{selected.isActive===false?"ACTIVATE":"DEACTIVATE"}
+                  </button>
+                  {isAdmin && <button type="button" role="menuitem" className="orbitz-supplier-editorial-action orbitz-supplier-danger-action" style={{display:"flex",alignItems:"center",gap:9,width:"100%",justifyContent:"flex-start",padding:"10px 11px"}} onClick={()=>{setDirectoryMoreOpen(false);permanentlyDelete(selected);}}>
+                    <SupplierActionIcon name="trash" size={16}/>PERMANENT DELETE
+                  </button>}
+                </div>}
+              </div>
+            </div>
+          ) : view !== "directory" && view !== "form" ? <button type="button" className="orbitz-supplier-editorial-action orbitz-supplier-nav orbitz-glass-action-surface" style={{alignSelf:"flex-end", marginBottom:9, marginTop:"auto", padding:"8px 13px", background:"rgba(255,255,255,.16)"}} onClick={() => { setView("directory"); setError(""); }}>
+            <svg className="orbitz-supplier-action-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5M8.5 12H21" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"/></svg>
+            BACK TO DIRECTORY
+          </button> : null}
+
+          {(view === "directory" || view === "form") && <div className="orbitz-supplier-management-network" aria-hidden="true" />}
         </div>
       </div>
 
@@ -3627,19 +3844,19 @@ export default function HotelSuppliers({
               onChange={(e) => setSearch(e.target.value)}
               placeholder="⌕  Search company, Supplier ID, contact, mobile, email or location..."
             />
-            <select style={{ ...styles.input, height: 40 }} value={supplierTypeFilter} onChange={(e) => setSupplierTypeFilter(e.target.value)}>
+            <OrbitzSelect style={{ ...styles.input, height: 40 }} value={supplierTypeFilter} onChange={(e) => setSupplierTypeFilter(e.target.value)}>
               <option value="all">Supplier Type (All)</option>
               {supplierTypes.map((type) => <option key={type} value={type}>{type}</option>)}
-            </select>
-            <select style={{ ...styles.input, height: 40 }} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            </OrbitzSelect>
+            <OrbitzSelect style={{ ...styles.input, height: 40 }} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="all">All Statuses</option>
               <option value="active">Active</option>
               <option value="inactive">Inactive</option>
-            </select>
+            </OrbitzSelect>
           </div>
 
           <div className="orbitz-supplier-filter-row-two" style={{ display: "grid", gridTemplateColumns: marketFilter === "Domestic" ? "repeat(3,minmax(130px,1fr)) minmax(104px,auto)" : "repeat(4,minmax(130px,1fr)) minmax(104px,auto)", gap: 9, alignItems: "center" }}>
-            <select style={{ ...styles.input, height: 40 }} value={marketFilter} onChange={(e) => {
+            <OrbitzSelect style={{ ...styles.input, height: 40 }} value={marketFilter} onChange={(e) => {
               const next = e.target.value;
               setMarketFilter(next);
               setCountryFilter("all");
@@ -3649,31 +3866,31 @@ export default function HotelSuppliers({
               <option value="all">All Markets</option>
               <option value="Domestic">Domestic</option>
               <option value="International">International</option>
-            </select>
+            </OrbitzSelect>
 
             {marketFilter !== "Domestic" ? (
-              <select style={{ ...styles.input, height: 40 }} value={countryFilter} onChange={(e) => {
+              <OrbitzSelect style={{ ...styles.input, height: 40 }} value={countryFilter} onChange={(e) => {
                 setCountryFilter(e.target.value);
                 setStateFilter("all");
                 setCityFilter("all");
               }}>
                 <option value="all">All Countries</option>
                 {countryOptions.map((country) => <option key={country} value={country}>{country}</option>)}
-              </select>
+              </OrbitzSelect>
             ) : null}
 
-            <select style={{ ...styles.input, height: 40 }} value={stateFilter} onChange={(e) => {
+            <OrbitzSelect style={{ ...styles.input, height: 40 }} value={stateFilter} onChange={(e) => {
               setStateFilter(e.target.value);
               setCityFilter("all");
             }}>
               <option value="all">All States</option>
               {stateOptions.map((state) => <option key={state} value={state}>{state}</option>)}
-            </select>
+            </OrbitzSelect>
 
-            <select style={{ ...styles.input, height: 40 }} value={cityFilter} onChange={(e) => setCityFilter(e.target.value)}>
+            <OrbitzSelect style={{ ...styles.input, height: 40 }} value={cityFilter} onChange={(e) => setCityFilter(e.target.value)}>
               <option value="all">All Cities</option>
               {cityOptions.map((city) => <option key={city} value={city}>{city}</option>)}
-            </select>
+            </OrbitzSelect>
 
             <button
               style={{ ...styles.secondary, height: 40, whiteSpace: "nowrap", color: "#174A91", borderColor: "#9DB8DC", fontWeight: 800 }}
@@ -3683,13 +3900,72 @@ export default function HotelSuppliers({
             </button>
           </div>
         </div>
-        <div className="orbitz-supplier-directory-card" style={{ ...styles.panel, padding: 16, marginBottom: 0, border: "2px solid #08798A", borderRadius: 18, boxShadow: "0 8px 20px rgba(5, 91, 111, .12)" }}>
+        <div className="orbitz-supplier-directory-card" style={{ ...styles.panel, padding: 16, marginBottom: 0, border: "1px solid #DCEAF0", borderLeft: "4px solid #0799AD", borderRadius: 16, boxShadow: "0 4px 14px rgba(28, 75, 101, .055)" }}>
           <style>{`
-            .orbitz-supplier-directory-card { position:relative; overflow:hidden; background:linear-gradient(145deg,#FFFFFF 0%,#F5FBFF 52%,#EEF8FD 100%); border:1px solid #C8E4F2; box-shadow:0 8px 24px rgba(21,103,139,.09); }
-            .orbitz-supplier-directory-top { position:relative; display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px; min-height:70px; }
+            .orbitz-supplier-directory-card {
+              position:relative;overflow:visible;isolation:isolate;
+              background:linear-gradient(145deg,#FFFFFF 0%,#F8FCFE 58%,#F2F9FC 100%);
+              border:1px solid #DCEAF0;border-left:4px solid #0799AD;
+              border-radius:16px;
+              box-shadow:0 4px 14px rgba(28,75,101,.055);
+            }
+            .orbitz-supplier-directory-top {
+              position:relative;isolation:isolate;z-index:20;display:flex;justify-content:space-between;align-items:center;
+              gap:16px;margin-bottom:16px;min-height:88px;overflow:visible;box-sizing:border-box;
+              padding:10px 16px;border:0;border-radius:13px;
+              background:
+                radial-gradient(ellipse at 79% 18%,rgba(125,235,242,.34) 0%,rgba(125,235,242,0) 37%),
+                linear-gradient(100deg,#FFFFFF 0%,#FFFFFF 39%,#F2FCFD 56%,#D9F8FA 78%,#C5F4F4 100%);
+              box-shadow:inset 0 1px 0 rgba(255,255,255,.96),inset 0 -1px 0 rgba(12,153,170,.10);
+            }
+             .orbitz-supplier-directory-top:before {
+              content:"";position:absolute;z-index:-1;left:38%;right:-2%;bottom:-2px;height:45%;
+              background:
+                radial-gradient(ellipse at 80% 100%,rgba(27,203,207,.22),transparent 58%),
+                linear-gradient(174deg,transparent 0 32%,rgba(70,218,220,.13) 33% 47%,transparent 48%),
+                linear-gradient(168deg,transparent 0 54%,rgba(35,195,205,.18) 55% 72%,transparent 73%);
+              pointer-events:none;
+            }
+            .orbitz-supplier-directory-top:after {
+              content:"";position:absolute;z-index:-1;left:42%;right:0;bottom:0;height:15px;
+              background:linear-gradient(90deg,rgba(255,255,255,0),rgba(62,218,221,.26) 42%,rgba(7,174,193,.52) 100%);
+              clip-path:polygon(0 65%,22% 38%,45% 60%,67% 25%,83% 46%,100% 0,100% 100%,0 100%);
+              pointer-events:none;
+            }
             .orbitz-supplier-directory-title { margin:0; color:#102F55; font-size:15px; font-weight:950; letter-spacing:.55px; }
+            .orbitz-supplier-directory-top > :not(style) { position:relative; z-index:1; }
             .orbitz-supplier-count { display:inline-flex; align-items:center; gap:7px; border:1px solid #B9E2EE; border-radius:999px; padding:7px 12px; color:#087C8C; background:#E8F8FC; font-size:11px; font-weight:800; white-space:nowrap; }
-            .orbitz-supplier-mountain-art { position:absolute; z-index:0; right:0; top:-2px; width:58%; height:calc(100% + 4px); object-fit:cover; object-position:center 48%; opacity:.88; pointer-events:none; border-radius:0 12px 12px 0; -webkit-mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.18) 13%,rgba(0,0,0,.9) 38%,#000 100%); mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.18) 13%,rgba(0,0,0,.9) 38%,#000 100%); }
+            .orbitz-supplier-directory-actions {
+              display:flex;align-items:center;justify-content:flex-end;gap:12px;
+              flex:0 0 auto;max-width:none;margin:0;padding:0;border:0;border-radius:0;
+              background:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;
+            }
+            .orbitz-supplier-directory-actions .orbitz-supplier-action-divider {
+              width:1px;height:22px;flex:0 0 1px;background:rgba(35,76,112,.34);
+              box-shadow:1px 0 rgba(255,255,255,.7);
+            }
+            .orbitz-supplier-directory-actions .orbitz-supplier-editorial-action {
+              display:inline-flex;align-items:center;gap:6px;padding:7px 2px;
+              border:0;background:transparent;border-radius:0;box-shadow:none;
+              text-decoration:none;text-underline-offset:5px;text-decoration-thickness:2px;
+              transition:color .16s ease,transform .16s ease;
+            }
+            .orbitz-supplier-directory-actions .orbitz-supplier-add-action {color:#C62828!important;text-shadow:0 1px 0 rgba(255,255,255,.92)!important;}
+            .orbitz-supplier-directory-actions .orbitz-supplier-general-action {color:#5636B5!important;text-shadow:0 1px 0 rgba(255,255,255,.92)!important;}
+            .orbitz-supplier-directory-actions .orbitz-supplier-more-action {color:#C2186A!important;text-shadow:0 1px 0 rgba(255,255,255,.92)!important;}
+            .orbitz-supplier-directory-actions .orbitz-supplier-add-action:hover,
+            .orbitz-supplier-directory-actions .orbitz-supplier-add-action:focus-visible {text-decoration:underline;text-decoration-color:#C62828;transform:translateY(-1px);}
+            .orbitz-supplier-directory-actions .orbitz-supplier-general-action:hover,
+            .orbitz-supplier-directory-actions .orbitz-supplier-general-action:focus-visible {text-decoration:underline;text-decoration-color:#5636B5;transform:translateY(-1px);}
+            .orbitz-supplier-directory-actions .orbitz-supplier-more-action:hover,
+            .orbitz-supplier-directory-actions .orbitz-supplier-more-action:focus-visible {text-decoration:underline;text-decoration-color:#C2186A;transform:translateY(-1px);}
+            @media (max-width:1100px) {
+              .orbitz-supplier-directory-top {min-height:82px;}
+            }
+            @media (max-width:760px) {
+              .orbitz-supplier-directory-top {align-items:flex-start;flex-direction:column;min-height:0;padding:12px 0;}
+              .orbitz-supplier-directory-actions {width:100%;justify-content:flex-start;flex-wrap:wrap;padding-left:84px;}
+            }
             .orbitz-supplier-table-wrap { overflow-x:auto; border:1px solid #C5E1EF; border-radius:13px; background:#F7FCFF; padding:0; box-shadow:0 5px 18px rgba(24,100,137,.07); }
             .orbitz-supplier-table { width:100%; min-width:980px; border-collapse:separate; border-spacing:0; table-layout:fixed; }
             .orbitz-supplier-table thead th { padding:13px 10px; height:44px; box-sizing:border-box; color:#123B60; background:linear-gradient(180deg,#DDF2FC 0%,#CBE9F8 100%); text-align:center; font-size:9px; font-weight:950; letter-spacing:.6px; white-space:nowrap; border-right:1px solid #A9D3E7; border-bottom:2px solid #8CC9E3; }
@@ -3713,15 +3989,94 @@ export default function HotelSuppliers({
             .orbitz-supplier-status.inactive { border-color:#F2D6A5; background:#FFF3DC; color:#9A5A08; }
             .orbitz-supplier-view { min-width:82px; padding:8px 12px; border:1px solid #42A9C0; border-radius:9px; background:#FFFFFF; color:#08758A; font-size:11px; font-weight:950; cursor:pointer; transition:background .15s ease, transform .15s ease; }
             .orbitz-supplier-view:hover { background:#E6F7FB; transform:translateY(-1px); }
-            @media (max-width:700px) { .orbitz-supplier-directory-top { align-items:flex-start; flex-direction:column; } .orbitz-supplier-mountain-art { right:0; width:52%; opacity:.32; } }
+            .orbitz-supplier-card-grid {
+              position:relative;z-index:1;
+              display:grid; grid-template-columns:repeat(auto-fit,minmax(255px,1fr));
+              gap:16px; align-items:stretch; width:100%; min-width:0;
+            }
+            .orbitz-supplier-image-card {
+              min-width:0; overflow:hidden; display:flex; flex-direction:column;
+              border:1px solid #D4E2F0; border-radius:15px; background:#FFFFFF;
+              box-shadow:0 3px 10px rgba(28,67,103,.08);
+              transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease;
+            }
+            .orbitz-supplier-image-card:hover {
+              transform:translateY(-2px); border-color:#AFC9E5;
+              box-shadow:0 9px 22px rgba(28,67,103,.13);
+            }
+            .orbitz-supplier-card-media {
+              position:relative; height:158px; min-height:158px; overflow:hidden;
+              background:linear-gradient(135deg,#DCEAF6,#EEF4FA);
+            }
+            .orbitz-supplier-card-media img {
+              display:block;width:100%;height:100%;object-fit:cover;transition:transform .28s ease;
+            }
+            .orbitz-supplier-image-card:hover .orbitz-supplier-card-media img { transform:scale(1.045); }
+            .orbitz-supplier-card-status {
+              display:flex;justify-content:flex-end;align-items:center;
+              padding:0;min-height:0;box-sizing:border-box;
+            }
+            .orbitz-supplier-card-status .orbitz-supplier-status {
+              min-height:25px !important;padding:4px 10px !important;
+              font-size:9px !important;line-height:1 !important;
+              border-radius:999px;letter-spacing:.1px;
+            }
+            .orbitz-supplier-card-content {
+              display:flex;flex-direction:column;gap:9px;padding:9px 14px 14px;flex:1;min-width:0;
+            }
+            .orbitz-supplier-card-title {
+              color:#173B60;font-size:15px;font-weight:950;line-height:1.3;
+              overflow-wrap:anywhere;text-align:left;align-self:flex-start;min-width:0;
+            }
+            .orbitz-supplier-card-id {
+              margin-top:4px;color:#627D99;font-size:10px;font-weight:850;letter-spacing:.15px;
+            }
+            .orbitz-supplier-card-type-row {display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
+            .orbitz-supplier-card-type {
+              display:inline-flex;align-items:center;gap:5px;padding:6px 9px;border-radius:8px;
+              background:#EAF3FF;color:#245B9C;font-size:10px;font-weight:900;
+            }
+            .orbitz-supplier-card-type:nth-child(even) {background:#E7F7F0;color:#087B58;}
+            .orbitz-supplier-card-fact {
+              display:flex;align-items:flex-start;gap:8px;color:#294B6C;font-size:11px;
+              font-weight:800;line-height:1.4;min-width:0;
+            }
+            .orbitz-supplier-card-fact-icon {
+              display:inline-flex;align-items:center;justify-content:center;flex:0 0 23px;
+              width:23px;height:23px;border-radius:7px;background:#EEF5FC;color:#2672A8;
+            }
+            .orbitz-supplier-card-service-toggle {
+              border:0;background:transparent;padding:0;color:#245B9C;font-size:10px;
+              font-weight:950;text-align:left;cursor:pointer;text-decoration:underline;
+              text-decoration-color:transparent;text-underline-offset:3px;
+            }
+            .orbitz-supplier-card-service-toggle:hover {text-decoration-color:currentColor;}
+            .orbitz-supplier-card-service-list {display:flex;flex-wrap:wrap;gap:5px;align-items:center;}
+            .orbitz-supplier-card-service-item {
+              color:#315675;font-size:10px;font-weight:800;line-height:1.35;
+              padding:3px 0;overflow-wrap:anywhere;
+            }
+            .orbitz-supplier-card-actions {
+              display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:auto;padding-top:5px;
+            }
+            .orbitz-supplier-card-action {
+              display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;
+              padding:9px 8px;border-radius:9px;border:1px solid #C7D9EF;
+              background:linear-gradient(180deg,#F7FAFF,#EAF2FC);color:#194C86;
+              font-size:10px;font-weight:950;cursor:pointer;transition:all .16s ease;
+            }
+            .orbitz-supplier-card-action.query {
+              border-color:#B9DDE0;background:linear-gradient(180deg,#F2FBFB,#E3F4F3);color:#08727A;
+            }
+            .orbitz-supplier-card-action:hover {transform:translateY(-1px);filter:brightness(.97);box-shadow:0 3px 9px rgba(25,76,134,.10);}
+            .orbitz-supplier-card-action:disabled {opacity:.45;cursor:not-allowed;transform:none;box-shadow:none;}
+            @media (min-width:1180px) { .orbitz-supplier-card-grid {grid-template-columns:repeat(4,minmax(0,1fr));} }
+            @media (min-width:760px) and (max-width:1179px) { .orbitz-supplier-card-grid {grid-template-columns:repeat(3,minmax(0,1fr));} }
+            @media (min-width:520px) and (max-width:759px) { .orbitz-supplier-card-grid {grid-template-columns:repeat(2,minmax(0,1fr));} }
+            @media (max-width:519px) { .orbitz-supplier-card-grid {grid-template-columns:minmax(0,1fr);} .orbitz-supplier-card-media {height:190px;} }
+            @media (max-width:700px) { .orbitz-supplier-directory-top { align-items:flex-start; flex-direction:column; } }
           `}</style>
           <div className="orbitz-supplier-directory-top" style={{ justifyContent: "space-between", alignItems: "center", gap: 16, marginBottom: 16 }}>
-            <img
-              className="orbitz-supplier-mountain-art"
-              src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1600&q=85"
-              alt=""
-              aria-hidden="true"
-            />
             <div style={{ display: "flex", alignItems: "center", gap: 18, minWidth: 0, flex: "1 1 auto", position: "relative", zIndex: 1 }}>
               <div style={{ width: 66, height: 66, minWidth: 66, borderRadius: 17, overflow: "hidden", border: "1px solid #B9DFEF", boxShadow: "0 5px 14px rgba(20,112,145,.14)", background: "#E7F6FC" }}>
                 <img
@@ -3739,11 +4094,17 @@ export default function HotelSuppliers({
               </div>
             </div>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 10, flexWrap: "wrap", position: "relative", zIndex: 2 }}>
-              <button type="button" onClick={() => { setNewQueryHistoryId(""); setNewQueryHistorySupplierId(""); setNewQueryDraft({ market: "Domestic", country: "India", stateProvince: "", city: "", destination: "", destinations: [], services: [], accommodationTypes: [] }); setNewQuerySelectedSupplierIds([]); setNewQueryOpen(true); }} style={{ border: "1px solid #087F91", borderRadius: 9, padding: "11px 16px", background: "linear-gradient(110deg,#07899A 0%,#087C91 58%,#126D83 100%)", color: "#FFFFFF", fontSize: 11, fontWeight: 950, letterSpacing: ".35px", cursor: "pointer", boxShadow: "0 4px 12px rgba(8,124,145,.20)" }}>＋ NEW QUERY</button>
-              <div style={{ position: "relative" }}>
-                <button type="button" onClick={() => setDirectoryMoreOpen((value) => !value)} aria-expanded={directoryMoreOpen} style={{ border: "1px solid #C5DFEB", borderRadius: 9, padding: "10px 12px", background: "rgba(255,255,255,.94)", color: "#24536D", fontSize: 11, fontWeight: 850, cursor: "pointer" }}>⋯ MORE</button>
-                {directoryMoreOpen && <div style={{ position: "absolute", right: 0, top: "calc(100% + 6px)", zIndex: 30, minWidth: 170, padding: 5, border: "1px solid #D8DFEA", borderRadius: 9, background: "#FFFFFF", boxShadow: "0 10px 28px rgba(20,35,70,.16)" }}><button type="button" onClick={openQueryHistory} style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", border: 0, borderRadius: 6, padding: "10px 11px", background: "#FFFFFF", color: "#243B65", fontSize: 11, fontWeight: 850, textAlign: "left", cursor: "pointer" }}>◷ QUERY HISTORY</button></div>}
+              <div className="orbitz-supplier-directory-actions">
+                <button type="button" className="orbitz-supplier-editorial-action orbitz-supplier-primary-action orbitz-supplier-add-action" style={{color:"#C62828",fontWeight:1000,fontSize:12,letterSpacing:".055em",textShadow:"0 1px 0 #FFFFFF,0 0 9px rgba(255,255,255,.8)"}} onClick={openNew}><SupplierActionIcon name="plus" size={17} /> ADD SUPPLIER</button>
+                <span className="orbitz-supplier-action-divider" aria-hidden="true" />
+                <button type="button" className="orbitz-supplier-editorial-action orbitz-supplier-primary-action orbitz-supplier-general-action" style={{color:"#5636B5",fontWeight:1000,fontSize:12,letterSpacing:".05em",textShadow:"0 1px 0 #FFFFFF,0 0 9px rgba(255,255,255,.82)"}} onClick={() => { setNewQueryHistoryId(""); setNewQueryHistorySupplierId(""); setNewQueryDraft({ market: "Domestic", country: "India", stateProvince: "", city: "", destination: "", destinations: [], services: [], accommodationTypes: [] }); setNewQuerySelectedSupplierIds([]); setNewQueryOpen(true); }}><SupplierActionIcon name="generalQuery" size={17} /> GENERAL QUERY</button>
+                <span className="orbitz-supplier-action-divider" aria-hidden="true" />
+                <div style={{ position: "relative" }}>
+                  <button type="button" className="orbitz-supplier-editorial-action orbitz-supplier-more-action" style={{color:"#C2186A",fontWeight:1000,fontSize:12,letterSpacing:".065em",textShadow:"0 1px 0 #FFFFFF,0 0 9px rgba(255,255,255,.84)"}} onClick={() => setDirectoryMoreOpen((value) => !value)} aria-expanded={directoryMoreOpen}><SupplierActionIcon name="layers" size={17} /> MORE <span aria-hidden="true" style={{fontSize:14,lineHeight:1}}>▾</span></button>
+                  {directoryMoreOpen && <div className="orbitz-supplier-more-menu" style={{ position: "absolute", right: 0, top: "calc(100% + 9px)", zIndex: 30 }}><button type="button" onClick={openQueryHistory} className="orbitz-supplier-editorial-action orbitz-supplier-secondary-action" style={{display:"flex",width:"100%",justifyContent:"flex-start",padding:"10px 11px"}}>◷ QUERY HISTORY</button></div>}
+                </div>
               </div>
+
             </div>
           </div>
           {loading ? (
@@ -3751,113 +4112,254 @@ export default function HotelSuppliers({
           ) : filteredSuppliers.length === 0 ? (
             <div style={{ padding: 30, textAlign: "center", color: "#77729c", background: "#EFF8FC", borderRadius: 12 }}>No Hotel Suppliers found. Use “Add Supplier” to register one.</div>
           ) : (
-            <div className="orbitz-supplier-table-wrap">
-              <table className="orbitz-supplier-table">
-                <colgroup>
-                  <col style={{ width: "15%" }} />
-                  <col style={{ width: "18%" }} />
-                  <col style={{ width: "22%" }} />
-                  <col style={{ width: "23%" }} />
-                  <col style={{ width: "9%" }} />
-                  <col style={{ width: "13%" }} />
-                </colgroup>
-                <thead>
-                  <tr>
-                    {["SUPPLIER ID", "SUPPLIER", "LOCATION", "ADDITIONAL SERVICES", "STATUS", "ACTION"].map((heading) => (
-                      <th key={heading}>{heading}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredSuppliers.map((item) => (
-                    <tr key={item.id}>
-                      <td><span className="orbitz-supplier-id">{item.supplierId}</span></td>
-                      <td style={{ textAlign: "left", minWidth: 155 }}>
-                        <div className="orbitz-supplier-company">{item.companyName}</div>
-                        <div className="orbitz-supplier-partner">{String(item.market || "Domestic").toLowerCase() === "international" ? "INTERNATIONAL PARTNER" : "DOMESTIC PARTNER"}</div>
-                      </td>
-                      <td style={{ minWidth: 0, textAlign: "left", verticalAlign: "middle" }}>
-                        {(() => {
-                          const coverageEntries = getSupplierCoverageEntries(item);
-                          return (
-                            <div style={{ display: "flex", flexDirection: "column", alignItems: "stretch", gap: 7, width: "100%", minWidth: 0, lineHeight: 1.5 }}>
-                              {coverageEntries.map((entry, index) => (
-                                <div key={`${item.id}-coverage-${index}`} style={{ display: "flex", flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 5, width: "100%", minWidth: 0 }}>
-                                  <span className="orbitz-supplier-location" style={{ display: "inline-flex", flex: "0 1 auto", minWidth: 0, overflowWrap: "normal", wordBreak: "normal" }}>{getCoverageLocationLabel(entry)}</span>
-                                  <span style={{ color: "#94A3B8", fontSize: 10, fontWeight: 800 }}>—</span>
-                                  {(entry.supplierTypes || []).map((type) => (
-                                    <span key={type} style={{ display: "inline-flex", flex: "0 0 auto", alignItems: "center", whiteSpace: "nowrap", padding: "3px 6px", borderRadius: 5, background: "#E5F4FA", color: "#245F7A", fontSize: 9, fontWeight: 800, lineHeight: 1.35, whiteSpace: "normal", overflowWrap: "anywhere" }}>{type}</span>
-                                  ))}
-                                  {index < coverageEntries.length - 1 && <span aria-hidden="true" style={{ color: "#B6C0D1", fontSize: 13, fontWeight: 700, margin: "0 2px" }}>•</span>}
-                                </div>
-                              ))}
+            <div className="orbitz-supplier-card-grid">
+              {filteredSuppliers.map((item) => {
+                const accommodationTypes = getDirectoryAccommodationTypes(item);
+                const imageCategories = accommodationTypes.length ? accommodationTypes : [item.supplierType || "Hotel"];
+                const collageCategories = imageCategories.slice(0, 3);
+                const coverageEntries = getSupplierCoverageEntries(item);
+                const primaryCoverage = coverageEntries[0] || null;
+                const services = getDirectoryAdditionalServices(item);
+                const expanded = !!expandedDirectoryServices[`${item.id}:services`];
+                const locationsExpanded = !!expandedDirectoryLocations[`${item.id}:locations`];
+                const supplierLocationLabel = [item.city, item.stateProvince, item.country].map(value => String(value || "").trim()).filter(Boolean).join(", ") || "Not specified";
+                const marketLabel = String(primaryCoverage?.market || item.market || "Domestic");
+                return (
+                  <article key={item.id} className="orbitz-supplier-image-card">
+                    <div className="orbitz-supplier-card-media" aria-label={`${item.companyName || "Supplier"} service images`}>
+                      {collageCategories.length === 1 ? (
+                        <img src={getSupplierCategoryImage(collageCategories[0])} alt={`${collageCategories[0]} service`} loading="lazy"/>
+                      ) : (
+                        <div style={{display:"grid",gridTemplateColumns:"minmax(0,1.35fr) minmax(0,1fr)",gridTemplateRows:"repeat(2,minmax(0,1fr))",gap:3,width:"100%",height:"100%"}}>
+                          <div style={{gridColumn:"1",gridRow:"1 / span 2",minWidth:0,minHeight:0,overflow:"hidden"}}>
+                            <img src={getSupplierCategoryImage(collageCategories[0])} alt={`${collageCategories[0]} service`} loading="lazy"/>
+                          </div>
+                          {collageCategories.slice(1,3).map((category,index)=>(
+                            <div key={`${item.id}-service-image-${category}`} style={{gridColumn:"2",gridRow:collageCategories.length===2?"1 / span 2":String(index+1),minWidth:0,minHeight:0,overflow:"hidden"}}>
+                              <img src={getSupplierCategoryImage(category)} alt={`${category} service`} loading="lazy"/>
                             </div>
-                          );
-                        })()}
-                      </td>
-                      <td style={{ minWidth: 0, textAlign: "left" }}>
-                        {(() => {
-                          const services = getDirectoryAdditionalServices(item);
-                          const expanded = !!expandedDirectoryServices[`${item.id}:services`];
-                          return (
-                            <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 6, justifyItems: "stretch", width: "100%", minWidth: 0 }}>
-                              <button type="button" onClick={() => setExpandedDirectoryServices((current) => ({ ...current, [`${item.id}:services`]: !expanded }))} style={{ border: "1px solid #B8E2E8", background: "#E8F8FA", color: "#087B8B", borderRadius: 7, padding: "6px 9px", fontSize: 10, fontWeight: 900, cursor: "pointer" }}>
-                                {services.length} {services.length === 1 ? "SERVICE" : "SERVICES"} {expanded ? "▴" : "▾"}
-                              </button>
-                              {expanded && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", alignItems: "stretch", gap: 5, width: "100%", minWidth: 0 }}>{services.length ? services.map((service) => <span key={service} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: "100%", minWidth: 0, boxSizing: "border-box", whiteSpace: "nowrap", padding: "4px 5px", borderRadius: 6, background: "#E7F7FA", border: "1px solid #C1E6ED", color: "#126D80", fontSize: 10, fontWeight: 800 }}>{service}</span>) : <span style={{ color: "#8490A5", fontSize: 10 }}>No additional services</span>}</div>}
-                            </div>
-                          );
-                        })()}
-                      </td>
-                      <td><span className={`orbitz-supplier-status${item.isActive === false ? " inactive" : ""}`}>{item.isActive === false ? "INACTIVE" : "ACTIVE"}</span></td>
-                      <td>
-                        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 5, flexWrap: "nowrap", whiteSpace: "nowrap" }}>
-                          <button className="orbitz-supplier-view" onClick={() => openDetails(item)} style={{ padding: "7px 9px", fontSize: 9, whiteSpace: "nowrap", flex: "0 0 auto" }}>VIEW&nbsp; ›</button>
-                          <button type="button" disabled={item.isActive === false} onClick={() => openSupplierQuery(item)} style={{ border: "1px solid #8CCBD9", borderRadius: 6, padding: "7px 8px", background: item.isActive === false ? "#EEF0F5" : "linear-gradient(110deg,#E6F7FA,#D8F1F5)", color: item.isActive === false ? "#9299A8" : "#08758A", fontSize: 9, fontWeight: 900, cursor: item.isActive === false ? "not-allowed" : "pointer", whiteSpace: "nowrap", flex: "0 0 auto" }}>QUERY</button>
+                          ))}
                         </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                      )}
+                    </div>
+                    <div className="orbitz-supplier-card-content">
+                      <div style={{width:"100%",minWidth:0,display:"flex",flexDirection:"column",alignItems:"stretch",gap:3,textAlign:"left",alignSelf:"flex-start"}}>
+                        <div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:5,width:"100%",minWidth:0}}>
+                          <div className="orbitz-supplier-card-title" style={{flex:"1 1 auto",width:"auto",minWidth:0,textAlign:"left",alignSelf:"flex-start",paddingTop:1}}>{item.companyName || "Unnamed Supplier"}</div>
+                          <span className={`orbitz-supplier-status${item.isActive === false ? " inactive" : ""}`} style={{flex:"0 0 auto",minHeight:21,padding:"3px 7px",fontSize:8,lineHeight:1,borderRadius:999,whiteSpace:"nowrap"}}>{item.isActive === false ? "Inactive" : "Active"}</span>
+                        </div>
+                        <div className="orbitz-supplier-card-id">◉ {item.supplierId || "Supplier ID unavailable"}</div>
+                      </div>
+                      {accommodationTypes.length > 0 && (
+                        <div className="orbitz-supplier-card-type-row">
+                          {accommodationTypes.map((type,index)=>(
+                            <span key={`${item.id}-type-${type}`} className="orbitz-supplier-card-type">
+                              <SupplierActionIcon name={index===0?"building":"layers"} size={12}/>{type}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      <div className="orbitz-supplier-card-fact">
+                        <span className="orbitz-supplier-card-fact-icon"><SupplierActionIcon name="building" size={14}/></span>
+                        <span style={{display:"flex",flexDirection:"column",alignItems:"flex-start",textAlign:"left",minWidth:0,flex:1}}>
+                          <strong style={{display:"inline-flex",alignItems:"center",width:"fit-content",fontSize:9,fontWeight:950,letterSpacing:".35px",color:"#344F6B",background:"#EDF1F6",border:"1px solid #DCE4ED",padding:"3px 6px",borderRadius:4,marginBottom:3,textAlign:"left",lineHeight:1.25}}>SUPPLIER LOCATION</strong>
+                          <span style={{textAlign:"left"}}>{supplierLocationLabel}</span>
+                        </span>
+                      </div>
+                      <div className="orbitz-supplier-card-fact">
+                        <span className="orbitz-supplier-card-fact-icon"><SupplierActionIcon name="pin" size={14}/></span>
+                        <span style={{display:"flex",flexDirection:"column",alignItems:"flex-start",textAlign:"left",minWidth:0,flex:1}}>
+                          <strong style={{display:"inline-flex",alignItems:"center",width:"fit-content",fontSize:9,fontWeight:950,letterSpacing:".35px",color:"#344F6B",background:"#EDF1F6",border:"1px solid #DCE4ED",padding:"3px 6px",borderRadius:4,marginBottom:3,textAlign:"left",alignSelf:"flex-start",lineHeight:1.25}}>OPERATING LOCATION{coverageEntries.length===1?"":"S"}</strong>
+                          {coverageEntries.length ? (
+                            <span style={{display:"flex",flexDirection:"column",gap:5,alignItems:"flex-start",textAlign:"left",width:"100%"}}>
+                              <span style={{textAlign:"left",alignSelf:"flex-start"}}>{getCoverageLocationLabel(coverageEntries[0])} · {String(coverageEntries[0].market || item.market || "Domestic")} · {(coverageEntries[0].supplierTypes || []).join(" / ") || "Categories not specified"}</span>
+                              {coverageEntries.length>1 && (
+                                <button type="button" className="orbitz-supplier-card-service-toggle" onClick={()=>setExpandedDirectoryLocations((current)=>({...current,[`${item.id}:locations`]:!locationsExpanded}))}>
+                                  {locationsExpanded ? "Show less" : `+${coverageEntries.length-1} more location${coverageEntries.length-1===1?"":"s"}`}
+                                </button>
+                              )}
+                              {locationsExpanded && coverageEntries.slice(1).map((entry,index)=>(
+                                <span key={`${item.id}-operating-location-${index+1}`} style={{display:"block",paddingLeft:7,borderLeft:"2px solid #58A6A6"}}>
+                                  {getCoverageLocationLabel(entry)} · {String(entry.market || item.market || "Domestic")} · {(entry.supplierTypes || []).join(" / ") || "Categories not specified"}
+                                </span>
+                              ))}
+                            </span>
+                          ) : <span>Not specified</span>}
+                        </span>
+                      </div>
+                      <div className="orbitz-supplier-card-fact">
+                        <span className="orbitz-supplier-card-fact-icon"><SupplierActionIcon name="market" size={14}/></span>
+                        <span style={{display:"flex",flexDirection:"column",alignItems:"flex-start",minWidth:0}}><strong style={{display:"inline-flex",alignItems:"center",width:"fit-content",fontSize:9,fontWeight:950,letterSpacing:".35px",color:"#344F6B",background:"#EDF1F6",border:"1px solid #DCE4ED",padding:"3px 6px",borderRadius:4,marginBottom:3,lineHeight:1.25}}>MARKET</strong><span>{marketLabel}</span></span>
+                      </div>
+                      <div style={{borderTop:"1px solid #E2EAF3",paddingTop:8,display:"flex",flexDirection:"column",gap:6,minWidth:0}}>
+                        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}>
+                          <span style={{fontSize:10,fontWeight:950,letterSpacing:".35px",color:"#315B80"}}>ADDITIONAL SERVICES</span>
+                          <button type="button" className="orbitz-supplier-card-service-toggle" onClick={()=>setExpandedDirectoryServices((current)=>({...current,[`${item.id}:services`]:!expanded}))}>
+                            {services.length} {services.length===1?"SERVICE":"SERVICES"} {expanded?"▴":"▾"}
+                          </button>
+                        </div>
+                        {expanded && (
+                          <div className="orbitz-supplier-card-service-list">
+                            {services.length ? services.map((service)=>(
+                              <span key={`${item.id}-service-${service}`} className="orbitz-supplier-card-service-item">{service}</span>
+                            )) : <span style={{color:"#8797A8",fontSize:10}}>No additional services</span>}
+                          </div>
+                        )}
+                      </div>
+                      <div className="orbitz-supplier-card-actions">
+                        <button type="button" className="orbitz-supplier-card-action" onClick={()=>openDetails(item)}>
+                          <SupplierActionIcon name="eye" size={14}/> VIEW DETAILS
+                        </button>
+                        <button type="button" className="orbitz-supplier-card-action query" disabled={item.isActive===false} onClick={()=>openSupplierQuery(item)}>
+                          <SupplierActionIcon name="generalQuery" size={14}/> QUERY
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           )}
         </div>
       </>}
 
-      {view === "form" && <div style={styles.panel}>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 16,
-            padding: "17px 20px",
-            margin: "-18px -18px 20px",
-            borderRadius: "12px 12px 0 0",
-            background: "linear-gradient(105deg, #087A78 0%, #07536B 55%, #082F49 100%)",
-            color: "#FFFFFF",
-            textAlign: "left",
-          }}
-        >
-          <div style={{ fontSize: 30, lineHeight: 1, paddingRight: 15, borderRight: "1px solid rgba(255,255,255,.45)" }}>▤</div>
-          <div>
-            <h3 style={{ margin: 0, color: "#FFFFFF", fontSize: 17, fontWeight: 900, textAlign: "left" }}>
-              {selected ? "UPDATE HOTEL SUPPLIER" : "REGISTER NEW HOTEL SUPPLIER"}
-            </h3>
-            <p style={{ margin: "5px 0 0", color: "#E0F2FE", fontSize: 12, textAlign: "left" }}>
-              Supplier identity and contact details are maintained independently from property records.
-            </p>
+      {view === "form" && <div className="orbitz-supplier-form-shell" style={{ ...styles.panel, padding: 18 }}>
+        <div className="orbitz-supplier-form-header">
+          <div className="orbitz-supplier-form-heading">
+            <span className="orbitz-supplier-form-heading-icon"><SupplierActionIcon name="building" size={25}/></span>
+            <div>
+              <h3>{selected ? "EDIT HOTEL SUPPLIER" : "ADD HOTEL SUPPLIER"}</h3>
+              <p>{selected ? "Update supplier identity, coverage, capabilities and linked records." : "Register a supplier and configure its coverage, capabilities and master relationships."}</p>
+            </div>
+          </div>
+          <div className="orbitz-supplier-form-header-actions">
+            <button type="button" className="orbitz-supplier-form-nav-action" onClick={() => { setView("directory"); setError(""); }}>
+              <SupplierActionIcon name="back" size={15}/> Back to Directory
+            </button>
+            <span className="orbitz-supplier-action-divider" />
+            <div className="orbitz-supplier-form-mode">
+              {[
+                ["section","layers","Section"],
+                ["full","building","Full Form"],
+              ].map(([mode,icon,label]) => <button key={mode} type="button" aria-pressed={supplierFormViewMode===mode}
+                className={`orbitz-supplier-form-mode-button ${supplierFormViewMode===mode?"active":""}`}
+                onClick={() => setSupplierFormViewMode(mode)}>
+                <SupplierActionIcon name={icon} size={14}/>{label}
+              </button>)}
+            </div>
           </div>
         </div>
         <form onSubmit={saveSupplier}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 14 }}>
-            <div style={{ gridColumn: "1 / -1", border: "1px solid #B8DCD8", borderLeft: "4px solid #0F766E", borderRadius: 10, padding: "11px 13px 13px", background: "linear-gradient(110deg,#F0FDFA 0%,#FFFFFF 78%)" }}>
-              <div style={{ marginBottom: 7 }}>
-                <label style={{ ...styles.label, color: "#0F4C5C", fontWeight: 900, letterSpacing: ".035em", textAlign: "left" }}>COMPANY NAME *</label>
-                <input required style={{ ...styles.input, border: "1px solid #94BDB8", background: "#FFFFFF", fontWeight: 700, color: "#0F172A" }} value={form.companyName || ""} onChange={(e) => updateField("companyName", e.target.value)} />
-              </div>
+          <style>{`
+            .orbitz-supplier-form-shell {background:linear-gradient(145deg,#FFFFFF 0%,#F8FBFF 100%);border:1px solid #D7E3F0;border-top:4px solid #193D70;border-radius:15px;box-shadow:0 6px 20px rgba(24,55,91,.07);}
+            .orbitz-supplier-form-header {display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:14px 16px;margin:0 0 16px;border-radius:10px;background:linear-gradient(105deg,#EEF4FB 0%,#F4F7FC 65%,#EAF2FA 100%);border-left:5px solid #193D70;}
+            .orbitz-supplier-form-heading {display:flex;align-items:center;gap:13px;min-width:240px;flex:1 1 360px;}
+            .orbitz-supplier-form-heading-icon {display:grid;place-items:center;width:43px;height:43px;flex:0 0 43px;border-radius:11px;background:linear-gradient(145deg,#DCEAF8,#FFFFFF);color:#193D70;box-shadow:0 2px 8px rgba(25,61,112,.12);}
+            .orbitz-supplier-form-heading h3 {margin:0;color:#193D70;font-size:18px;font-weight:950;letter-spacing:.25px;}
+            .orbitz-supplier-form-heading p {margin:5px 0 0;color:#61758D;font-size:12px;line-height:1.45;}
+            .orbitz-supplier-form-header-actions {display:flex;align-items:center;justify-content:flex-end;gap:13px;flex-wrap:wrap;}
+            .orbitz-supplier-form-nav-action,.orbitz-supplier-form-mode-button {display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 2px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:#087F8C;font-size:11px;font-weight:850;cursor:pointer;white-space:nowrap;}
+            .orbitz-supplier-form-mode {display:inline-flex;align-items:center;gap:12px;}
+            .orbitz-supplier-form-mode-button {color:#526579;}
+            .orbitz-supplier-form-mode-button.active {color:#087F8C;border-bottom-color:#087F8C;}
+            .orbitz-supplier-form-nav-action:hover,.orbitz-supplier-form-mode-button:hover {text-decoration:underline;text-underline-offset:4px;}
+            .orbitz-supplier-form-section-dashboard {position:sticky;top:0;left:auto;z-index:80;margin:0 0 17px;padding:10px 12px 12px;border:1px solid #344D5A;border-radius:13px;background:#243945;box-shadow:0 5px 16px rgba(20,42,54,.13);transition:width 180ms ease,border-radius 180ms ease;}
+            .orbitz-supplier-form-section-dashboard.is-stuck-full-width {border-left:0;border-right:0;border-radius:0 0 13px 13px;box-shadow:0 7px 20px rgba(20,42,54,.20);}
+            .orbitz-supplier-form-section-dashboard-title {display:flex;justify-content:space-between;align-items:center;gap:10px;padding:2px 5px 10px;color:#E7F0F3;font-size:11px;font-weight:900;letter-spacing:1px;}
+            .orbitz-supplier-form-section-grid {display:grid;grid-template-columns:repeat(6,minmax(112px,1fr));overflow-x:auto;scrollbar-width:thin;}
+            .orbitz-supplier-form-section-button {position:relative;min-width:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:11px 7px 13px;border:0;border-right:1px solid #526773;border-radius:0;background:transparent;color:#B9C8D0;font-size:10px;font-weight:750;cursor:pointer;white-space:nowrap;}
+            .orbitz-supplier-form-section-button:last-child {border-right:0;}
+            .orbitz-supplier-form-section-button.active {color:#83E2D1;background:rgba(131,226,209,.075);font-weight:900;}
+            .orbitz-supplier-form-section-button .section-icon {display:grid;place-items:center;width:29px;height:29px;border-radius:9px;background:rgba(255,255,255,.07);color:#B9C8D0;}
+            .orbitz-supplier-form-section-button.active .section-icon {background:#DDF5F0;color:#138A75;}
+            .orbitz-supplier-form-section-button:after {content:"";position:absolute;bottom:0;left:12%;right:12%;height:3px;border-radius:4px 4px 0 0;background:transparent;}
+            .orbitz-supplier-form-section-button.active:after {background:#F2B75E;}
+            .orbitz-supplier-form-section {scroll-margin-top:165px;margin:0 0 22px;padding:18px;border:2px solid #C7D6E6;border-left:2px solid #C7D6E6;border-radius:14px;box-shadow:0 5px 16px rgba(25,61,112,.075);}
+            .orbitz-supplier-form-section--identity {background:linear-gradient(135deg,#EAF3FC 0%,#F7FAFE 100%);border-color:#9DBBDA;}
+            .orbitz-supplier-form-section--coverage {background:linear-gradient(135deg,#E8F7F4 0%,#F7FCFB 100%);border-color:#91CFC3;}
+            .orbitz-supplier-form-section--contact {background:linear-gradient(135deg,#EEF4FC 0%,#F9FBFE 100%);border-color:#AFC3DD;}
+            .orbitz-supplier-form-section--capabilities {background:linear-gradient(135deg,#F1EFFF 0%,#FAF9FF 100%);border-color:#B9B2F4;}
+            .orbitz-supplier-form-section--properties {background:linear-gradient(135deg,#EAF6F8 0%,#F8FCFD 100%);border-color:#9CCBD4;}
+            .orbitz-supplier-form-section--records {background:linear-gradient(135deg,#EEF0FF 0%,#FAFAFF 100%);border-color:#AEB8F2;}
+            .orbitz-supplier-form-section--identity > h4,.orbitz-supplier-form-section--contact > h4 {text-align:left!important;}
+            .orbitz-supplier-form-section--coverage > div:first-child {border-left:0!important;background:rgba(255,255,255,.62)!important;}
+            .orbitz-supplier-form-section--capabilities > div:first-child,.orbitz-supplier-form-section--properties > div:first-child,.orbitz-supplier-form-section--records > div:first-child {background:rgba(255,255,255,.66)!important;}
+            .orbitz-supplier-form-section[hidden] {display:none!important;}
+            @media(max-width:760px){.orbitz-supplier-form-header{align-items:flex-start}.orbitz-supplier-form-header-actions{width:100%;justify-content:flex-start}.orbitz-supplier-form-section-grid{grid-template-columns:repeat(6,minmax(105px,1fr));}}
+          `}</style>
+          <div
+            ref={supplierDashboardRef}
+            style={{
+              position: "relative",
+              height: supplierFormViewMode === "full" && isSupplierDashboardStuck ? `${supplierDashboardHeight}px` : "auto",
+              marginTop: "18px",
+              marginBottom: "18px",
+            }}
+          >
+          <div
+            className={`orbitz-supplier-form-section-dashboard${isSupplierDashboardStuck && supplierFormViewMode === "full" ? " is-stuck-full-width" : ""}`}
+            style={{
+              position: supplierFormViewMode === "full" && isSupplierDashboardStuck ? "fixed" : (supplierFormViewMode === "full" ? "sticky" : "relative"),
+              top: supplierFormViewMode === "full" ? 0 : "auto",
+              left: supplierFormViewMode === "full" && isSupplierDashboardStuck ? 0 : "auto",
+              right: supplierFormViewMode === "full" && isSupplierDashboardStuck ? 0 : "auto",
+              transform: "none",
+              width: supplierFormViewMode === "full" && isSupplierDashboardStuck ? "100vw" : "100%",
+              maxWidth: "none",
+              boxSizing: "border-box",
+              zIndex: supplierFormViewMode === "full" ? 1000 : 1,
+              marginTop: 0,
+              marginBottom: 0,
+            }}
+          >
+            <div className="orbitz-supplier-form-section-dashboard-title"><span>SUPPLIER SECTIONS</span><span style={{color:"#83E2D1",letterSpacing:0,fontSize:10}}>Select a section to navigate</span></div>
+            <div className="orbitz-supplier-form-section-grid">
+              {[
+                ["identity","Supplier Identity","building"],
+                ["coverage","Operating Coverage","pin"],
+                ["contact","Contact Details","user"],
+                ["capabilities","Service Capabilities","layers"],
+                ["properties","Linked Properties","building"],
+                ["records","Supplier Records","globe"],
+              ].map(([key,label,icon]) => <button key={key} type="button" className={`orbitz-supplier-form-section-button ${activeSupplierFormSection===key?"active":""}`}
+                onClick={() => {
+                  setActiveSupplierFormSection(key);
+                  if (supplierFormViewMode === "full") {
+                    window.requestAnimationFrame(() => {
+                      document.getElementById(`supplier-form-section-${key}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    });
+                  }
+                }}>
+                <span className="section-icon"><SupplierActionIcon name={icon} size={16}/></span>
+                <span style={{display:"inline-flex",alignItems:"center",gap:5}}>
+                  {label}
+                  {(
+                    (key==="identity" && !!String(form.companyName||"").trim()) ||
+                    (key==="coverage" && Array.isArray(form.accommodationCoverage) && form.accommodationCoverage.some(entry =>
+                      (Array.isArray(entry?.supplierTypes) && entry.supplierTypes.length>0) ||
+                      !!String(entry?.stateProvince||"").trim() ||
+                      !!String(entry?.city||"").trim()
+                    )) ||
+                    (key==="contact" && !![form.contactPerson,form.mobile,form.whatsapp,form.email,form.website,form.officeAddress].some(value=>String(value||"").trim())) ||
+                    (key==="capabilities" && Array.isArray(form.serviceCapabilities) && form.serviceCapabilities.length>0) ||
+                    (key==="properties" && Array.isArray(formLinkedPropertyIds) && formLinkedPropertyIds.length>0) ||
+                    (key==="records" && Array.isArray(formLinkedSupplierMasterIds) && formLinkedSupplierMasterIds.length>0)
+                  ) && <span aria-label="Information entered" title="Information entered" style={{display:"inline-grid",placeItems:"center",width:14,height:14,borderRadius:"50%",background:"#83E2D1",color:"#173B45",fontSize:10,fontWeight:1000}}>✓</span>}
+                </span>
+              </button>)}
             </div>
-            <div style={{ gridColumn: "1 / -1", border: "1px solid #CBD5E1", borderLeft: "4px solid #0F766E", borderRadius: 12, padding: 14, background: "linear-gradient(135deg,#F0FDFA 0%,#FFFFFF 72%)" }}>
+          </div>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 14 }}>
+            <div id="supplier-form-section-identity" className="orbitz-supplier-form-section orbitz-supplier-form-section--identity" hidden={supplierFormViewMode==="section" && activeSupplierFormSection!=="identity"} style={{gridColumn:"1 / -1"}}>
+            <h4 style={{margin:"0 0 12px",color:"#193D70",fontSize:13,fontWeight:950,letterSpacing:".45px",textAlign:"left"}}>SUPPLIER IDENTITY</h4>
+            <div style={{ gridColumn: "1 / -1", margin: 0 }}>
+              <label style={{ ...styles.label, color: "#0F4C5C", fontWeight: 900, letterSpacing: ".035em", textAlign: "left", marginBottom: 8 }}>COMPANY NAME *</label>
+              <input required style={{ ...styles.input, border: "1px solid #94BDB8", background: "#FFFFFF", fontWeight: 700, color: "#0F172A" }} value={form.companyName || ""} onChange={(e) => updateField("companyName", e.target.value)} />
+            </div>
+            </div>
+            <div id="supplier-form-section-coverage" className="orbitz-supplier-form-section orbitz-supplier-form-section--coverage" hidden={supplierFormViewMode==="section" && activeSupplierFormSection!=="coverage"} style={{gridColumn:"1 / -1"}}>
+            <div style={{ gridColumn: "1 / -1", border: "1px solid #CBD5E1", borderRadius: 12, padding: 14, background: "linear-gradient(135deg,#F0FDFA 0%,#FFFFFF 72%)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
                 <div style={{ display: "flex", alignItems: "flex-start", gap: 10, textAlign: "left" }}>
                   <span aria-hidden="true" style={{ width: 30, height: 30, flex: "0 0 30px", display: "inline-flex", alignItems: "center", justifyContent: "center", borderRadius: 9, background: "linear-gradient(135deg,#CCFBF1,#DCEAFE)", color: "#0F766E", fontSize: 17 }}>⌖</span>
@@ -3878,7 +4380,7 @@ export default function HotelSuppliers({
                   : stateName || countryName || "New Location";
                 const selectedTypes = Array.isArray(entry.supplierTypes) ? entry.supplierTypes : [];
                 return (
-                  <div key={`coverage-${index}`} style={{ border: `1px solid ${isExpanded ? "#99C9C7" : "#D7E5E8"}`, borderRadius: 10, background: "#FFFFFF", padding: isExpanded ? 12 : "9px 12px", marginTop: 8, boxShadow: isExpanded ? "0 2px 8px rgba(15,118,110,.06)" : "none" }}>
+                  <div key={`coverage-${index}`} style={{ border: `1px solid ${isExpanded ? "#99C9C7" : "#D7E5E8"}`, borderLeft: "3px solid #0F8B7A", borderRadius: 10, background: "#FFFFFF", padding: isExpanded ? 12 : "9px 12px", marginTop: 8, boxShadow: isExpanded ? "0 2px 8px rgba(15,118,110,.06)" : "none" }}>
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                       <button type="button" onClick={() => setExpandedCoverageIndex(isExpanded ? -1 : index)} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 9, border: 0, background: "transparent", padding: 0, textAlign: "left", cursor: "pointer" }}>
                         <span style={{ color: "#0F766E", fontSize: 11, fontWeight: 900, whiteSpace: "nowrap" }}>{String(index + 1).padStart(2, "0")} ·</span>
@@ -3899,7 +4401,7 @@ export default function HotelSuppliers({
                     )}
                     {isExpanded && <div style={{ marginTop: 11 }}>
                       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(175px,1fr))", gap: 10 }}>
-                        <Field label="MARKET"><select style={styles.input} value={entry.market || "Domestic"} onChange={(e) => { const market = e.target.value; updateCoverageField(index, "market", market); updateCoverageField(index, "country", market === "Domestic" ? "India" : ""); updateCoverageField(index, "stateProvince", ""); updateCoverageField(index, "city", ""); }}><option>Domestic</option><option>International</option></select></Field>
+                        <Field label="MARKET"><OrbitzSelect style={styles.input} value={entry.market || "Domestic"} onChange={(e) => { const market = e.target.value; updateCoverageField(index, "market", market); updateCoverageField(index, "country", market === "Domestic" ? "India" : ""); updateCoverageField(index, "stateProvince", ""); updateCoverageField(index, "city", ""); }}><option>Domestic</option><option>International</option></OrbitzSelect></Field>
                         <Field label="COUNTRY *"><input required readOnly={entry.market !== "International"} style={{ ...styles.input, ...(entry.market !== "International" ? { background: "#F1F5F9", color: "#475569", cursor: "not-allowed" } : {}) }} value={entry.market === "Domestic" ? "India" : (entry.country || "")} onChange={(e) => updateCoverageField(index, "country", e.target.value)} placeholder="Enter country" /></Field>
                         <SupplierCoverageLocationFields entry={entry} index={index} suppliers={suppliers} updateCoverageField={updateCoverageField} />
                       </div>
@@ -3918,6 +4420,9 @@ export default function HotelSuppliers({
               })}
               <p style={{ margin: "8px 0 0", color: "#64748B", fontSize: 10, lineHeight: 1.5 }}>For Domestic coverage, Country is fixed to India and State / UT is selected from the complete official list. State / UT and City / Destination suggestions use the same online location service as Hotel Master property registration. City suggestions load for the selected state. Custom city entry remains available. Leave City / Destination as Entire state / province to register state-wide coverage. International locations allow custom country and state / province entry. Add another location when categories differ by city, state, or country.</p>
             </div>
+            </div>
+            <div id="supplier-form-section-contact" className="orbitz-supplier-form-section orbitz-supplier-form-section--contact" hidden={supplierFormViewMode==="section" && activeSupplierFormSection!=="contact"} style={{gridColumn:"1 / -1",display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:14}}>
+            <h4 style={{gridColumn:"1 / -1",margin:"0 0 2px",color:"#193D70",fontSize:13,fontWeight:950,letterSpacing:".45px",textAlign:"left"}}>CONTACT & OFFICE DETAILS</h4>
             <Field label="CONTACT PERSON" labelColor="#0F4C5C"><input style={styles.input} value={form.contactPerson || ""} onChange={(e) => updateField("contactPerson", e.target.value)} /></Field>
             <Field label="MOBILE" labelColor="#0F4C5C"><input style={styles.input} value={form.mobile || ""} onChange={(e) => updateField("mobile", e.target.value)} /></Field>
             <Field label="WHATSAPP" labelColor="#0F4C5C"><input style={styles.input} value={form.whatsapp || ""} onChange={(e) => updateField("whatsapp", e.target.value)} /></Field>
@@ -3926,8 +4431,10 @@ export default function HotelSuppliers({
             <Field label="GSTIN / TAX REGISTRATION" labelColor="#0F4C5C"><input style={styles.input} value={form.taxRegistration || ""} onChange={(e) => updateField("taxRegistration", e.target.value)} /></Field>
             <Field label="OFFICE ADDRESS" span labelColor="#0F4C5C"><textarea rows={2} style={styles.input} value={form.officeAddress || ""} onChange={(e) => updateField("officeAddress", e.target.value)} /></Field>
             <Field label="NOTES" span labelColor="#0F4C5C"><textarea rows={3} style={styles.input} value={form.notes || ""} onChange={(e) => updateField("notes", e.target.value)} /></Field>
+            </div>
           </div>
-          <div style={{ marginTop: 16, padding: 14, border: "1px solid #D9D6FE", borderLeft: "4px solid #6366F1", borderRadius: 11, background: "linear-gradient(135deg,#F5F3FF 0%,#FFFFFF 72%)" }}>
+          <div id="supplier-form-section-capabilities" className="orbitz-supplier-form-section orbitz-supplier-form-section--capabilities" hidden={supplierFormViewMode==="section" && activeSupplierFormSection!=="capabilities"}>
+          <div style={{ marginTop: 16, padding: 14, border: "1px solid #D9D6FE", borderRadius: 11, background: "linear-gradient(135deg,#F5F3FF 0%,#FFFFFF 72%)" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
               <div style={{ flex: "1 1 auto", minWidth: 0, textAlign: "left", width: "100%" }}>
                 <h4 style={{ margin: 0, color: "#3730A3", fontSize: 13, fontWeight: 900, textAlign: "left", width: "100%" }}>＋ ADDITIONAL SERVICE CAPABILITIES</h4>
@@ -3966,18 +4473,18 @@ export default function HotelSuppliers({
                     {checked && <div style={{ marginTop: 9, paddingLeft: 22, display: "grid", gap: 9 }}>
                       <div>
                         <label style={{ ...styles.label, marginBottom: 4 }}>VERIFICATION STATUS</label>
-                        <select
+                        <OrbitzSelect
                           style={{ ...styles.input, height: 34, padding: "6px 8px", fontSize: 11 }}
                           value={current.verificationStatus || "not_verified"}
                           onChange={(event) => updateField("serviceCapabilities", currentCapabilities.map((item) => item.serviceKey === capability.key ? { ...item, verificationStatus: event.target.value } : item))}
                         >
                           <option value="not_verified">Not yet verified</option>
                           <option value="supplier_confirmed">Supplier-confirmed</option>
-                        </select>
+                        </OrbitzSelect>
                       </div>
                       <div>
                         <label style={{ ...styles.label, marginBottom: 4 }}>SERVICE ARRANGEMENT</label>
-                        <select
+                        <OrbitzSelect
                           style={{ ...styles.input, height: 34, padding: "6px 8px", fontSize: 11 }}
                           value={current.provisionMode || "arranged_by_supplier"}
                           onChange={(event) => updateField("serviceCapabilities", currentCapabilities.map((item) => item.serviceKey === capability.key ? { ...item, provisionMode: event.target.value } : item))}
@@ -3985,7 +4492,7 @@ export default function HotelSuppliers({
                           <option value="direct_provider">Direct provider / operates service</option>
                           <option value="arranged_by_supplier">Arranged by this supplier</option>
                           <option value="known_third_party">Known third-party provider</option>
-                        </select>
+                        </OrbitzSelect>
                       </div>
                       {current.provisionMode === "known_third_party" && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 8, padding: 10, border: "1px solid #DDD6FE", borderRadius: 8, background: "#FAF9FF" }}>
                         <div style={{ gridColumn: "1 / -1", color: "#4338CA", fontSize: 10, fontWeight: 900 }}>KNOWN THIRD-PARTY PROVIDER DETAILS (OPTIONAL)</div>
@@ -4016,7 +4523,9 @@ export default function HotelSuppliers({
             <p style={{ ...styles.muted, margin: "9px 0 0" }}>DMC registration and linking will be handled separately. An unlinked capability can still be selected in a sourcing query.</p>
           </div>
 
-          <div style={{ marginTop: 16, padding: 12, border: "1px solid #DCE5F0", borderLeft: "4px solid #7C3AED", borderRadius: 10, background: "linear-gradient(180deg,#F1F5FF 0%,#FFFFFF 100%)" }}>
+          </div>
+          <div id="supplier-form-section-properties" className="orbitz-supplier-form-section orbitz-supplier-form-section--properties" hidden={supplierFormViewMode==="section" && activeSupplierFormSection!=="properties"}>
+          <div style={{ marginTop: 16, padding: 12, border: "1px solid #DCE5F0", borderRadius: 10, background: "linear-gradient(180deg,#F1F5FF 0%,#FFFFFF 100%)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
               <div>
                 <h4 style={{ margin: 0, color: "#173B70", fontSize: 13, textAlign: "left" }}>＋ LINK EXISTING HOTEL PROPERTIES</h4>
@@ -4025,36 +4534,36 @@ export default function HotelSuppliers({
               <strong style={{ color: "#173B70", fontSize: 12 }}>{formLinkedPropertyIds.length} SELECTED</strong>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 7, margin: "9px 0 8px" }}>
-              <select style={{ ...styles.input, height: 36, padding: "6px 9px", fontSize: 12 }} value={propertyCategory} onChange={(e) => setPropertyCategory(e.target.value)}>
+              <OrbitzSelect style={{ ...styles.input, height: 36, padding: "6px 9px", fontSize: 12 }} value={propertyCategory} onChange={(e) => setPropertyCategory(e.target.value)}>
                 <option value="all">All Categories</option>
                 {propertyCategoryOptions.map((category) => <option key={category} value={category}>{category}</option>)}
-              </select>
-              <select style={{ ...styles.input, height: 36, padding: "6px 9px", fontSize: 12 }} value={propertyMarket} onChange={(e) => {
+              </OrbitzSelect>
+              <OrbitzSelect style={{ ...styles.input, height: 36, padding: "6px 9px", fontSize: 12 }} value={propertyMarket} onChange={(e) => {
                 setPropertyMarket(e.target.value);
                 setPropertyCountry("all"); setPropertyState("all"); setPropertyCity("all");
               }}>
                 <option value="all">All Markets</option>
                 <option value="domestic">Domestic</option>
                 <option value="international">International</option>
-              </select>
+              </OrbitzSelect>
               {propertyMarket !== "domestic" ? (
-                <select style={{ ...styles.input, height: 36, padding: "6px 9px", fontSize: 12 }} value={propertyCountry} onChange={(e) => {
+                <OrbitzSelect style={{ ...styles.input, height: 36, padding: "6px 9px", fontSize: 12 }} value={propertyCountry} onChange={(e) => {
                   setPropertyCountry(e.target.value); setPropertyState("all"); setPropertyCity("all");
                 }}>
                   <option value="all">All Countries</option>
                   {propertyCountryOptions.map((country) => <option key={country} value={country}>{country}</option>)}
-                </select>
+                </OrbitzSelect>
               ) : null}
-              <select style={{ ...styles.input, height: 36, padding: "6px 9px", fontSize: 12 }} value={propertyState} onChange={(e) => {
+              <OrbitzSelect style={{ ...styles.input, height: 36, padding: "6px 9px", fontSize: 12 }} value={propertyState} onChange={(e) => {
                 setPropertyState(e.target.value); setPropertyCity("all");
               }}>
                 <option value="all">All States / Provinces</option>
                 {propertyStateOptions.map((state) => <option key={state} value={state}>{state}</option>)}
-              </select>
-              <select style={{ ...styles.input, height: 36, padding: "6px 9px", fontSize: 12 }} value={propertyCity} onChange={(e) => setPropertyCity(e.target.value)}>
+              </OrbitzSelect>
+              <OrbitzSelect style={{ ...styles.input, height: 36, padding: "6px 9px", fontSize: 12 }} value={propertyCity} onChange={(e) => setPropertyCity(e.target.value)}>
                 <option value="all">All Cities</option>
                 {propertyCityOptions.map((city) => <option key={city} value={city}>{city}</option>)}
-              </select>
+              </OrbitzSelect>
               <input style={{ ...styles.input, height: 36, padding: "6px 9px", fontSize: 12 }} placeholder="Search Property ID or name..." value={propertySearch} onChange={(e) => setPropertySearch(e.target.value)} />
               <button type="button" style={{ ...styles.secondary, height: 36, padding: "6px 10px", fontSize: 12, whiteSpace: "nowrap" }} onClick={() => {
                 setPropertyCategory("all");
@@ -4077,7 +4586,9 @@ export default function HotelSuppliers({
               </div>}
             <p style={{ ...styles.muted, margin: "9px 0 0" }}>Unchecking a previously linked property removes only the supplier-property link. Neither master record is deleted.</p>
           </div>
-          <div style={{ marginTop: 16, padding: 14, border: "1px solid #C7D2FE", borderLeft: "4px solid #4F46E5", borderRadius: 10, background: "linear-gradient(135deg,#EEF2FF 0%,#FFFFFF 75%)" }}>
+          </div>
+          <div id="supplier-form-section-records" className="orbitz-supplier-form-section orbitz-supplier-form-section--records" hidden={supplierFormViewMode==="section" && activeSupplierFormSection!=="records"}>
+          <div style={{ marginTop: 16, padding: 14, border: "1px solid #C7D2FE", borderRadius: 10, background: "linear-gradient(135deg,#EEF2FF 0%,#FFFFFF 75%)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10, flexWrap: "wrap" }}>
               <div style={{ minWidth: 220, textAlign: "left" }}>
                 <h4 style={{ margin: 0, color: "#3730A3", fontSize: 13, fontWeight: 900, textAlign: "left" }}>＋ LINK EXISTING SUPPLIER MASTER RECORDS</h4>
@@ -4158,237 +4669,197 @@ export default function HotelSuppliers({
             )}
             <p style={{ ...styles.muted, margin: "9px 0 0" }}>DMC-category records are never shown here, including records that also have Transport, Activities or Other. Unlinking removes only this relationship; neither supplier master record is deleted.</p>
           </div>
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: 9, marginTop: 20 }}><button type="button" style={styles.secondary} onClick={() => setView(selected ? "details" : "directory")}>CANCEL</button><button disabled={saving} type="submit" style={{ ...styles.primary, opacity: saving ? .65 : 1 }}>{saving ? "SAVING..." : selected ? "SAVE CHANGES" : "SAVE SUPPLIER"}</button></div>
+          </div>
+          <div className="orbitz-supplier-action-group orbitz-glass-action-surface" style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 16, marginTop: 20, padding: supplierFormViewMode === "full" ? "12px 14px" : "13px 0 0", borderTop: "1px solid #DCE5EC", position: supplierFormViewMode === "full" ? "sticky" : "relative", bottom: supplierFormViewMode === "full" ? 0 : "auto", zIndex: supplierFormViewMode === "full" ? 30 : 1, background: supplierFormViewMode === "full" ? "rgba(255,255,255,.97)" : "transparent", border: supplierFormViewMode === "full" ? "1px solid #DCE5EC" : "none", borderRadius: supplierFormViewMode === "full" ? 10 : 0, boxShadow: supplierFormViewMode === "full" ? "0 -5px 18px rgba(25,48,62,.09)" : "none", backdropFilter: supplierFormViewMode === "full" ? "blur(8px)" : "none" }}>
+            <button type="button" className="orbitz-supplier-editorial-action orbitz-supplier-secondary-action" onClick={() => setView(selected ? "details" : "directory")}>CANCEL</button>
+            <span className="orbitz-supplier-action-divider" aria-hidden="true" />
+            <button disabled={saving} type="submit" className="orbitz-supplier-editorial-action orbitz-supplier-primary-action">{saving ? "SAVING..." : selected ? "SAVE CHANGES" : "SAVE SUPPLIER"}</button>
+          </div>
         </form>
       </div>}
 
       {view === "details" && selected && <>
-        <div style={{ ...styles.panel, padding: 14 }}>
-          <div className="orbitz-supplier-identity-card" style={{
-            position: "relative", isolation: "isolate", overflow: "hidden",
-            display: "flex", flexDirection: "column", justifyContent: "space-between",
-            gap: 16, minHeight: 176, boxSizing: "border-box",
-            padding: "18px 20px 13px", borderRadius: 10,
-            background: "linear-gradient(90deg,#DCE9FF 0%,#EAF1FC 52%,#FFFFFF 100%)",
-            border: "1px solid #DCE7F7", borderLeft: "5px solid #7C3AED",
+        <div className="orbitz-supplier-details-fullscreen" style={{
+          position:"relative",isolation:"isolate",overflow:"hidden",width:"100%",maxWidth:"100%",
+          minHeight:"calc(100vh - 172px)",boxSizing:"border-box",padding:12,borderRadius:16,
+          display:"flex",flexDirection:"column",gap:12,
+          background:"linear-gradient(135deg,rgba(225,241,255,.82),rgba(240,247,255,.72) 48%,rgba(224,241,255,.82))",
+          border:"1px solid rgba(255,255,255,.72)",
+        }}>
+          <div aria-hidden="true" className="orbitz-supplier-fullscreen-collage" style={{
+            position:"absolute",inset:0,zIndex:0,display:"grid",overflow:"hidden",
+            gridTemplateColumns:supplierCollageCategories.length<=1?"1fr":"minmax(0,1.5fr) minmax(0,1fr)",
+            gridTemplateRows:supplierCollageCategories.length<=2?"1fr":"repeat(2,minmax(0,1fr))",
+            gap:4,opacity:.34,filter:"saturate(1.08)",
           }}>
+            {supplierCollageCategories.map((category,index)=>(
+              <div key={`page-${category}-${index}`} style={{
+                gridColumn:supplierCollageCategories.length<=1?"1 / -1":(index===0?"1":"2"),
+                gridRow:supplierCollageCategories.length<=1?"1":(index===0?`1 / span ${Math.min(2,supplierCollageCategories.length-1)}`:`${index}`),
+                minWidth:0,minHeight:0,backgroundImage:`url("${getSupplierCategoryImage(category)}")`,
+                backgroundSize:"cover",backgroundPosition:"center",
+              }}/>
+            ))}
+          </div>
+          <div aria-hidden="true" style={{position:"absolute",inset:0,zIndex:0,pointerEvents:"none",background:"linear-gradient(115deg,rgba(239,247,255,.82),rgba(236,246,255,.58) 48%,rgba(235,245,255,.72))"}}/>
+          <style>{`
+            .orbitz-supplier-details-fullscreen > *:not(.orbitz-supplier-fullscreen-collage) { position:relative; z-index:1; }
+            .orbitz-supplier-details-fullscreen > div[style*="styles.panel"] { background:transparent !important; }
+            .orbitz-supplier-details-lower-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.12fr); gap:14px; align-items:stretch; }
+            .orbitz-supplier-details-lower-grid > section { min-width:0; }
+            @media(max-width:900px) {
+              .orbitz-supplier-details-fullscreen { min-height:calc(100vh - 145px) !important; padding:8px !important; }
+              .orbitz-supplier-details-lower-grid { grid-template-columns:minmax(0,1fr) !important; }
+            }
+          `}</style>
+        <div style={{ ...styles.panel, padding: 0, background:"transparent",border:"none",boxShadow:"none",margin:0 }}>
+          <div className="orbitz-supplier-identity-card" style={{
+            position:"relative", isolation:"isolate", overflow:"hidden",
+            display:"flex", flexDirection:"column", width:"100%", maxWidth:"100%",
+            minWidth:0, boxSizing:"border-box", borderRadius:16,
+            padding:"22px 24px 16px", gap:14,
+            background:"rgba(224,238,255,.30)", border:"1px solid rgba(255,255,255,.72)",
+          }}>
+            <div aria-hidden="true" style={{
+              position:"absolute",left:0,top:12,bottom:12,width:2,zIndex:5,
+              borderRadius:"0 3px 3px 0",
+              background:"linear-gradient(180deg,#39C6C8 0%,#3989D8 52%,#8A6BE8 100%)",
+              boxShadow:"0 0 7px rgba(63,153,205,.28)",
+              pointerEvents:"none"
+            }}/>
             <div aria-hidden="true" className="orbitz-supplier-category-mosaic" style={{
-              position: "absolute", zIndex: 0, top: 7, right: 7, bottom: 56,
-              width: supplierCollageCategories.length <= 1 ? "100%" : "61%",
-              display: "grid",
-              gridTemplateColumns: supplierCollageCategories.length <= 1 ? "1fr" : "2fr 1.05fr",
-              gridTemplateRows: supplierCollageCategories.length <= 1 ? "1fr" : `repeat(${Math.max(1, supplierCollageCategories.length - 1)}, minmax(0, 1fr))`,
-              gridAutoFlow: "row", gap: 6, overflow: "hidden",
-              WebkitMaskImage: supplierCollageCategories.length <= 1 ? "linear-gradient(90deg, transparent 0%, rgba(0,0,0,.10) 24%, #000 48%, #000 100%)" : "linear-gradient(90deg, transparent 0%, rgba(0,0,0,.18) 11%, #000 31%, #000 100%)",
-              maskImage: supplierCollageCategories.length <= 1 ? "linear-gradient(90deg, transparent 0%, rgba(0,0,0,.10) 24%, #000 48%, #000 100%)" : "linear-gradient(90deg, transparent 0%, rgba(0,0,0,.18) 11%, #000 31%, #000 100%)",
+              position:"absolute", zIndex:0, inset:0,
+              display:"grid",
+              gridTemplateColumns:supplierCollageCategories.length<=1 ? "1fr" : "minmax(0,1.7fr) minmax(0,1fr)",
+              gridTemplateRows:supplierCollageCategories.length<=2 ? "1fr" : "repeat(2,minmax(0,1fr))",
+              gridAutoFlow:"row", gap:5, overflow:"hidden",
+              WebkitMaskImage:"linear-gradient(90deg,transparent 0%,rgba(0,0,0,.12) 15%,rgba(0,0,0,.78) 42%,#000 64%)",
+              maskImage:"linear-gradient(90deg,transparent 0%,rgba(0,0,0,.12) 15%,rgba(0,0,0,.78) 42%,#000 64%)",
             }}>
-              {supplierCollageCategories.map((category, index) => {
-                const iconForCategory = (value) => {
-                  const v = String(value || "").toLowerCase();
-                  if (v.includes("resort")) return "palm";
-                  if (v.includes("home") || v.includes("guest")) return "home";
-                  if (v.includes("villa")) return "villa";
-                  if (v.includes("safari") || v.includes("camp")) return "tent";
-                  if (v.includes("apartment")) return "building";
-                  if (v.includes("hostel")) return "bunk";
-                  if (v.includes("boutique")) return "key";
-                  return "bed";
-                };
-                const iconType = iconForCategory(category);
-                const renderIcon = () => {
-                  const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" };
-                  if (iconType === "palm") return <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path {...common} d="M12 21V10M12 10C8 8 5 8 3 10c3 1 6 1 9 0ZM12 10c2-4 5-6 8-5-1 3-4 5-8 5ZM12 10c-1-4-3-6-6-7 0 3 2 6 6 7ZM12 10c3-2 6-2 9 0-2 2-5 2-9 0ZM8 21h8" /></svg>;
-                  if (iconType === "home" || iconType === "villa") return <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path {...common} d="m3 11 9-8 9 8M5 10v10h14V10M9 20v-6h6v6" /></svg>;
-                  if (iconType === "tent") return <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path {...common} d="m2 20 10-17 10 17H2ZM9 20l3-7 3 7M12 3v10" /></svg>;
-                  if (iconType === "building") return <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path {...common} d="M4 21V4h16v17M8 8h2m4 0h2M8 12h2m4 0h2M8 16h2m4 0h2M2 21h20" /></svg>;
-                  if (iconType === "key") return <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle {...common} cx="8" cy="15" r="5"/><path {...common} d="m12 12 9-9m-4 4 2 2m-5 1 2 2" /></svg>;
-                  if (iconType === "bunk") return <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path {...common} d="M3 4v17M21 12v9M3 15h18M5 12h5a3 3 0 0 0-3-3H5v3Zm7 0h9v-2a3 3 0 0 0-3-3h-6v5Z" /></svg>;
-                  return <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path {...common} d="M3 20V9l9-6 9 6v11M3 20h18M7 20v-6h10v6M7 10h.01M17 10h.01" /></svg>;
-                };
-                const isFeature = index === 0;
-                const rowSpan = isFeature ? Math.max(1, supplierCollageCategories.length - 1) : 1;
-                return (
-                  <div key={`${category}-${index}`} title={category} className={isFeature ? "orbitz-supplier-category-feature" : "orbitz-supplier-category-tile"} style={{
-                    gridColumn: supplierCollageCategories.length <= 1 ? "1 / -1" : (isFeature ? "1" : "2"),
-                    gridRow: supplierCollageCategories.length <= 1 ? "1" : (isFeature ? `1 / span ${rowSpan}` : `${index}`),
-                    minWidth: 0, minHeight: 0, position: "relative", overflow: "hidden",
-                    borderRadius: 9,
-                    backgroundImage: `url("${getSupplierCategoryImage(category)}")`,
-                    backgroundSize: "cover", backgroundPosition: "center",
-                    border: "1px solid rgba(255,255,255,.94)",
-                    boxShadow: "0 3px 10px rgba(15,35,65,.16)",
-                  }}>
-                    <div style={{
-                      position: "absolute", right: 7, bottom: 6,
-                      display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 5,
-                      maxWidth: "calc(100% - 14px)", padding: isFeature ? "5px 9px" : "3px 7px",
-                      borderRadius: 20, border: "1px solid rgba(231,184,91,.95)",
-                      background: "rgba(8,31,59,.88)", color: "#FFFFFF",
-                      fontSize: isFeature ? 11 : 9, lineHeight: 1.05, fontWeight: 900,
-                      whiteSpace: "nowrap", boxShadow: "0 1px 5px rgba(0,0,0,.22)",
-                    }}>
-                      {renderIcon()}
-                      <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{category}</span>
-                    </div>
-                  </div>
-                );
-              })}
+              {supplierCollageCategories.map((category,index)=>(
+                <div key={`${category}-${index}`} title={category} style={{
+                  gridColumn:supplierCollageCategories.length<=1 ? "1 / -1" : (index===0 ? "1" : "2"),
+                  gridRow:supplierCollageCategories.length<=1 ? "1" : (index===0 ? `1 / span ${Math.min(2,supplierCollageCategories.length-1)}` : `${index}`),
+                  minWidth:0,minHeight:0,overflow:"hidden",backgroundImage:`url("${getSupplierCategoryImage(category)}")`,
+                  backgroundSize:"cover",backgroundPosition:"center",borderRadius:index===0?0:8,
+                }}/>
+              ))}
             </div>
-            <div style={{ position: "relative", zIndex: 2, minWidth: 220, textAlign: "left", alignSelf: "flex-start" }}>
-              <div style={{ color: "#526783", fontSize: 11, fontWeight: 800, letterSpacing: ".45px", textAlign: "left" }}>SUPPLIER ID</div>
-              <div style={{ color: "#173B70", fontWeight: 950, fontSize: 21, marginTop: 3, textAlign: "left" }}>{selected.supplierId}</div>
-              <h3 style={{ margin: "5px 0 7px", color: "#102D4B", fontSize: 23, fontWeight: 900, textAlign: "left" }}>{selected.companyName}</h3>
+            <div aria-hidden="true" style={{
+              position:"absolute",inset:0,zIndex:1,pointerEvents:"none",
+              background:"linear-gradient(90deg,rgba(239,246,255,.91) 0%,rgba(239,246,255,.84) 26%,rgba(239,246,255,.62) 43%,rgba(239,246,255,.27) 59%,rgba(239,246,255,.04) 76%,rgba(239,246,255,0) 100%)"
+            }}/>
+            <div className="orbitz-supplier-hero-status" style={{position:"absolute",top:14,right:14,zIndex:4,display:"inline-flex",alignItems:"center",gap:6,padding:"7px 12px",borderRadius:22,background:selected.isActive===false?"rgba(255,240,217,.96)":"rgba(220,252,231,.96)",color:selected.isActive===false?"#A65308":"#166534",fontSize:11,fontWeight:950,border:"1px solid rgba(255,255,255,.9)",boxShadow:"0 3px 12px rgba(20,45,75,.12)"}}>
+              <SupplierActionIcon name="status" size={15}/>{selected.isActive===false?"INACTIVE":"ACTIVE"}
             </div>
-            <div className="orbitz-supplier-identity-meta-actions" style={{
-              position: "relative", zIndex: 2, display: "flex", justifyContent: "space-between",
-              alignItems: "center", flexWrap: "wrap", gap: 10, paddingTop: 9,
-              borderTop: "1px solid rgba(148,163,184,.35)",
-            }}>
-              <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8, minWidth: 0, flex: "1 1 360px" }}>
-                <span style={{ display: "inline-flex", padding: "5px 12px", borderRadius: 6, background: selected.isActive === false ? "#FFF0D9" : "#E0F2FE", color: selected.isActive === false ? "#A65308" : "#075985", fontSize: 12, fontWeight: 900 }}>{selected.market || "Domestic"}</span>
-                {originalSupplierCategory && <>
-                  <span style={{ color: "#64748B", fontWeight: 900 }}>|</span>
-                  <span style={{ display: "inline-flex", padding: "5px 9px", borderRadius: 6, background: "#DCFCE7", color: "#166534", fontSize: 10, fontWeight: 900 }}>Original: {originalSupplierCategory}</span>
-                </>}
-                {supplierServiceLabels.length > 0 && (
-                  <span style={{ display: "inline-flex", alignItems: "center", flexWrap: "wrap", gap: 5, padding: "5px 9px", borderRadius: 6, background: "#E8F0FF", color: "#24518B", fontSize: 10, fontWeight: 850 }}>
-                    <strong>Additional:</strong>
-                    {supplierServiceLabels.map((service, index) => (
-                      <React.Fragment key={service}>
-                        {index > 0 && <span style={{ color: "#64748B", padding: "0 2px" }}>•</span>}
-                        <span>{service}</span>
-                      </React.Fragment>
-                    ))}
-                  </span>
-                )}
+            <div className="orbitz-supplier-hero-content" style={{position:"relative",zIndex:2,width:"min(100%,68%)",minWidth:0,display:"flex",flexDirection:"column",gap:13}}>
+              <div style={{display:"flex",alignItems:"center",gap:9,flexWrap:"wrap"}}>
+                <span style={{fontSize:10,fontWeight:950,letterSpacing:".55px",color:"#526783"}}>SUPPLIER ID</span>
+                <span style={{fontSize:16,fontWeight:950,color:"#173B70",padding:"5px 10px",borderRadius:8,background:"rgba(255,255,255,.48)",border:"1px solid rgba(137,166,205,.35)"}}>{selected.supplierId}</span>
+
               </div>
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: 7, flexWrap: "wrap", alignItems: "center", marginLeft: "auto", padding: "3px 5px", borderRadius: 7, background: "rgba(255,255,255,.86)", boxShadow: "0 1px 5px rgba(20,45,80,.08)" }}>
-                <button style={{ ...styles.secondary, minHeight: 30, padding: "4px 9px", fontSize: 10, background: "rgba(232,240,255,.94)", color: "#174A91", borderColor: "#C4D6F2", fontWeight: 850 }} onClick={() => openEdit(selected)}>EDIT SUPPLIER</button>
-                <button style={{ ...styles.secondary, minHeight: 30, padding: "4px 9px", fontSize: 10, background: "rgba(255,244,229,.96)", color: selected.isActive === false ? "#16733F" : "#A65308", borderColor: selected.isActive === false ? "#B7E6C9" : "#F4D3A8", fontWeight: 850 }} onClick={() => toggleStatus(selected)}>{selected.isActive === false ? "ACTIVATE" : "DEACTIVATE"}</button>
-                {isAdmin && <button style={{ ...styles.danger, minHeight: 30, padding: "4px 9px", fontSize: 10 }} onClick={() => permanentlyDelete(selected)}>PERMANENT DELETE</button>}
+              <div style={{display:"flex",alignItems:"center",flexWrap:"wrap",gap:10}}>
+                <div style={{minWidth:0,flex:"0 1 auto"}}>
+                  <h2 style={{margin:0,color:"#102D4B",fontSize:27,lineHeight:1.15,fontWeight:950,overflowWrap:"anywhere"}}>{selected.companyName}</h2>
+                  <div style={{marginTop:4,color:"#496887",fontSize:12,fontWeight:750}}>Registered {originalSupplierCategory || selected.supplierType || "Supplier"} Partner</div>
+                </div>
+                {originalSupplierCategory && <span style={{display:"inline-flex",alignItems:"center",gap:6,padding:"7px 11px",borderRadius:22,background:"rgba(31,111,219,.92)",color:"#FFFFFF",fontSize:11,fontWeight:900,border:"1px solid rgba(255,255,255,.75)"}}><SupplierActionIcon name="building" size={15}/>{originalSupplierCategory}</span>}
+                {supplierCollageCategories.filter((c)=>c!==originalSupplierCategory).slice(0,2).map((category)=>(
+                  <span key={category} style={{display:"inline-flex",alignItems:"center",gap:6,padding:"7px 11px",borderRadius:22,background:"rgba(13,148,92,.92)",color:"#FFFFFF",fontSize:11,fontWeight:900,border:"1px solid rgba(255,255,255,.75)"}}><SupplierActionIcon name="layers" size={15}/>{category}</span>
+                ))}
+              </div>
+              <div className="orbitz-supplier-hero-facts" style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:"10px 16px",paddingTop:12,borderTop:"1px solid rgba(91,126,169,.28)"}}>
+                {[
+                  ["market","MARKET",selected.market],
+                  ["layers","ADDITIONAL SERVICES",supplierServiceLabels.length?supplierServiceLabels.join(", "):""],
+                  ["pin","LOCATION",[selected.city,selected.stateProvince,selected.country].filter(Boolean).join(", ")],
+                  ["user","CONTACT PERSON",selected.contactPerson],
+                  ["phone","MOBILE",selected.mobile],
+                  ["whatsapp","WHATSAPP",selected.whatsapp],
+                  ["mail","EMAIL",selected.email],
+                  ["globe","WEBSITE",selected.website],
+                  ["building","OFFICE ADDRESS",selected.officeAddress],
+                  ["status","TAX REGISTRATION",selected.taxRegistration],
+                ].filter(([,label,value])=>Boolean(value)).map(([icon,label,value])=>(
+                  <div key={label} style={{display:"flex",alignItems:"flex-start",gap:8,minWidth:0}}>
+                    <span style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:30,height:30,flex:"0 0 30px",borderRadius:50,background:"rgba(255,255,255,.62)",color:label==="WHATSAPP"?"#0A9B57":"#0876C9",border:"1px solid rgba(255,255,255,.72)"}}><SupplierActionIcon name={icon} size={17}/></span>
+                    <span style={{display:"flex",flexDirection:"column",alignItems:"flex-start",textAlign:"left",alignSelf:"flex-start",minWidth:0,width:"100%",gap:2}}>
+                      <span style={{fontSize:10,fontWeight:1000,letterSpacing:".55px",color:"#173B60",textShadow:"0 1px 1px rgba(255,255,255,.88)",display:"inline-block",width:"fit-content",padding:"2px 5px",marginLeft:-5,borderRadius:4,background:"rgba(245,249,255,.48)",textAlign:"left"}}>{label}</span>
+                      <span style={{fontSize:12,fontWeight:850,lineHeight:1.35,color:"#102D4B",overflowWrap:"anywhere",textAlign:"left",alignSelf:"flex-start",width:"100%"}}>{value}</span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="orbitz-supplier-hero-inline-sections" style={{position:"relative",zIndex:2,width:"min(100%,68%)",minWidth:0,display:"grid",gridTemplateColumns:"minmax(0,.9fr) minmax(0,1.1fr)",gap:8}}>
+              {Array.isArray(selected.serviceCapabilities) && selected.serviceCapabilities.length > 0 && (
+                <div style={{minWidth:0,padding:"5px 2px 4px 0",background:"transparent",border:"none",boxShadow:"none"}}>
+                  <div style={{display:"flex",alignItems:"center",gap:9,marginBottom:9}}>
+                    <span style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:30,height:30,flex:"0 0 30px",borderRadius:9,background:"rgba(18,91,151,.13)",color:"#075B9B",boxShadow:"inset 0 0 0 1px rgba(255,255,255,.65)"}}><SupplierActionIcon name="layers" size={18}/></span>
+                    <strong style={{fontSize:11,letterSpacing:".45px",fontWeight:1000,color:"#173B60",textShadow:"0 1px 2px rgba(255,255,255,.95)"}}>ADDITIONAL SERVICE CAPABILITIES</strong>
+                  </div>
+                  <div style={{display:"flex",flexDirection:"column",gap:7}}>
+                    {selected.serviceCapabilities.map((capability)=>(
+                      <div key={capability.serviceKey} style={{display:"flex",alignItems:"flex-start",gap:8,color:"#153F32",fontSize:11,fontWeight:900,lineHeight:1.4,textShadow:"0 1px 2px rgba(255,255,255,.95)"}}>
+                        <span style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:22,height:22,flex:"0 0 22px",borderRadius:50,background:"rgba(22,163,74,.16)",color:"#08763D"}}><SupplierActionIcon name="status" size={14}/></span>
+                        <span>{capabilityLabel(capability.serviceKey)} <span style={{color:"#166534",fontWeight:850}}>· {capability.verificationStatus==="supplier_confirmed"?"Supplier confirmed":"Not verified"}</span></span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <div style={{minWidth:0,padding:"5px 0 4px 2px",background:"transparent",border:"none",boxShadow:"none"}}>
+                <div className="orbitz-supplier-coverage-heading" style={{display:"flex",alignItems:"center",justifyContent:"flex-start",gap:3,marginBottom:9,minWidth:0,width:"100%",textAlign:"left"}}>
+                  <span style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:22,height:22,flex:"0 0 22px",borderRadius:7,background:"rgba(9,111,116,.16)",color:"#087579",boxShadow:"inset 0 0 0 1px rgba(255,255,255,.72)"}}><SupplierActionIcon name="pin" size={16}/></span>
+                  <strong style={{display:"block",flex:"0 1 auto",minWidth:0,maxWidth:"100%",margin:0,padding:0,textAlign:"left",alignSelf:"center",fontSize:10,letterSpacing:".2px",lineHeight:1.22,fontWeight:1000,color:"#102B49",textShadow:"0 1px 2px rgba(255,255,255,1),0 0 1px rgba(255,255,255,.9)",overflowWrap:"anywhere"}}>OPERATING LOCATIONS & ACCOMMODATION COVERAGE</strong>
+                </div>
+                <div style={{display:"flex",flexDirection:"column",gap:8}}>
+                  {getSupplierCoverageEntries(selected).map((entry,index)=>{
+                    const cats=Array.isArray(entry?.supplierTypes)?entry.supplierTypes.filter(Boolean):[];
+                    const loc=getCoverageLocationLabel(entry);
+                    const market=entry?.market||selected.market||"Domestic";
+                    return <div key={`${loc}-${index}`} style={{
+                      display:"flex",alignItems:"flex-start",gap:8,minWidth:0,
+                      color:"#102B49",fontSize:11,fontWeight:950,lineHeight:1.45,
+                      padding:"4px 8px",borderLeft:"3px solid #087579",borderRadius:"0 6px 6px 0",
+                      background:"linear-gradient(90deg,rgba(239,248,255,.78),rgba(239,248,255,.42) 72%,rgba(239,248,255,.12))",
+                      textShadow:"0 1px 2px rgba(255,255,255,.98),0 0 1px rgba(255,255,255,.8)",
+                      overflowWrap:"anywhere",wordBreak:"normal",minWidth:0
+                    }}>
+                      <span>{[loc,market,cats.join(" / ")].filter(Boolean).join(" · ")}</span>
+                    </div>;
+                  })}
+                </div>
               </div>
             </div>
             <style>{`
               @media (max-width: 760px) {
-                .orbitz-supplier-category-mosaic { width: 46% !important; opacity: .9 !important; bottom: 58px !important; }
-                .orbitz-supplier-category-mosaic span { font-size: 9px !important; padding: 3px 4px !important; }
-                .orbitz-supplier-identity-card > div:first-child { width: 100% !important; opacity: .24 !important; }
-                .orbitz-supplier-identity-meta-actions { align-items: flex-start !important; }
-                .orbitz-supplier-identity-meta-actions > div:last-child { margin-left: 0 !important; justify-content: flex-start !important; }
+                .orbitz-supplier-identity-card { padding:16px 14px 13px !important; }
+                .orbitz-supplier-category-mosaic { opacity:.62 !important; }
+                .orbitz-supplier-hero-content { width:100% !important; padding-top:34px !important; }
+                .orbitz-supplier-hero-status { top:9px !important; right:9px !important; }
+                .orbitz-supplier-hero-facts { grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:10px 12px !important; }
+                .orbitz-supplier-hero-inline-sections { width:100% !important; grid-template-columns:minmax(0,1fr) !important; }
+                .orbitz-supplier-coverage-heading strong { max-width:100% !important; }
+                .orbitz-supplier-details-action-row { justify-content:stretch !important; }
+                .orbitz-supplier-details-action-surface { width:100% !important; max-width:100% !important; justify-content:flex-start !important; flex-wrap:wrap !important; gap:10px !important; padding:11px 13px !important; border-radius:14px !important; }
+              }
+              @media (max-width: 430px) {
+                .orbitz-supplier-hero-facts { grid-template-columns:minmax(0,1fr) !important; }
               }
             `}</style>
-          </div>
-
-          {Array.isArray(selected.serviceCapabilities) && selected.serviceCapabilities.length > 0 && (
-            <div style={{ ...styles.panel, padding: "11px 14px", marginTop: 12, borderLeft: "5px solid #6366F1", background: "linear-gradient(105deg,#F5F3FF 0%,#FFFFFF 52%)" }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
-                <div style={{ minWidth: 0 }}>
-                  <h3 style={{ margin: 0, fontSize: 14, color: "#3730A3", fontWeight: 900, textAlign: "left" }}>ADDITIONAL SERVICE CAPABILITIES</h3>
-                  <p style={{ ...styles.muted, margin: "3px 0 0" }}>Services this supplier can provide or arrange independently of Supplier Master links.</p>
-                </div>
-                <span style={{ padding: "5px 9px", borderRadius: 20, background: "#EDE9FE", color: "#5B21B6", fontSize: 10, fontWeight: 900, whiteSpace: "nowrap" }}>{selected.serviceCapabilities.length} CAPABILIT{selected.serviceCapabilities.length === 1 ? "Y" : "IES"}</span>
-              </div>
-              <div style={{ display: "grid", gap: 7 }}>
-                {selected.serviceCapabilities.map((capability) => {
-                  const capsuleStyle = {
-                    display: "inline-flex",
-                    alignItems: "center",
-                    flexWrap: "wrap",
-                    gap: 5,
-                    padding: "6px 10px",
-                    border: "1px solid #D7DDF0",
-                    borderRadius: 0,
-                    background: "#F3F6FC",
-                    color: "#172554",
-                    fontSize: 11,
-                    lineHeight: 1.4,
-                    minHeight: 30,
-                    boxSizing: "border-box"
-                  };
-                  const labelStyle = { color: "#172554", fontWeight: 900 };
-                  const valueStyle = { color: "#1E40AF", fontWeight: 800 };
-                  const isKnownThirdParty = capability.provisionMode === "known_third_party";
-                  const thirdPartyDetails = [
-                    ["Provider", capability.providerName],
-                    ["Contact", capability.providerContactPerson],
-                    ["Mobile", capability.providerMobile],
-                    ["Email", capability.providerEmail]
-                  ].filter(([, value]) => Boolean(value));
-                  return (
-                    <div key={capability.serviceKey} style={{ minWidth: 0, border: "1px solid #C7D2FE", borderRadius: 0, background: "#FFFFFF", overflow: "hidden" }}>
-                      <div style={{ padding: "9px 11px", background: "#E8EEFF", borderBottom: "1px solid #C7D2FE", color: "#25216B", fontSize: 12, fontWeight: 950, letterSpacing: ".15px", textAlign: "left" }}>
-                        {capabilityLabel(capability.serviceKey)}
-                      </div>
-                      <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 7, padding: "9px 10px", background: "#FFFFFF" }}>
-                        <span style={{ ...capsuleStyle, background: "#E8F5EE", borderColor: "#A9DDBD" }}>
-                          <strong style={labelStyle}>Verification:</strong>
-                          <span style={valueStyle}>{capability.verificationStatus === "supplier_confirmed" ? "Supplier confirmed" : "Not verified"}</span>
-                        </span>
-                        <span style={{ ...capsuleStyle, background: "#EEF2FF", borderColor: "#B9C6FF" }}>
-                          <strong style={labelStyle}>Provision:</strong>
-                          <span style={valueStyle}>{capabilityArrangementLabel(capability.provisionMode || "arranged_by_supplier")}</span>
-                        </span>
-                        {isKnownThirdParty && thirdPartyDetails.length > 0 && (
-                          <div style={{ flex: "1 1 420px", minWidth: 280, padding: "8px 11px", border: "1px solid #C4B5FD", borderLeft: "4px solid #8B5CF6", borderRadius: 0, background: "#F3F0FF", display: "flex", alignItems: "center", flexWrap: "wrap", columnGap: 12, rowGap: 6, color: "#172554", fontSize: 11, boxSizing: "border-box" }}>
-                            <strong style={{ color: "#5B21B6", fontSize: 10, fontWeight: 950, letterSpacing: ".4px", textTransform: "uppercase" }}>Third-party provider details</strong>
-                            {thirdPartyDetails.map(([label, value]) => (
-                              <span key={label} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                                <span aria-hidden="true" style={{ color: "#8B5CF6", fontWeight: 900 }}>•</span>
-                                <strong style={labelStyle}>{label}:</strong>
-                                <span style={valueStyle}>{value}</span>
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 10, marginTop: 16, marginBottom: 0 }}>
-            <div style={{ ...styles.panel, flex: getSupplierCoverageEntries(selected).length <= 1 ? "0 1 320px" : "1 1 620px", minWidth: 280, padding: 10, margin: 0, borderLeft: "5px solid #0F766E", background: "linear-gradient(105deg,#F0FDFA 0%,#FFFFFF 52%)", boxSizing: "border-box" }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8, marginBottom: 6 }}>
-                <h3 style={{ margin: 0, color: "#115E59", fontSize: 12, fontWeight: 950 }}>OPERATING LOCATIONS & ACCOMMODATION COVERAGE</h3>
-                <span style={{ padding: "3px 7px", borderRadius: 20, background: "#CCFBF1", color: "#115E59", fontSize: 9, fontWeight: 900 }}>{getSupplierCoverageEntries(selected).length} LOCATION{getSupplierCoverageEntries(selected).length === 1 ? "" : "S"}</span>
-              </div>
-              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 0, rowGap: 8 }}>
-                {getSupplierCoverageEntries(selected).map((entry, index) => {
-                  const coverageEntries = getSupplierCoverageEntries(selected);
-                  const categories = Array.isArray(entry?.supplierTypes) ? entry.supplierTypes.filter(Boolean) : [];
-                  const market = entry?.market || selected.market || "Domestic";
-                  return (
-                    <React.Fragment key={`${getCoverageLocationLabel(entry)}-${index}`}>
-                      <div style={{ minWidth: 0, display: "inline-flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 5, rowGap: 2, padding: "3px 2px" }}>
-                        <strong style={{ color: "#173B70", fontSize: 12, fontWeight: 950, overflowWrap: "anywhere" }}>{getCoverageLocationLabel(entry)}</strong>
-                        <span style={{ color: "#526783", fontSize: 10, fontWeight: 850 }}>({market})</span>
-                        <span style={{ color: "#334155", fontSize: 13, fontWeight: 900 }}>:</span>
-                        <span style={{ color: "#102F55", fontSize: 14, lineHeight: 1.35, fontWeight: 900, overflowWrap: "anywhere" }}>{categories.length ? categories.join(" • ") : "No accommodation categories recorded"}</span>
-                      </div>
-                      {index < coverageEntries.length - 1 && <span aria-hidden="true" style={{ display: "inline-block", flex: "0 0 2px", alignSelf: "stretch", minHeight: 30, margin: "0 12px", background: "#64748B", borderRadius: 2 }} />}
-                    </React.Fragment>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div style={{ flex: "1 1 650px", minWidth: 280, display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 10, marginTop: 0 }}>
-              {[
-                ["CONTACT PERSON",selected.contactPerson],["MOBILE",selected.mobile],["WHATSAPP",selected.whatsapp],
-                ["EMAIL",selected.email],["WEBSITE",selected.website],
-                ["TAX REGISTRATION",selected.taxRegistration],["OFFICE ADDRESS",selected.officeAddress],
-              ].map(([label,value]) => <div key={label} style={{ minWidth: 0, padding: 9, border: "1px solid #E2EAF4", borderRadius: 9, background: "#FFFFFF" }}>
-                <div style={{ display: "inline-block", maxWidth: "100%", padding: "4px 8px", borderRadius: 5, background: "#EEF4FC", color: "#365779", fontSize: 10, fontWeight: 900, letterSpacing: ".35px" }}>{label}</div>
-                <div style={{ fontWeight: 750, color: "#17324D", marginTop: 6, overflowWrap: "anywhere", minHeight: 18 }}>{value || "—"}</div>
-              </div>)}
-            </div>
           </div>
           {selected.notes && <div style={{ marginTop: 13, padding: 12, background: "#F5F8FC", border: "1px solid #E2EAF4", borderRadius: 9 }}><div style={{ display: "inline-block", padding: "4px 8px", borderRadius: 5, background: "#E8EFF9", color: "#365779", fontSize: 10, fontWeight: 900 }}>NOTES</div><div style={{ marginTop: 7, whiteSpace: "pre-wrap", color: "#17324D", fontWeight: 650 }}>{selected.notes}</div></div>}
         </div>
 
-        <div style={{ ...styles.panel, padding: 14, marginTop: 12, borderLeft: "5px solid #2563EB", background: "linear-gradient(105deg,#EFF6FF 0%,#FFFFFF 46%)" }}>
+        <div className="orbitz-supplier-details-lower-grid">
+        <section style={{
+          position:"relative",overflow:"hidden",padding:"16px 16px 16px 18px",margin:0,border:"1px solid rgba(255,255,255,.86)",borderLeft:"none",
+          borderRadius:16,background:"linear-gradient(135deg,rgba(232,245,255,.78),rgba(255,255,255,.62))",
+          boxShadow:"0 8px 24px rgba(32,83,133,.10),inset 0 1px 0 rgba(255,255,255,.92)",
+          backdropFilter:"blur(16px) saturate(145%)",WebkitBackdropFilter:"blur(16px) saturate(145%)",
+        }}>
+          <span aria-hidden="true" style={{position:"absolute",left:0,top:0,bottom:0,width:3,background:"linear-gradient(180deg,#25A6C8 0%,#4778D8 52%,#8B65D8 100%)",opacity:.9}}/>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 10 }}>
             <div>
               <h3 style={{ margin: 0, fontSize: 15, color: "#173B70", fontWeight: 900 }}>ADDITIONAL SERVICES (LINKED SUPPLIER MASTER RECORDS)</h3>
@@ -4418,8 +4889,14 @@ export default function HotelSuppliers({
             </div>
           )}
           <p style={{ ...styles.muted, margin: "10px 0 0" }}>Manage these relationships through Edit Supplier. Unlinking does not delete either supplier record. DMC-category records are excluded.</p>
-        </div>
-        <div style={{ ...styles.panel, padding: 14, borderLeft: "5px solid #7C3AED", background: "linear-gradient(105deg,#F4F7FF 0%,#FFFFFF 42%)" }}>
+        </section>
+        <section style={{
+          position:"relative",overflow:"hidden",padding:"16px 16px 16px 18px",margin:0,border:"1px solid rgba(255,255,255,.86)",borderLeft:"none",
+          borderRadius:16,background:"linear-gradient(135deg,rgba(242,239,255,.76),rgba(255,255,255,.62))",
+          boxShadow:"0 8px 24px rgba(65,56,125,.10),inset 0 1px 0 rgba(255,255,255,.92)",
+          backdropFilter:"blur(16px) saturate(145%)",WebkitBackdropFilter:"blur(16px) saturate(145%)",
+        }}>
+          <span aria-hidden="true" style={{position:"absolute",left:0,top:0,bottom:0,width:3,background:"linear-gradient(180deg,#8B65D8 0%,#4778D8 55%,#25A6C8 100%)",opacity:.9}}/>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 10, marginBottom: 12 }}>
             <div style={{ flex: "1 1 auto", minWidth: 220, textAlign: "left" }}>
               <h3 style={{ margin: 0, fontSize: 15, color: "#173B70", fontWeight: 900, textAlign: "left" }}>LINKED PROPERTIES</h3>
@@ -4433,47 +4910,53 @@ export default function HotelSuppliers({
               .orbitz-linked-property-filters { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
               .orbitz-linked-property-search { grid-column: 1 / -1 !important; }
             }
+            .orbitz-linked-property-table th,
+            .orbitz-linked-property-table td { min-width:0 !important; }
+            .orbitz-linked-property-value { display:block !important; width:100% !important; max-width:100% !important; white-space:normal !important; overflow-wrap:anywhere !important; }
             @media (max-width: 520px) {
               .orbitz-linked-property-filters { grid-template-columns: minmax(0,1fr) !important; }
               .orbitz-linked-property-search { grid-column: auto !important; }
+              .orbitz-linked-property-table th { font-size:8px !important; padding:7px 2px !important; }
+              .orbitz-linked-property-value { font-size:9px !important; padding:4px 3px !important; }
             }
           `}</style>
           <div className="orbitz-linked-property-filters" style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 7, marginBottom: 10 }}>
             <input className="orbitz-linked-property-search" style={{ ...styles.input, height: 36, padding: "6px 9px", fontSize: 12, gridColumn: "span 2" }} placeholder="Search Property ID, name or location..." value={linkedSearch} onChange={(e) => setLinkedSearch(e.target.value)} />
-            <select style={{ ...styles.input, height: 36, padding: "6px 9px", fontSize: 12 }} value={linkedCategory} onChange={(e) => setLinkedCategory(e.target.value)}>
+            <OrbitzSelect style={{ ...styles.input, height: 36, padding: "6px 9px", fontSize: 12 }} value={linkedCategory} onChange={(e) => setLinkedCategory(e.target.value)}>
               <option value="all">All Categories</option>
               {linkedCategoryOptions.map((category) => <option key={category} value={category}>{category}</option>)}
-            </select>
-            <select style={{ ...styles.input, height: 36, padding: "6px 9px", fontSize: 12 }} value={linkedMarket} onChange={(e) => { setLinkedMarket(e.target.value); setLinkedCountry("all"); setLinkedState("all"); setLinkedCity("all"); }}>
+            </OrbitzSelect>
+            <OrbitzSelect style={{ ...styles.input, height: 36, padding: "6px 9px", fontSize: 12 }} value={linkedMarket} onChange={(e) => { setLinkedMarket(e.target.value); setLinkedCountry("all"); setLinkedState("all"); setLinkedCity("all"); }}>
               <option value="all">All Markets</option><option value="Domestic">Domestic</option><option value="International">International</option>
-            </select>
-            {linkedMarket !== "Domestic" && <select style={{ ...styles.input, height: 36, padding: "6px 9px", fontSize: 12 }} value={linkedCountry} onChange={(e) => { setLinkedCountry(e.target.value); setLinkedState("all"); setLinkedCity("all"); }}>
+            </OrbitzSelect>
+            {linkedMarket !== "Domestic" && <OrbitzSelect style={{ ...styles.input, height: 36, padding: "6px 9px", fontSize: 12 }} value={linkedCountry} onChange={(e) => { setLinkedCountry(e.target.value); setLinkedState("all"); setLinkedCity("all"); }}>
               <option value="all">All Countries</option>{linkedCountryOptions.map((country) => <option key={country} value={country}>{country}</option>)}
-            </select>}
-            <select style={{ ...styles.input, height: 36, padding: "6px 9px", fontSize: 12 }} value={linkedState} onChange={(e) => { setLinkedState(e.target.value); setLinkedCity("all"); }}>
+            </OrbitzSelect>}
+            <OrbitzSelect style={{ ...styles.input, height: 36, padding: "6px 9px", fontSize: 12 }} value={linkedState} onChange={(e) => { setLinkedState(e.target.value); setLinkedCity("all"); }}>
               <option value="all">All States / Provinces</option>{linkedStateOptions.map((state) => <option key={state} value={state}>{state}</option>)}
-            </select>
-            <select style={{ ...styles.input, height: 36, padding: "6px 9px", fontSize: 12 }} value={linkedCity} onChange={(e) => setLinkedCity(e.target.value)}>
+            </OrbitzSelect>
+            <OrbitzSelect style={{ ...styles.input, height: 36, padding: "6px 9px", fontSize: 12 }} value={linkedCity} onChange={(e) => setLinkedCity(e.target.value)}>
               <option value="all">All Cities</option>{linkedCityOptions.map((city) => <option key={city} value={city}>{city}</option>)}
-            </select>
+            </OrbitzSelect>
             <button type="button" style={{ ...styles.secondary, height: 36, padding: "6px 10px", fontSize: 12, color: "#174A91", borderColor: "#B7CBE6", fontWeight: 850 }} onClick={resetLinkedPropertyFilters}>↻ Refresh / Reset</button>
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "0 0 8px", color: "#64748B", fontSize: 11 }}>
             <span>Showing {filteredLinkedRows.length} of {links.length} linked properties</span>
           </div>
           {loadingLinks ? <p style={styles.muted}>Loading linked properties...</p> : links.length === 0 ? <p style={{ ...styles.muted, padding: 12, textAlign: "center" }}>No properties are currently linked to this supplier.</p> : filteredLinkedRows.length === 0 ? <p style={{ ...styles.muted, padding: 18, textAlign: "center" }}>No linked properties match these filters.</p> :
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: "0 5px", minWidth: 760, tableLayout: "auto" }}>
-                <thead><tr style={{ background: "#EAF0F8" }}>{["PROPERTY ID", "PROPERTY", "CATEGORY", "LOCATION", "ACTION"].map((label) => <th key={label} style={{ padding: "11px 10px", fontSize: 10, fontWeight: 950, color: "#244667", textAlign: "center", verticalAlign: "middle", borderRight: "1px solid #D6E0EC" }}>{label}</th>)}</tr></thead>
+            <div className="orbitz-linked-property-table-wrap" style={{width:"100%",maxWidth:"100%",minWidth:0,overflowX:"hidden"}}>
+              <table className="orbitz-linked-property-table" style={{ width: "100%", maxWidth:"100%", borderCollapse: "separate", borderSpacing: "0 5px", minWidth: 0, tableLayout: "fixed" }}>
+                <colgroup><col style={{width:"19%"}}/><col style={{width:"21%"}}/><col style={{width:"19%"}}/><col style={{width:"25%"}}/><col style={{width:"16%"}}/></colgroup>
+                <thead><tr style={{ background: "#EAF0F8" }}>{["PROPERTY ID", "PROPERTY", "CATEGORY", "LOCATION", "ACTION"].map((label) => <th key={label} style={{ padding: "9px 4px", fontSize: 9, fontWeight: 950, color: "#244667", textAlign: "center", verticalAlign: "middle", borderRight: "1px solid #D6E0EC",overflowWrap:"anywhere" }}>{label}</th>)}</tr></thead>
                 <tbody>{filteredLinkedRows.map((row) => {
                   const location = [row.displayCity, row.displayState, row.displayCountry].filter(Boolean).join(", ") || "—";
                   const capsule = { display: "inline-block", maxWidth: "100%", padding: "7px 11px", borderRadius: 6, background: "#F1F5FA", border: "1px solid #E1E9F2", color: "#17324D", fontWeight: 750, lineHeight: 1.35, whiteSpace: "normal", overflowWrap: "anywhere", boxSizing: "border-box" };
                   return <tr key={row.id} style={{ background: "#FFFFFF" }}>
-                    <td style={{ padding: "5px 8px", textAlign: "center", verticalAlign: "middle" }}><span style={{ ...capsule, color: "#174A91", fontWeight: 900 }}>{row.displayPropertyId || "—"}</span></td>
-                    <td style={{ padding: "5px 8px", textAlign: "center", verticalAlign: "middle" }}><span style={capsule}>{row.displayPropertyName || "—"}</span></td>
-                    <td style={{ padding: "5px 8px", textAlign: "center", verticalAlign: "middle" }}><span style={capsule}>{row.displayCategory || "—"}</span></td>
-                    <td style={{ padding: "5px 8px", textAlign: "center", verticalAlign: "middle" }}><span style={capsule}>{location}</span></td>
-                    <td style={{ padding: "5px 8px", textAlign: "center", verticalAlign: "middle" }}>
+                    <td style={{ padding: "4px 3px", textAlign: "center", verticalAlign: "middle",overflowWrap:"anywhere" }}><span className="orbitz-linked-property-value" style={{ ...capsule, color: "#174A91", fontWeight: 900,padding:"5px 6px",fontSize:10 }}>{row.displayPropertyId || "—"}</span></td>
+                    <td style={{ padding: "4px 3px", textAlign: "center", verticalAlign: "middle",overflowWrap:"anywhere" }}><span className="orbitz-linked-property-value" style={{...capsule,padding:"5px 6px",fontSize:10}}>{row.displayPropertyName || "—"}</span></td>
+                    <td style={{ padding: "4px 3px", textAlign: "center", verticalAlign: "middle",overflowWrap:"anywhere" }}><span className="orbitz-linked-property-value" style={{...capsule,padding:"5px 6px",fontSize:10}}>{row.displayCategory || "—"}</span></td>
+                    <td style={{ padding: "4px 3px", textAlign: "center", verticalAlign: "middle",overflowWrap:"anywhere" }}><span className="orbitz-linked-property-value" style={{...capsule,padding:"5px 6px",fontSize:10}}>{location}</span></td>
+                    <td style={{ padding: "4px 3px", textAlign: "center", verticalAlign: "middle" }}>
                       <button
                         type="button"
                         onClick={() => {
@@ -4491,7 +4974,7 @@ export default function HotelSuppliers({
                         style={{
                           border: "1px solid #B7CBE6", borderRadius: 6,
                           background: "#EAF2FF", color: "#174A91",
-                          padding: "6px 12px", fontSize: 10, fontWeight: 900,
+                          padding: "5px 8px", fontSize: 9, fontWeight: 900,
                           cursor: "pointer", whiteSpace: "nowrap",
                         }}
                       >
@@ -4502,6 +4985,8 @@ export default function HotelSuppliers({
                 })}</tbody>
               </table>
             </div>}
+        </section>
+        </div>
         </div>
 
       </>}
@@ -4527,9 +5012,9 @@ export default function HotelSuppliers({
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "minmax(220px,1.6fr) repeat(3,minmax(135px,1fr)) auto", gap: 8, padding: 12, background: "#FFFFFF", borderBottom: "1px solid #E4E8F2" }}>
             <input value={queryHistorySearch} onChange={(e) => setQueryHistorySearch(e.target.value)} placeholder="Search ID, destination, supplier, email or mobile" style={{ ...styles.input, minWidth: 0 }} />
-            <select value={queryHistoryType} onChange={(e) => setQueryHistoryType(e.target.value)} style={{ ...styles.input, minWidth: 0 }}><option value="ALL">All query types</option><option value="INDIVIDUAL">Individual Query</option><option value="COMMON">Common Query</option></select>
-            <select value={queryHistoryChannel} onChange={(e) => setQueryHistoryChannel(e.target.value)} style={{ ...styles.input, minWidth: 0 }}><option value="ALL">All channels</option><option value="WHATSAPP">WhatsApp</option><option value="EMAIL">Email</option></select>
-            <select value={queryHistoryStatus} onChange={(e) => setQueryHistoryStatus(e.target.value)} style={{ ...styles.input, minWidth: 0 }}><option value="ALL">All statuses</option><option value="OPENED">Opened / Pending</option><option value="SENT">Sent</option></select>
+            <OrbitzSelect value={queryHistoryType} onChange={(e) => setQueryHistoryType(e.target.value)} style={{ ...styles.input, minWidth: 0 }}><option value="ALL">All query types</option><option value="INDIVIDUAL">Individual Query</option><option value="COMMON">Common Query</option></OrbitzSelect>
+            <OrbitzSelect value={queryHistoryChannel} onChange={(e) => setQueryHistoryChannel(e.target.value)} style={{ ...styles.input, minWidth: 0 }}><option value="ALL">All channels</option><option value="WHATSAPP">WhatsApp</option><option value="EMAIL">Email</option></OrbitzSelect>
+            <OrbitzSelect value={queryHistoryStatus} onChange={(e) => setQueryHistoryStatus(e.target.value)} style={{ ...styles.input, minWidth: 0 }}><option value="ALL">All statuses</option><option value="OPENED">Opened / Pending</option><option value="SENT">Sent</option></OrbitzSelect>
             <button type="button" onClick={() => {
               setQueryHistorySearch("");
               setQueryHistoryType("ALL");
@@ -5252,7 +5737,7 @@ export default function HotelSuppliers({
                   <section style={{ ...sectionStyle, padding: 13 }}>
                     <div style={{ color: "#173B70", fontSize: 12, fontWeight: 950, textAlign: "left", marginBottom: 12 }}>DESTINATION & SERVICE SELECTION</div>
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 11 }}>
-                      <label style={fieldLabel}>MARKET<select value={draft.market || "Domestic"} onChange={e => setDraft("market", e.target.value)} style={fieldStyle}><option>Domestic</option><option>International</option></select></label>
+                      <label style={fieldLabel}>MARKET<OrbitzSelect value={draft.market || "Domestic"} onChange={e => setDraft("market", e.target.value)} style={fieldStyle}><option>Domestic</option><option>International</option></OrbitzSelect></label>
                       <label style={fieldLabel}>COUNTRY<input value={draft.country || ""} onChange={e => setDraft("country", e.target.value)} style={fieldStyle} /></label>
                       <label style={fieldLabel}>STATE / PROVINCE<input value={draft.stateProvince || ""} onChange={e => setDraft("stateProvince", e.target.value)} style={fieldStyle} /></label>
                       <label style={fieldLabel}>CITY / SUPPLIER COVERAGE<input value={draft.city || ""} onChange={e => setDraft("city", e.target.value)} style={fieldStyle} /></label>
@@ -5282,7 +5767,7 @@ export default function HotelSuppliers({
                   {editorAccommodationSelection.includes("Boutique Stays") && <BoutiqueStayAccommodationQueryForm value={req.boutiqueStay || {}} onChange={value => setReq("boutiqueStay", value)} />}
                   {editorAccommodationSelection.includes("Hostels") && <HostelAccommodationQueryForm value={req.hostel || {}} onChange={value => setReq("hostel", value)} />}
 
-                  {(req.otherAccommodationTemplates || []).filter(template => editorAccommodationSelection.includes(String(template.accommodationType || "").trim()) && String(template.accommodationType || "").trim().toLocaleLowerCase() !== "other accommodation").map(template => <section key={template.accommodationType} style={sectionStyle}><div style={sectionHeaderStyle}>{String(template.accommodationType || "ACCOMMODATION").toLocaleUpperCase()} · ACCOMMODATION REQUIREMENTS</div><div style={{ padding: 13 }}>{template.description ? <div style={{ marginBottom: 10, padding: 9, background: "#F7F8FF", border: "1px solid #DCE3F5", color: "#526184", fontSize: 11 }}>{template.description}</div> : null}<div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 10 }}>{(template.fields || []).map(field => { const fieldKey = String(field.name || field.id || field.label || "").trim(); const valueKey = `${template.accommodationType}::${fieldKey}`; const value = req.otherAccommodationTemplateValues?.[valueKey] ?? (field.type === "multiselect" ? [] : ""); const setTemplateValue = nextValue => setReq("otherAccommodationTemplateValues", { ...(req.otherAccommodationTemplateValues || {}), [valueKey]: nextValue }); return <label key={field.id || valueKey} style={{ ...fieldLabel, gridColumn: ["textarea", "multiselect"].includes(field.type) ? "span 2" : "span 1" }}>{String(field.label || fieldKey).toLocaleUpperCase()}{field.required ? " *" : ""}{field.type === "textarea" ? <textarea rows={2} value={value} onChange={e => setTemplateValue(e.target.value)} style={fieldStyle} /> : field.type === "select" ? <select value={value} onChange={e => setTemplateValue(e.target.value)} style={fieldStyle}><option value="">Select</option>{(field.options || []).map(option => <option key={option}>{option}</option>)}</select> : field.type === "multiselect" ? <select multiple value={Array.isArray(value) ? value : []} onChange={e => setTemplateValue(Array.from(e.target.selectedOptions, option => option.value))} style={{ ...fieldStyle, minHeight: 82 }}>{(field.options || []).map(option => <option key={option}>{option}</option>)}</select> : field.type === "checkbox" ? <select value={value} onChange={e => setTemplateValue(e.target.value)} style={fieldStyle}><option value="">Select</option><option value="Yes">Yes</option><option value="No">No</option></select> : <input type={["number", "date", "time"].includes(field.type) ? field.type : "text"} value={value} onChange={e => setTemplateValue(e.target.value)} style={fieldStyle} />}</label>; })}</div></div></section>)}
+                  {(req.otherAccommodationTemplates || []).filter(template => editorAccommodationSelection.includes(String(template.accommodationType || "").trim()) && String(template.accommodationType || "").trim().toLocaleLowerCase() !== "other accommodation").map(template => <section key={template.accommodationType} style={sectionStyle}><div style={sectionHeaderStyle}>{String(template.accommodationType || "ACCOMMODATION").toLocaleUpperCase()} · ACCOMMODATION REQUIREMENTS</div><div style={{ padding: 13 }}>{template.description ? <div style={{ marginBottom: 10, padding: 9, background: "#F7F8FF", border: "1px solid #DCE3F5", color: "#526184", fontSize: 11 }}>{template.description}</div> : null}<div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 10 }}>{(template.fields || []).map(field => { const fieldKey = String(field.name || field.id || field.label || "").trim(); const valueKey = `${template.accommodationType}::${fieldKey}`; const value = req.otherAccommodationTemplateValues?.[valueKey] ?? (field.type === "multiselect" ? [] : ""); const setTemplateValue = nextValue => setReq("otherAccommodationTemplateValues", { ...(req.otherAccommodationTemplateValues || {}), [valueKey]: nextValue }); return <label key={field.id || valueKey} style={{ ...fieldLabel, gridColumn: ["textarea", "multiselect"].includes(field.type) ? "span 2" : "span 1" }}>{String(field.label || fieldKey).toLocaleUpperCase()}{field.required ? " *" : ""}{field.type === "textarea" ? <textarea rows={2} value={value} onChange={e => setTemplateValue(e.target.value)} style={fieldStyle} /> : field.type === "select" ? <OrbitzSelect value={value} onChange={e => setTemplateValue(e.target.value)} style={fieldStyle}><option value="">Select</option>{(field.options || []).map(option => <option key={option}>{option}</option>)}</OrbitzSelect> : field.type === "multiselect" ? <OrbitzSelect multiple value={Array.isArray(value) ? value : []} onChange={e => setTemplateValue(Array.from(e.target.selectedOptions, option => option.value))} style={{ ...fieldStyle, minHeight: 82 }}>{(field.options || []).map(option => <option key={option}>{option}</option>)}</OrbitzSelect> : field.type === "checkbox" ? <OrbitzSelect value={value} onChange={e => setTemplateValue(e.target.value)} style={fieldStyle}><option value="">Select</option><option value="Yes">Yes</option><option value="No">No</option></OrbitzSelect> : <input type={["number", "date", "time"].includes(field.type) ? field.type : "text"} value={value} onChange={e => setTemplateValue(e.target.value)} style={fieldStyle} />}</label>; })}</div></div></section>)}
                   {!(req.otherAccommodationTemplates || []).length && Object.keys(req.otherAccommodationTemplateValues || {}).some(key => key.includes("::")) && <section style={sectionStyle}><div style={sectionHeaderStyle}>SAVED CUSTOM ACCOMMODATION FIELDS</div><div style={{ padding: 13, display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 10 }}>{Object.entries(req.otherAccommodationTemplateValues || {}).filter(([key]) => key.includes("::")).map(([key, value]) => <label key={key} style={fieldLabel}>{key.split("::").slice(1).join("::").replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLocaleUpperCase()}<input value={Array.isArray(value) ? value.join(", ") : value ?? ""} onChange={e => setReq("otherAccommodationTemplateValues", { ...(req.otherAccommodationTemplateValues || {}), [key]: e.target.value })} style={fieldStyle} /></label>)}</div></section>}
                   {editorAccommodationSelection.includes("Other Accommodation") && <section style={sectionStyle}><div style={sectionHeaderStyle}>OTHER ACCOMMODATION · ACCOMMODATION REQUIREMENTS</div><div style={{ padding: 13 }}>
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 10 }}>
@@ -5293,7 +5778,7 @@ export default function HotelSuppliers({
                       {[["NUMBER OF UNITS / ROOMS","units"],["BEDROOMS","bedrooms"],["BATHROOMS","bathrooms"],["ADULTS","adults"],["CHILDREN","children"]].map(([label,key]) => <label key={key} style={fieldLabel}>{label}<input type="number" min="0" value={req.otherAccommodation?.[key] ?? ""} onChange={e => setReq("otherAccommodation", { ...(req.otherAccommodation || {}), [key]: e.target.value })} style={fieldStyle} /></label>)}
                       <label style={fieldLabel}>CHILDREN'S AGES<input value={req.otherAccommodation?.childrenAges || ""} onChange={e => setReq("otherAccommodation", { ...(req.otherAccommodation || {}), childrenAges: e.target.value })} style={fieldStyle} /></label>
                       <label style={fieldLabel}>OCCUPANCY<input value={req.otherAccommodation?.occupancy || ""} onChange={e => setReq("otherAccommodation", { ...(req.otherAccommodation || {}), occupancy: e.target.value })} style={fieldStyle} /></label>
-                      <label style={fieldLabel}>MEAL ARRANGEMENT<select value={req.otherAccommodation?.mealArrangement || ""} onChange={e => setReq("otherAccommodation", { ...(req.otherAccommodation || {}), mealArrangement: e.target.value })} style={fieldStyle}><option value="">No preference</option>{["Room Only","Breakfast","Breakfast & Dinner","Full Board","Self-catering / kitchen access","Meals on request"].map(v => <option key={v}>{v}</option>)}</select></label>
+                      <label style={fieldLabel}>MEAL ARRANGEMENT<OrbitzSelect value={req.otherAccommodation?.mealArrangement || ""} onChange={e => setReq("otherAccommodation", { ...(req.otherAccommodation || {}), mealArrangement: e.target.value })} style={fieldStyle}><option value="">No preference</option>{["Room Only","Breakfast","Breakfast & Dinner","Full Board","Self-catering / kitchen access","Meals on request"].map(v => <option key={v}>{v}</option>)}</OrbitzSelect></label>
                       <label style={fieldLabel}>BATHROOM TYPE<input value={req.otherAccommodation?.bathroomType || ""} onChange={e => setReq("otherAccommodation", { ...(req.otherAccommodation || {}), bathroomType: e.target.value })} style={fieldStyle} /></label>
                       <label style={fieldLabel}>FACILITIES<input value={req.otherAccommodation?.facilities || ""} onChange={e => setReq("otherAccommodation", { ...(req.otherAccommodation || {}), facilities: e.target.value })} style={fieldStyle} /></label>
                     </div>
@@ -5328,7 +5813,7 @@ export default function HotelSuppliers({
                             <div style={{ ...sectionHeaderStyle, background: "linear-gradient(90deg,#5B21B6,#8B5CF6)", color: "#FFFFFF", borderBottomColor: "#C4B5FD" }}>{category.toUpperCase()} · TRANSPORT / TRANSFERS</div>
                             <div style={{ padding: 13 }}>
                               <div style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 10 }}>
-                                {[["TRAVEL DATE","travelDate","date"],["PICKUP TIME","pickupTime","time"],["PICKUP LOCATION","pickupLocation","text"],["DROP LOCATION","dropLocation","text"],["VEHICLE CATEGORY","vehicleCategory","select"],["NO. OF VEHICLES","vehicleQuantity","number"],["PASSENGER COUNT","passengerCount","number"],["LUGGAGE","luggage","text"]].map(([label,key,type]) => <label key={key} style={fieldLabel}>{label}{type === "select" ? <select value={values[key] || ""} onChange={e => updateCategoryTransport(key,e.target.value)} style={fieldStyle}><option value="">Select vehicle</option>{["Hatchback","Sedan","SUV","MUV","Premium SUV","Tempo Traveller","Mini Bus","Coach / Bus","Any suitable vehicle"].map(v => <option key={v}>{v}</option>)}</select> : <input type={type} value={values[key] || ""} onChange={e => updateCategoryTransport(key,e.target.value)} style={fieldStyle} />}</label>)}
+                                {[["TRAVEL DATE","travelDate","date"],["PICKUP TIME","pickupTime","time"],["PICKUP LOCATION","pickupLocation","text"],["DROP LOCATION","dropLocation","text"],["VEHICLE CATEGORY","vehicleCategory","select"],["NO. OF VEHICLES","vehicleQuantity","number"],["PASSENGER COUNT","passengerCount","number"],["LUGGAGE","luggage","text"]].map(([label,key,type]) => <label key={key} style={fieldLabel}>{label}{type === "select" ? <OrbitzSelect value={values[key] || ""} onChange={e => updateCategoryTransport(key,e.target.value)} style={fieldStyle}><option value="">Select vehicle</option>{["Hatchback","Sedan","SUV","MUV","Premium SUV","Tempo Traveller","Mini Bus","Coach / Bus","Any suitable vehicle"].map(v => <option key={v}>{v}</option>)}</OrbitzSelect> : <input type={type} value={values[key] || ""} onChange={e => updateCategoryTransport(key,e.target.value)} style={fieldStyle} />}</label>)}
                               </div>
                               <label style={{ ...fieldLabel, marginTop: 12 }}>ROUTE / DAY-WISE VEHICLE ITINERARY<textarea rows={3} value={values.routeItinerary || ""} onChange={e => updateCategoryTransport("routeItinerary",e.target.value)} style={fieldStyle} /></label>
                               <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 10, marginTop: 10 }}>
@@ -5340,7 +5825,7 @@ export default function HotelSuppliers({
                         })
                       : <section style={sectionStyle}><div style={sectionHeaderStyle}>TRANSPORT / TRANSFERS ENQUIRY</div><div style={{ padding: 13 }}>
                           <div style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 10 }}>
-                            {[["TRAVEL DATE","travelDate","date"],["PICKUP TIME","pickupTime","time"],["PICKUP LOCATION","pickupLocation","text"],["DROP LOCATION","dropLocation","text"],["VEHICLE CATEGORY","vehicleCategory","select"],["NO. OF VEHICLES","vehicleQuantity","number"],["PASSENGER COUNT","passengerCount","number"],["LUGGAGE","luggage","text"]].map(([label,key,type]) => <label key={key} style={fieldLabel}>{label}{type === "select" ? <select value={req.transport?.[key] || ""} onChange={e => setReq("transport", { ...(req.transport || {}), [key]: e.target.value })} style={fieldStyle}><option value="">Select vehicle</option>{["Hatchback","Sedan","SUV","MUV","Premium SUV","Tempo Traveller","Mini Bus","Coach / Bus","Any suitable vehicle"].map(v => <option key={v}>{v}</option>)}</select> : <input type={type} value={req.transport?.[key] || ""} onChange={e => setReq("transport", { ...(req.transport || {}), [key]: e.target.value })} style={fieldStyle} />}</label>)}
+                            {[["TRAVEL DATE","travelDate","date"],["PICKUP TIME","pickupTime","time"],["PICKUP LOCATION","pickupLocation","text"],["DROP LOCATION","dropLocation","text"],["VEHICLE CATEGORY","vehicleCategory","select"],["NO. OF VEHICLES","vehicleQuantity","number"],["PASSENGER COUNT","passengerCount","number"],["LUGGAGE","luggage","text"]].map(([label,key,type]) => <label key={key} style={fieldLabel}>{label}{type === "select" ? <OrbitzSelect value={req.transport?.[key] || ""} onChange={e => setReq("transport", { ...(req.transport || {}), [key]: e.target.value })} style={fieldStyle}><option value="">Select vehicle</option>{["Hatchback","Sedan","SUV","MUV","Premium SUV","Tempo Traveller","Mini Bus","Coach / Bus","Any suitable vehicle"].map(v => <option key={v}>{v}</option>)}</OrbitzSelect> : <input type={type} value={req.transport?.[key] || ""} onChange={e => setReq("transport", { ...(req.transport || {}), [key]: e.target.value })} style={fieldStyle} />}</label>)}
                           </div>
                           <label style={{ ...fieldLabel, marginTop: 12 }}>ROUTE / DAY-WISE VEHICLE ITINERARY<textarea rows={3} value={req.transport?.routeItinerary || ""} onChange={e => setReq("transport", { ...(req.transport || {}), routeItinerary: e.target.value })} style={fieldStyle} /></label>
                           <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 10, marginTop: 10 }}><label style={fieldLabel}>VEHICLE PREFERENCE / SPECIAL INSTRUCTIONS<textarea rows={2} value={req.transport?.vehiclePreference || ""} onChange={e => setReq("transport", { ...(req.transport || {}), vehiclePreference: e.target.value })} style={fieldStyle} /></label><label style={fieldLabel}>OTHER TRANSPORT REQUIREMENTS<textarea rows={2} value={req.transport?.specialRequirements || ""} onChange={e => setReq("transport", { ...(req.transport || {}), specialRequirements: e.target.value })} style={fieldStyle} /></label></div>
@@ -5780,7 +6265,7 @@ export default function HotelSuppliers({
             <div style={{ padding: "18px 25px 25px" }}>
               {sectionTitle("01 · ENQUIRY SCOPE & OPERATING LOCATION")}
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 12 }}>
-                <label style={{ display: "grid", gap: 6, color: "#34436A", fontSize: 10, fontWeight: 900 }}>MARKET<select value={newQueryDraft.market} onChange={e => setNewQueryDraft(v => ({ ...v, market: e.target.value, country: e.target.value === "Domestic" ? "India" : "", stateProvince: "", city: "", destination: "" }))} style={styles.input}><option>Domestic</option><option>International</option></select></label>
+                <label style={{ display: "grid", gap: 6, color: "#34436A", fontSize: 10, fontWeight: 900 }}>MARKET<OrbitzSelect value={newQueryDraft.market} onChange={e => setNewQueryDraft(v => ({ ...v, market: e.target.value, country: e.target.value === "Domestic" ? "India" : "", stateProvince: "", city: "", destination: "" }))} style={styles.input}><option>Domestic</option><option>International</option></OrbitzSelect></label>
                 <label style={{ display: "grid", gap: 6, color: "#34436A", fontSize: 10, fontWeight: 900 }}>COUNTRY<input list="orbitz-new-query-countries" value={newQueryDraft.country} readOnly={newQueryDraft.market === "Domestic"} onChange={e => setNewQueryDraft(v => ({ ...v, country: e.target.value, stateProvince: "", city: "" }))} placeholder="Select or enter country" style={{ ...styles.input, background: newQueryDraft.market === "Domestic" ? "#F1F5F9" : "#FFFFFF" }} /><datalist id="orbitz-new-query-countries">{[...new Set(suppliers.flatMap((supplier) => getSupplierCoverageEntries(supplier).map((entry) => entry.country)).filter(Boolean))].sort().map(country => <option key={country} value={country} />)}</datalist></label>
                 <label style={{ display: "grid", gap: 6, color: "#34436A", fontSize: 10, fontWeight: 900 }}>STATE / PROVINCE<input list="orbitz-new-query-states" value={newQueryDraft.stateProvince} onChange={e => setNewQueryDraft(v => ({ ...v, stateProvince: e.target.value, city: "" }))} placeholder={newQueryLocationLoading ? "Loading suggestions..." : "Select or enter state / province"} style={styles.input} /><datalist id="orbitz-new-query-states">{newQueryStates.map(state => <option key={state} value={state} />)}</datalist></label>
                 <label style={{ display: "grid", gap: 6, color: "#34436A", fontSize: 10, fontWeight: 900 }}>CITY / DESTINATION<input list="orbitz-new-query-cities" value={newQueryDraft.city} onChange={e => setNewQueryDraft(v => ({ ...v, city: e.target.value, destination: e.target.value }))} placeholder={newQueryLocationLoading ? "Loading suggestions..." : "Select or enter city / destination"} style={styles.input} /><datalist id="orbitz-new-query-cities">{newQueryCities.map(city => <option key={city} value={city} />)}</datalist></label>
@@ -5883,9 +6368,9 @@ export default function HotelSuppliers({
                             return <div key={field.id || valueKey} style={{ display: "grid", alignContent: "start", gap: 5, color: "#34436A", fontSize: 10, fontWeight: 900, gridColumn: field.type === "textarea" || field.type === "multiselect" ? "span 2" : "span 1" }}>
                               <span>{String(field.label || fieldKey).toLocaleUpperCase()}{field.required ? " *" : ""}</span>
                               {field.type === "textarea" ? <textarea value={value} onChange={(e) => setValue(e.target.value)} rows={2} style={{ ...commonStyle, resize: "vertical" }} />
-                                : field.type === "select" ? <select value={value} onChange={(e) => setValue(e.target.value)} style={{ ...commonStyle, height: 38 }}><option value="">Select</option>{(field.options || []).map((option) => <option key={option} value={option}>{option}</option>)}</select>
-                                : field.type === "multiselect" ? <select multiple value={Array.isArray(value) ? value : []} onChange={(e) => setValue(Array.from(e.target.selectedOptions, (option) => option.value))} style={{ ...commonStyle, minHeight: 84 }}>{(field.options || []).map((option) => <option key={option} value={option}>{option}</option>)}</select>
-                                : field.type === "checkbox" ? <select value={value} onChange={(e) => setValue(e.target.value)} style={{ ...commonStyle, height: 38 }}><option value="">Select</option><option value="Yes">Yes</option><option value="No">No</option></select>
+                                : field.type === "select" ? <OrbitzSelect value={value} onChange={(e) => setValue(e.target.value)} style={{ ...commonStyle, height: 38 }}><option value="">Select</option>{(field.options || []).map((option) => <option key={option} value={option}>{option}</option>)}</OrbitzSelect>
+                                : field.type === "multiselect" ? <OrbitzSelect multiple value={Array.isArray(value) ? value : []} onChange={(e) => setValue(Array.from(e.target.selectedOptions, (option) => option.value))} style={{ ...commonStyle, minHeight: 84 }}>{(field.options || []).map((option) => <option key={option} value={option}>{option}</option>)}</OrbitzSelect>
+                                : field.type === "checkbox" ? <OrbitzSelect value={value} onChange={(e) => setValue(e.target.value)} style={{ ...commonStyle, height: 38 }}><option value="">Select</option><option value="Yes">Yes</option><option value="No">No</option></OrbitzSelect>
                                 : <input type={["number", "date", "time"].includes(field.type) ? field.type : "text"} value={value} onChange={(e) => setValue(e.target.value)} style={{ ...commonStyle, height: 38 }} />}
                             </div>;
                           })}
@@ -5910,7 +6395,7 @@ export default function HotelSuppliers({
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 10 }}>
                       {transportFields.map(([label, key, type, placeholder]) => <label key={`${idPrefix}-${key}`} style={{ display: "grid", gap: 5, color: "#34436A", fontSize: 10, fontWeight: 900 }}>
                         {label}
-                        {type === "select" ? <select value={values[key] || ""} onChange={e => onChange(key, e.target.value)} style={{ ...styles.input, padding: "9px 10px", fontSize: 12 }}><option value="">Select vehicle</option><option>Hatchback</option><option>Sedan</option><option>SUV</option><option>MUV</option><option>Premium SUV</option><option>Tempo Traveller</option><option>Mini Bus</option><option>Coach / Bus</option><option>Any suitable vehicle</option></select> : <input type={type} min={type === "number" ? "1" : undefined} value={values[key] || ""} placeholder={placeholder} onChange={e => onChange(key, e.target.value)} style={{ ...styles.input, padding: "9px 10px", fontSize: 12 }} />}
+                        {type === "select" ? <OrbitzSelect value={values[key] || ""} onChange={e => onChange(key, e.target.value)} style={{ ...styles.input, padding: "9px 10px", fontSize: 12 }}><option value="">Select vehicle</option><option>Hatchback</option><option>Sedan</option><option>SUV</option><option>MUV</option><option>Premium SUV</option><option>Tempo Traveller</option><option>Mini Bus</option><option>Coach / Bus</option><option>Any suitable vehicle</option></OrbitzSelect> : <input type={type} min={type === "number" ? "1" : undefined} value={values[key] || ""} placeholder={placeholder} onChange={e => onChange(key, e.target.value)} style={{ ...styles.input, padding: "9px 10px", fontSize: 12 }} />}
                       </label>)}
                     </div>
                     <label style={{ display: "grid", gap: 6, marginTop: 11, color: "#4C1D95", fontSize: 10, fontWeight: 900, textAlign: "left" }}><span style={{ display: "block", textAlign: "left", padding: "6px 9px", borderRadius: 5, background: "#EDE9FE", borderLeft: "3px solid #7C3AED", color: "#4C1D95" }}>ROUTE / DAY-WISE VEHICLE ITINERARY</span><textarea value={values.routeItinerary || ""} onChange={e => onChange("routeItinerary", e.target.value)} rows={3} placeholder="Enter route or day-wise itinerary, if multiple stops are required..." style={{ ...styles.input, resize: "vertical", padding: "9px 10px", fontSize: 12 }} /></label>
@@ -6188,9 +6673,9 @@ export default function HotelSuppliers({
                             return <div key={field.id || valueKey} style={{ display: "grid", alignContent: "start", gap: 5, color: "#34436A", fontSize: 10, fontWeight: 900, gridColumn: field.type === "textarea" || field.type === "multiselect" ? "span 2" : "span 1" }}>
                               <span>{String(field.label || fieldKey).toLocaleUpperCase()}{field.required ? " *" : ""}</span>
                               {field.type === "textarea" ? <textarea value={value} onChange={(e) => setValue(e.target.value)} rows={2} style={{ ...commonStyle, resize: "vertical" }} />
-                                : field.type === "select" ? <select value={value} onChange={(e) => setValue(e.target.value)} style={{ ...commonStyle, height: 38 }}><option value="">Select</option>{(field.options || []).map((option) => <option key={option} value={option}>{option}</option>)}</select>
-                                : field.type === "multiselect" ? <select multiple value={Array.isArray(value) ? value : []} onChange={(e) => setValue(Array.from(e.target.selectedOptions, (option) => option.value))} style={{ ...commonStyle, minHeight: 84 }}>{(field.options || []).map((option) => <option key={option} value={option}>{option}</option>)}</select>
-                                : field.type === "checkbox" ? <select value={value} onChange={(e) => setValue(e.target.value)} style={{ ...commonStyle, height: 38 }}><option value="">Select</option><option value="Yes">Yes</option><option value="No">No</option></select>
+                                : field.type === "select" ? <OrbitzSelect value={value} onChange={(e) => setValue(e.target.value)} style={{ ...commonStyle, height: 38 }}><option value="">Select</option>{(field.options || []).map((option) => <option key={option} value={option}>{option}</option>)}</OrbitzSelect>
+                                : field.type === "multiselect" ? <OrbitzSelect multiple value={Array.isArray(value) ? value : []} onChange={(e) => setValue(Array.from(e.target.selectedOptions, (option) => option.value))} style={{ ...commonStyle, minHeight: 84 }}>{(field.options || []).map((option) => <option key={option} value={option}>{option}</option>)}</OrbitzSelect>
+                                : field.type === "checkbox" ? <OrbitzSelect value={value} onChange={(e) => setValue(e.target.value)} style={{ ...commonStyle, height: 38 }}><option value="">Select</option><option value="Yes">Yes</option><option value="No">No</option></OrbitzSelect>
                                 : <input type={["number", "date", "time"].includes(field.type) ? field.type : "text"} value={value} onChange={(e) => setValue(e.target.value)} style={{ ...commonStyle, height: 38 }} />}
                             </div>;
                           })}
@@ -6224,17 +6709,17 @@ export default function HotelSuppliers({
                                       {field.type === "textarea" ? (
                                         <textarea value={value} onChange={(e) => setValue(e.target.value)} rows={2} style={{ ...commonStyle, resize: "vertical" }} />
                                       ) : field.type === "select" ? (
-                                        <select value={value} onChange={(e) => setValue(e.target.value)} style={{ ...commonStyle, height: 38, minHeight: 38 }}>
+                                        <OrbitzSelect value={value} onChange={(e) => setValue(e.target.value)} style={{ ...commonStyle, height: 38, minHeight: 38 }}>
                                           <option value="">Select</option>{(field.options || []).map((option) => <option key={option} value={option}>{option}</option>)}
-                                        </select>
+                                        </OrbitzSelect>
                                       ) : field.type === "multiselect" ? (
-                                        <select multiple value={Array.isArray(value) ? value : []} onChange={(e) => setValue(Array.from(e.target.selectedOptions, (option) => option.value))} style={{ ...commonStyle, minHeight: 84 }}>
+                                        <OrbitzSelect multiple value={Array.isArray(value) ? value : []} onChange={(e) => setValue(Array.from(e.target.selectedOptions, (option) => option.value))} style={{ ...commonStyle, minHeight: 84 }}>
                                           {(field.options || []).map((option) => <option key={option} value={option}>{option}</option>)}
-                                        </select>
+                                        </OrbitzSelect>
                                       ) : field.type === "checkbox" ? (
-                                        <select value={value} onChange={(e) => setValue(e.target.value)} style={{ ...commonStyle, height: 38, minHeight: 38 }}>
+                                        <OrbitzSelect value={value} onChange={(e) => setValue(e.target.value)} style={{ ...commonStyle, height: 38, minHeight: 38 }}>
                                           <option value="">Select</option><option value="Yes">Yes</option><option value="No">No</option>
-                                        </select>
+                                        </OrbitzSelect>
                                       ) : (
                                         <input type={["number", "date", "time"].includes(field.type) ? field.type : "text"} value={value} onChange={(e) => setValue(e.target.value)} style={{ ...commonStyle, height: 38, minHeight: 38 }} />
                                       )}
@@ -6270,9 +6755,9 @@ export default function HotelSuppliers({
                               </label>
                               <label style={{ display: "grid", gap: 5, color: "#34436A", fontSize: 10, fontWeight: 900 }}>
                                 MEAL ARRANGEMENT
-                                <select value={otherAccommodationQuery.mealArrangement} onChange={e=>setOtherAccommodationQuery(v=>({...v,mealArrangement:e.target.value}))} style={{ width: "100%", boxSizing: "border-box", border: "1px solid #CBD5E1", padding: "9px 10px", fontSize: 12 }}>
+                                <OrbitzSelect value={otherAccommodationQuery.mealArrangement} onChange={e=>setOtherAccommodationQuery(v=>({...v,mealArrangement:e.target.value}))} style={{ width: "100%", boxSizing: "border-box", border: "1px solid #CBD5E1", padding: "9px 10px", fontSize: 12 }}>
                                   <option value="">No preference</option>{["Room Only","Breakfast","Breakfast & Dinner","Full Board","Self-catering / kitchen access","Meals on request"].map(option=><option key={option}>{option}</option>)}
-                                </select>
+                                </OrbitzSelect>
                               </label>
                               <label style={{ display: "grid", gap: 5, color: "#34436A", fontSize: 10, fontWeight: 900, textAlign: "left", justifyItems: "start"}}>
                                 SPECIAL REQUIREMENTS
@@ -6329,10 +6814,10 @@ export default function HotelSuppliers({
                             <label key={key} style={{ display:"grid", gap:5, color:"#34436A", fontSize:10, fontWeight:900 }}>
                               {label}
                               {type === "select" ? (
-                                <select value={transportQuery[key]} onChange={e=>setTransportQuery(v=>({...v,[key]:e.target.value}))} style={{ width:"100%", boxSizing:"border-box", border:"1px solid #CBD5E1", padding:"9px 10px", fontSize:12, color:"#172554", background:"#FFFFFF" }}>
+                                <OrbitzSelect value={transportQuery[key]} onChange={e=>setTransportQuery(v=>({...v,[key]:e.target.value}))} style={{ width:"100%", boxSizing:"border-box", border:"1px solid #CBD5E1", padding:"9px 10px", fontSize:12, color:"#172554", background:"#FFFFFF" }}>
                                   <option value="">Select vehicle</option>
                                   <option>Hatchback</option><option>Sedan</option><option>SUV</option><option>MUV</option><option>Premium SUV</option><option>Tempo Traveller</option><option>Mini Bus</option><option>Coach / Bus</option><option>Any suitable vehicle</option>
-                                </select>
+                                </OrbitzSelect>
                               ) : (
                                 <input type={type} min={type==="number" ? "1" : undefined} value={transportQuery[key]} placeholder={placeholder} onChange={e=>setTransportQuery(v=>({...v,[key]:e.target.value}))} style={{ width:"100%", boxSizing:"border-box", border:"1px solid #CBD5E1", padding:"9px 10px", fontSize:12, color:"#172554", background:"#FFFFFF" }}/>
                               )}
@@ -6420,9 +6905,9 @@ export default function HotelSuppliers({
                           ].map(([label,key])=>(
                             <label key={key} style={{ display:"grid", gap:5, color:"#34436A", fontSize:10, fontWeight:900 }}>
                               {label}
-                              <select value={activitiesQuery[key]} onChange={e=>setActivitiesQuery(v=>({...v,[key]:e.target.value}))} style={{ width:"100%", boxSizing:"border-box", border:"1px solid #CBD5E1", padding:"9px 10px", fontSize:12, color:"#172554", background:"#FFFFFF" }}>
+                              <OrbitzSelect value={activitiesQuery[key]} onChange={e=>setActivitiesQuery(v=>({...v,[key]:e.target.value}))} style={{ width:"100%", boxSizing:"border-box", border:"1px solid #CBD5E1", padding:"9px 10px", fontSize:12, color:"#172554", background:"#FFFFFF" }}>
                                 <option value="">Not specified</option><option value="Yes">Yes</option><option value="No">No</option>
-                              </select>
+                              </OrbitzSelect>
                             </label>
                           ))}
                         </div>

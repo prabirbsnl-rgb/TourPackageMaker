@@ -1,3 +1,4 @@
+import OrbitzSelect from "../../components/OrbitzSelect.jsx";
 
 
 
@@ -791,7 +792,7 @@ const displayQuerySections = Array.isArray(selectedEnquiry?.querySections)
                   }}>
                     <label style={{ fontSize: 11, color: "#526477", fontWeight: 800 }}>
                       RECEIVED THROUGH
-                      <select
+                      <OrbitzSelect
                         value={quotationChannel}
                         onChange={(event) => setQuotationChannel(event.target.value)}
                         style={{
@@ -808,7 +809,7 @@ const displayQuerySections = Array.isArray(selectedEnquiry?.querySections)
                         {QUOTATION_CHANNELS.map((channel) => (
                           <option key={channel} value={channel}>{channel}</option>
                         ))}
-                      </select>
+                      </OrbitzSelect>
                     </label>
 
                     <label style={{ fontSize: 11, color: "#526477", fontWeight: 800 }}>
@@ -834,7 +835,7 @@ const displayQuerySections = Array.isArray(selectedEnquiry?.querySections)
 
                     <label style={{ fontSize: 11, color: "#526477", fontWeight: 800 }}>
                       CURRENCY
-                      <select
+                      <OrbitzSelect
                         value={quotationCurrency}
                         onChange={(event) => setQuotationCurrency(event.target.value)}
                         disabled={!quotationAmount}
@@ -854,7 +855,7 @@ const displayQuerySections = Array.isArray(selectedEnquiry?.querySections)
                         <option value="EUR">EUR – Euro</option>
                         <option value="AED">AED – UAE Dirham</option>
                         <option value="THB">THB – Thai Baht</option>
-                      </select>
+                      </OrbitzSelect>
                     </label>
                   </div>
 

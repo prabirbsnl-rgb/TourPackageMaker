@@ -1,3 +1,4 @@
+import OrbitzSelect from "./components/OrbitzSelect.jsx";
 
 
 
@@ -21,7 +22,7 @@ import {
 
 
 
-import { getAllLeads } from "./utils/leadStorage";
+import { getAllLeads, recordAIProposalSent } from "./utils/leadStorage";
 
 import { getActiveServices } from "./utils/serviceCatalogueStorage";
 
@@ -33,6 +34,7 @@ import DMCQuotationGenerator from "./pages/DMCQuotationGenerator";
 
 import OrbitzDashboard from "./pages/OrbitzDashboard";
 import LeadManagement from "./pages/LeadManagement";
+import LeadAnalytics from "./pages/LeadAnalytics";
 import ClientAgencyMaster from "./pages/ClientAgencyMaster";
 
 import SupplierMaster from "./pages/SupplierMaster";
@@ -43,6 +45,7 @@ import HotelMasterSupplier from "./pages/HotelMasterSupplier";
 
 
 
+ 
 
 import ServiceBooking from "./components/services/ServiceBooking";
 
@@ -98,8 +101,7 @@ const [quotationContext, setQuotationContext] =
 
     const [proposalLeadIds, setProposalLeadIds] = useState({});
 
-
-
+    
 const handleUpdateProposalDelivery = async (
     item,
     deliveryStatus,
@@ -111,13 +113,23 @@ const handleUpdateProposalDelivery = async (
     }
 
     try {
-        const updated = await updateProposal(
-            item.id,
-            {
-                deliveryStatus,
-                deliveryChannel
-            }
-        );
+        const isNewSentTransition =
+            String(item.deliveryStatus || "").trim().toLowerCase() !== "sent" &&
+            String(deliveryStatus || "").trim().toLowerCase() === "sent";
+        const sentAt = isNewSentTransition ? new Date().toISOString() : item.sentAt || null;
+        const currentUser = auth.currentUser;
+        const sentByUid = isNewSentTransition ? (currentUser?.uid || "") : (item.sentByUid || "");
+        const sentByUsername = isNewSentTransition ? (userProfile?.username || "") : (item.sentByUsername || "");
+        const sentByName = isNewSentTransition
+            ? (userProfile?.displayName || userProfile?.username || (userProfile?.role === "admin" ? "Admin" : "Staff member"))
+            : (item.sentByName || "");
+
+        const proposalUpdates = {
+            deliveryStatus,
+            deliveryChannel,
+            ...(isNewSentTransition ? { sentAt, sentByUid, sentByUsername, sentByName } : {})
+        };
+        const updated = await updateProposal(item.id, proposalUpdates);
 
         if (!updated) {
             alert("Proposal Library record was not found.");
@@ -127,14 +139,33 @@ const handleUpdateProposalDelivery = async (
         setProposalLibrary((current) =>
             current.map((proposal) =>
                 proposal.id === item.id
-                    ? {
-                        ...proposal,
-                        deliveryStatus,
-                        deliveryChannel
-                    }
+                    ? { ...proposal, ...proposalUpdates }
                     : proposal
             )
         );
+
+        if (isNewSentTransition) {
+            const leadDocId = item.leadDocId || item.leadId;
+            if (!leadDocId) {
+                alert("Proposal status was saved, but this proposal has no associated Lead ID. The Lead lifecycle could not be updated.");
+                return;
+            }
+            try {
+                await recordAIProposalSent(leadDocId, {
+                    proposalId: item.id,
+                    proposalTitle: item.proposalTitle || item.title || "AI Proposal",
+                    deliveryChannel,
+                    occurredAt: sentAt,
+                    actorUid: sentByUid,
+                    actorUsername: sentByUsername,
+                    actorName: sentByName,
+                    details: "Delivery Status changed to Sent in Proposal Library. This records the status transition and does not confirm actual WhatsApp delivery."
+                });
+            } catch (lifecycleError) {
+                console.error("Proposal status saved, but Lead lifecycle update failed:", lifecycleError);
+                alert("Proposal Delivery Status was saved as Sent, but the Lead status/history update failed. Please retry by changing it to Not Sent and then Sent again, or contact the administrator.");
+            }
+        }
     } catch (error) {
         console.error(
             "Failed to update proposal delivery status:",
@@ -151,6 +182,39 @@ const handleUpdateProposalDelivery = async (
 
      const [page, setPage] = useState("workspace");
 
+    // Keep fixed Lead workspaces aligned with the actual responsive module header height.
+    // This is presentation-only and does not affect module navigation or data workflows.
+    useEffect(() => {
+        const root = document.documentElement;
+        const updateHeaderHeight = () => {
+            const header = document.querySelector(".orbitz-module-topbar");
+            if (!header) {
+                root.style.removeProperty("--orbitz-module-topbar-height");
+                return;
+            }
+            const height = Math.ceil(header.getBoundingClientRect().height);
+            root.style.setProperty(
+                "--orbitz-module-topbar-height",
+                `${height || 72}px`
+            );
+        };
+
+        updateHeaderHeight();
+        const header = document.querySelector(".orbitz-module-topbar");
+        const observer = header && typeof ResizeObserver !== "undefined"
+            ? new ResizeObserver(updateHeaderHeight)
+            : null;
+        if (observer && header) observer.observe(header);
+        window.addEventListener("resize", updateHeaderHeight);
+
+        return () => {
+            observer?.disconnect();
+            window.removeEventListener("resize", updateHeaderHeight);
+            root.style.removeProperty("--orbitz-module-topbar-height");
+        };
+    }, [user, userProfile?.status, page]);
+
+
      const [servicesView, setServicesView] = useState("home");
 
      const [activeServices, setActiveServices] = useState([]);
@@ -160,6 +224,7 @@ const handleUpdateProposalDelivery = async (
      const [selectedService, setSelectedService] = useState(null);
 
      const [newlySavedServiceRecordId, setNewlySavedServiceRecordId] = useState(null);
+     const [clientServiceRecordReturn, setClientServiceRecordReturn] = useState(null);
 
 
 
@@ -281,6 +346,41 @@ setProposalLeadIds(
 );
 
 
+// Verified legacy AI Proposal records: for these two records only, the
+// user confirmed that updatedAt is the exact Proposal Library Sent transition.
+// Their historical sending actors were not stored, so leave actor fields blank.
+const verifiedLegacyAISends = [
+    { leadDocId: "dtKJzn5iMFQRzzwVPiGP", proposalTitle: "Shimla, Kullu & Manali Spring Escape" },
+    { leadDocId: "TAT6ZQn2jVLgdlv3Lpfs", proposalTitle: "Darjeeling & Kalimpong Family Escape | 4 Nights / 5 Days" }
+];
+for (const legacy of verifiedLegacyAISends) {
+    const proposal = proposals.find(item =>
+        (item.leadDocId || item.leadId) === legacy.leadDocId &&
+        String(item.proposalTitle || "").trim() === legacy.proposalTitle &&
+        String(item.deliveryStatus || "").trim().toLowerCase() === "sent" &&
+        item.updatedAt
+    );
+    if (proposal) {
+        try {
+            await recordAIProposalSent(legacy.leadDocId, {
+                proposalId: proposal.id,
+                proposalTitle: proposal.proposalTitle,
+                deliveryChannel: proposal.deliveryChannel || "",
+                occurredAt: proposal.updatedAt,
+                actorUid: "",
+                actorUsername: "",
+                actorName: "Original user unavailable",
+                eventId: `legacy_ai_proposal_sent_${proposal.id}`,
+                isHistoricalBackfill: true,
+                timestampSource: "verified_proposal_updatedAt",
+                details: "Historical Proposal Library Delivery Status was verified as Sent. The timestamp is the verified updatedAt value for the status transition; the original actor was not stored. This does not confirm actual WhatsApp delivery."
+            });
+        } catch (legacyError) {
+            console.warn("AI Proposal historical lifecycle recovery skipped:", legacyError);
+        }
+    }
+}
+
 setProposalLibrary(proposals);
 
 
@@ -369,7 +469,7 @@ if (
 ) {
 
 
-
+ 
 
 
   return (
@@ -456,6 +556,15 @@ if (
         }}
     >
      {user && userProfile?.status === "active" && page !== "workspace" && (
+  <>
+  <style>{`
+    .orbitz-module-topbar{position:sticky;top:0;z-index:1500;min-height:72px;padding:10px clamp(14px,2vw,28px);box-sizing:border-box;display:flex;align-items:center;gap:16px;background:linear-gradient(110deg,#0b1c2d 0%,#102b42 52%,#153b50 100%);border-bottom:1px solid rgba(145,205,218,.24);box-shadow:0 5px 18px rgba(4,20,34,.2)}
+    .orbitz-module-brand{display:flex;align-items:center;flex:0 0 auto}.orbitz-module-brand img{display:block;max-width:146px;max-height:44px;object-fit:contain}
+    .orbitz-back-dashboard{min-height:38px;padding:0 15px;border:1px solid rgba(115,194,215,.35);border-radius:9px;background:linear-gradient(135deg,#174b67,#123a53);color:#e8f7fb;font-size:12px;font-weight:750;cursor:pointer;transition:all .18s ease}.orbitz-back-dashboard:hover{background:#1b6078;border-color:#62c7c5;transform:translateY(-1px)}
+    .orbitz-switch-module{display:flex;align-items:center;gap:10px;color:#b8cbd7;font-size:11px;font-weight:750;white-space:nowrap}.orbitz-switch-module-label{display:flex;flex-direction:column;gap:3px}.orbitz-switch-module-label strong{display:flex;align-items:center;gap:6px;color:#d7e7ef;font-size:11px}.orbitz-switch-module-label small{font-size:9px;font-weight:550;color:#8fa8b8}.orbitz-switch-module .orbitz-select{min-width:190px;min-height:38px;border:1px solid rgba(127,190,209,.55);border-radius:9px;background:#172f45;color:#f3fbff;font-size:12px;font-weight:700;cursor:pointer;transition:border-color .18s ease,box-shadow .18s ease}.orbitz-switch-module .orbitz-select__trigger{min-height:38px;padding:0 11px 0 12px;border:0;border-radius:8px;background:transparent;color:#f3fbff;font-size:12px;font-weight:700}.orbitz-switch-module .orbitz-select:hover,.orbitz-switch-module .orbitz-select:focus-within{border-color:#50c5bd;box-shadow:0 0 0 3px rgba(46,190,177,.13);outline:none}.orbitz-switch-module .orbitz-select__menu{min-width:100%;width:max-content;max-width:min(320px,88vw)}.orbitz-switch-module .orbitz-select__option{background:#f8fbfd;color:#17364a;font-weight:600}
+    .orbitz-module-user{color:#c9d8e2;font-size:11px;font-weight:750}.orbitz-module-admin{min-height:36px;padding:0 13px;border:1px solid rgba(146,183,205,.3);border-radius:9px;background:rgba(255,255,255,.035);color:#e5f0f5;font-size:11px;font-weight:750;cursor:pointer;transition:all .18s ease}.orbitz-module-admin:hover{background:rgba(83,183,191,.16);border-color:#4bb9b7}.orbitz-module-logout{min-height:36px;padding:0 15px;border:1px solid #d84b5a;border-radius:9px;background:linear-gradient(135deg,#c83e50,#a92c42);color:#fff;font-size:11px;font-weight:800;cursor:pointer;transition:all .18s ease}.orbitz-module-logout:hover{background:#a92c42;transform:translateY(-1px)}
+    @media(max-width:760px){.orbitz-module-topbar{flex-wrap:wrap;gap:9px;padding:10px 12px}.orbitz-module-brand img{max-width:118px}.orbitz-switch-module{order:5;width:100%;justify-content:space-between}.orbitz-switch-module .orbitz-select{flex:1;min-width:0}.orbitz-module-topbar-spacer{display:none}}
+  `}</style>
   <header className="orbitz-module-topbar">
     <div className="orbitz-module-brand">
       <img src="/logoq.png" alt="Orbitz Holidays" />
@@ -467,20 +576,21 @@ if (
     >
       <span aria-hidden="true">←</span> Back to Dashboard
     </button>
-    <label className="orbitz-switch-module">
-      <span>Switch Module</span>
-      <select
+    <div className="orbitz-switch-module">
+      <span className="orbitz-switch-module-label"><strong><span aria-hidden="true">▦</span> Switch Module</strong><small>Choose a workspace</small></span>
+      <OrbitzSelect
         aria-label="Switch Module"
-        defaultValue=""
+        value={page}
         onChange={(event) => {
           const nextPage = event.target.value;
           if (nextPage) setPage(nextPage);
         }}
       >
         <option value="" disabled>Choose a module…</option>
-
+        
         <option value="dmc">Quotation Workspace</option>
         <option value="leads">Lead Management</option>
+        <option value="lead-analytics">Lead Analytics</option>
         <option value="clients">Client Master</option>
         <option value="services">Services Module</option>
         <option value="proposal-library">Proposal Library</option>
@@ -489,8 +599,8 @@ if (
         {userProfile?.role === "admin" && (
           <option value="admin">User Management</option>
         )}
-      </select>
-    </label>
+      </OrbitzSelect>
+    </div>
     <div className="orbitz-module-topbar-spacer" />
     <span className="orbitz-module-user">
       {userProfile?.displayName || userProfile?.username || (userProfile?.role === "admin" ? "Admin" : "Staff")}
@@ -504,6 +614,7 @@ if (
       Logout
     </button>
   </header>
+  </>
 )}
 
 
@@ -518,6 +629,7 @@ if (
     onOpenQuotation={() => user ? setPage("dmc") : setShowLogin(true)}
     onOpenTourPackageMaker={() => user ? setPage("tour") : setShowLogin(true)}
     onOpenLeadManagement={() => user ? setPage("leads") : setShowLogin(true)}
+    onOpenLeadAnalytics={() => user ? setPage("lead-analytics") : setShowLogin(true)}
     onOpenClientAgencyMaster={() => user ? setPage("clients") : setShowLogin(true)}
     onOpenServicesModule={() => user ? setPage("services") : setShowLogin(true)}
     onOpenProposalLibrary={() => user ? setPage("proposal-library") : setShowLogin(true)}
@@ -532,7 +644,7 @@ if (
   )}
   </>
 
-
+  
 ) : page === "leads" ? (
     <LeadManagement
         userProfile={userProfile}
@@ -573,6 +685,13 @@ if (
 
 
 
+    ) : page === "lead-analytics" ? (
+    <LeadAnalytics
+      userProfile={userProfile}
+      onBackToWorkspace={() => setPage("workspace")}
+      onOpenLeadManagement={() => setPage("leads")}
+    />
+
     ) : page === "supplier-master" ? (
   <SupplierMaster
     currentUser={user}
@@ -589,7 +708,7 @@ if (
     userProfile?.role === "admin"
   }
 />
-
+  
 
 
 ) : page === "clients" ? (
@@ -605,6 +724,14 @@ if (
         setClientToEdit(client);
     }}
     clientToEdit={clientToEdit}
+    onOpenServiceRecord={({ record, client }) => {
+        setClientServiceRecordReturn({ client, recordId: record.id });
+        setNewlySavedServiceRecordId(record.id);
+        setServicesView("transactions");
+        setPage("services");
+    }}
+    returnToClientDetails={clientServiceRecordReturn}
+    onConsumeClientDetailsReturn={() => setClientServiceRecordReturn(null)}
 />
 
 
@@ -619,7 +746,7 @@ if (
     >
 
 
-
+      
         <div style={{ display: "none" }}>
             <LeadManagement
                 userProfile={userProfile}
@@ -682,7 +809,7 @@ if (
         </div>
 
 
-
+        
 
     </div>
     </div>
@@ -722,7 +849,7 @@ onChange={(e) => setProposalSearch(e.target.value)}
             flex: "0 0 auto",
         }}
     >
-
+        
 <button
     type="button"
     onClick={() => setProposalLibraryFilter("all")}
@@ -968,7 +1095,7 @@ if (
                 {proposalLeadNames[item.leadId] || "—"}
             </div>
 
-
+           
 {/* Type / Lead ID */}
 <div
     style={{
@@ -1001,7 +1128,7 @@ if (
 
 
 
-
+           
 
 
 {/* Delivery Status */}
@@ -1022,7 +1149,7 @@ if (
         <button
             type="button"
             title="Click to change delivery status"
-
+            
 onClick={() => {
     const nextStatus =
         (item.deliveryStatus || "Not Sent") === "Sent"
@@ -1087,7 +1214,7 @@ onClick={() => {
             {item.deliveryStatus || "Not Sent"}
         </button>
 
-
+        
     </div>
 
     {/* Delivery channel capsule */}
@@ -1230,7 +1357,7 @@ onClick={() => {
                 {item.createdByUsername || "—"}
             </div>
 
-
+           
 {/* Actions */}
 <div
     style={{
@@ -1361,7 +1488,7 @@ fontSize: "11px",
 </div>
 
         </div>
-
+   
     ))}
 
     {/* Reuse Proposal Dialog */}
@@ -1404,7 +1531,7 @@ fontSize: "11px",
                         No Leads were found. Please check Lead Management.
                     </p>
                 ) : (
-                    <select
+                    <OrbitzSelect
                         value={reuseLead?.id || ""}
                         onChange={(event) => {
                             const selected = reuseLeads.find(
@@ -1427,7 +1554,7 @@ fontSize: "11px",
                                 {lead.leadId ? ` (${lead.leadId})` : ""}
                             </option>
                         ))}
-                    </select>
+                    </OrbitzSelect>
                 )}
 
                 <div
@@ -1555,7 +1682,7 @@ fontSize: "11px",
 
 </div>
 
-
+       
 
 {servicesView === "home" ? (
     <div
@@ -1569,7 +1696,7 @@ fontSize: "11px",
             width: "100%",
         }}
     >
-
+       
 {/* SERVICES HOME */}
 <button
     type="button"
@@ -1690,7 +1817,7 @@ fontSize: "11px",
             }}>→</span>
         </div>
 
-
+       
 <div
     style={{
         marginTop: "15px",
@@ -1752,7 +1879,7 @@ fontSize: "11px",
 </button>
 
 
-
+       
 {/* SERVICE TRANSACTIONS */}
 <button
     type="button"
@@ -1906,7 +2033,7 @@ fontSize: "11px",
 </button>
 
 
-
+        
 {/* MANAGE SERVICES — ADMIN ONLY */}
 {userProfile?.role === "admin" && (
     <button
@@ -2031,7 +2158,7 @@ fontSize: "11px",
         marginBottom: "16px",
     }}
 >
-
+       
 
 
         {servicesView === "new" && selectedService && (
@@ -2163,7 +2290,7 @@ onViewSavedBooking={() => setServicesView("transactions")}
                         marginTop: "18px",
                     }}
                 >
-
+                   
 {activeServices.map(service => {
     const serviceName = (service.serviceName || "").toLowerCase();
 
@@ -2301,6 +2428,13 @@ onViewSavedBooking={() => setServicesView("transactions")}
 ) : servicesView === "transactions" ? (
    <ServiceTransactions
    initialSelectedRecordId={newlySavedServiceRecordId}
+   returnToClientDetails={Boolean(clientServiceRecordReturn)}
+   onReturnToClientDetails={() => {
+       setNewlySavedServiceRecordId(null);
+       setServicesView("home");
+       setPage("clients");
+       // ClientAgencyMaster restores the originating client details drawer.
+   }}
     onBack={() => {
         if (selectedService) {
             setServicesView("new");
@@ -2327,7 +2461,7 @@ onViewSavedBooking={() => setServicesView("transactions")}
 
 
 ) : page === "tour" ? (
-
+  
   <TourPackageMaker />
 ) : page === "admin" &&
   userProfile?.role === "admin" ? (

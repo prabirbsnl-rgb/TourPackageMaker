@@ -1,3 +1,4 @@
+import OrbitzSelect from "../OrbitzSelect.jsx";
 
 
 
@@ -892,7 +893,7 @@ margin: "0",
                     <span style={{ fontSize: "11px", fontWeight: 700 }}>
                         Field Type
                     </span>
-                    <select
+                    <OrbitzSelect
                         value={newField.type}
                         onChange={event => setNewField(previous => ({
                             ...previous,
@@ -908,7 +909,7 @@ margin: "0",
                         <option value="email">Email</option>
                         <option value="mobile">Mobile Number</option>
                         <option value="checkbox">Checkbox</option>
-                    </select>
+                    </OrbitzSelect>
                 </label>
 
                 <label style={{ display: "flex", alignItems: "center", gap: "7px", padding: "10px 0", fontSize: "11px", fontWeight: 700 }}>
@@ -1028,7 +1029,7 @@ margin: "0",
                 }}
             />
 
-            <select
+            <OrbitzSelect
                 value={editedField.type}
                 onChange={event => setEditedField(previous => ({
                     ...previous,
@@ -1046,7 +1047,7 @@ margin: "0",
                         {type}
                     </option>
                 ))}
-            </select>
+            </OrbitzSelect>
 
             <label style={{
                 display: "flex",

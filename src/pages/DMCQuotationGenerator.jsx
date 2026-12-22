@@ -274,6 +274,8 @@ export default function DMCQuotationGenerator({
         useState(false);
     const [openItineraryLibraryRequest, setOpenItineraryLibraryRequest] =
         useState(0);
+    const [closeItineraryLibraryRequest, setCloseItineraryLibraryRequest] =
+        useState(0);
 
 
 
@@ -292,6 +294,35 @@ export default function DMCQuotationGenerator({
 
     const [showTaxInvoiceLibrary, setShowTaxInvoiceLibrary] =
     useState(false);
+
+    // Quotation Workspace panels are mutually exclusive.
+    // Opening one section always closes any other workspace overlay first.
+    const closeQuotationWorkspacePanels = (closeItineraryLibrary = true) => {
+        setShowDraftLibrary(false);
+        setShowTaxInvoiceLibrary(false);
+        setReviewPdfOpen(false);
+        setShowSaveDestinationModal(false);
+        setRevisionHistoryDraft(null);
+
+        if (closeItineraryLibrary) {
+            setCloseItineraryLibraryRequest(value => value + 1);
+        }
+    };
+
+    const openDraftLibrary = () => {
+        closeQuotationWorkspacePanels();
+        setShowDraftLibrary(true);
+    };
+
+    const openTaxInvoiceLibrary = () => {
+        closeQuotationWorkspacePanels();
+        setShowTaxInvoiceLibrary(true);
+    };
+
+    const openSaveQuotationPanel = () => {
+        closeQuotationWorkspacePanels();
+        setShowSaveDestinationModal(true);
+    };
 
     const [taxInvoiceDraft, setTaxInvoiceDraft] =
     useState(null);
@@ -807,7 +838,8 @@ const updateItineraryData = (value) => {
 
     const handleStatusChange = async (
     quotationNo,
-    status
+    status,
+    actor = null
 ) => {
 
     console.log(
@@ -819,7 +851,8 @@ const updateItineraryData = (value) => {
 
     await updateDraftStatus(
         quotationNo,
-        status
+        status,
+        actor
     );
 
 
@@ -1167,6 +1200,7 @@ const autoTaxInvoiceCustomerAmount =
 
 const handleReviewPdf = async (draft) => {
 
+    closeQuotationWorkspacePanels();
 
     console.log(
     "===== REVIEW DRAFT BILLING =====",
@@ -1255,6 +1289,8 @@ const handleReviewPdf = async (draft) => {
 };
 
 const handlePdfPreview = async () => {
+
+    closeQuotationWorkspacePanels();
 
     setPdfZoom(1);
 
@@ -1808,10 +1844,26 @@ if (!quotationLink.leadId) {
                     "Quotation Prepared",
 
                 createdBy:
-                    userProfile?.uid || "",
+                    userProfile?.uid || currentUser?.uid || "",
+
+                createdByUsername:
+                    userProfile?.username ||
+                    userProfile?.userName ||
+                    userProfile?.staffUsername ||
+                    userProfile?.loginUsername ||
+                    "",
 
                 createdByName:
-                    userProfile?.name || ""
+                    userProfile?.username ||
+                    userProfile?.userName ||
+                    userProfile?.staffUsername ||
+                    userProfile?.loginUsername ||
+                    userProfile?.displayName ||
+                    userProfile?.name ||
+                    userProfile?.email ||
+                    currentUser?.displayName ||
+                    currentUser?.email ||
+                    (String(userProfile?.role || "").toLowerCase() === "admin" ? "Admin" : "Original user unavailable")
 
             });
 
@@ -2072,6 +2124,28 @@ const savedTotalAmountPayable =
 
     quotationNo:
         commonData.quotationNo,
+
+    createdByUid:
+        userProfile?.uid || currentUser?.uid || "",
+
+    createdByUsername:
+        userProfile?.username ||
+        userProfile?.userName ||
+        userProfile?.staffUsername ||
+        userProfile?.loginUsername ||
+        "",
+
+    createdByName:
+        userProfile?.username ||
+        userProfile?.userName ||
+        userProfile?.staffUsername ||
+        userProfile?.loginUsername ||
+        userProfile?.displayName ||
+        userProfile?.name ||
+        userProfile?.email ||
+        currentUser?.displayName ||
+        currentUser?.email ||
+        (String(userProfile?.role || "").toLowerCase() === "admin" ? "Admin" : "Original user unavailable"),
 
     displayQuotationNo:
         `ORB-${commonData.quotationNo.replace(
@@ -2445,11 +2519,8 @@ async function refreshDrafts() {
 
 }
 
-const handleOpenDraftLibrary =
-    () => {
-
-    setShowDraftLibrary(true);
-
+const handleOpenDraftLibrary = () => {
+    openDraftLibrary();
 };
 
 const handleRevisionHistory = (draft) => {
@@ -3722,6 +3793,8 @@ return (
         .orbitz-quotation-sidebar.is-collapsed .orbitz-quotation-action{justify-content:center;padding:10px 5px}
         .orbitz-quotation-sidebar.is-collapsed .oq-label,.orbitz-quotation-sidebar.is-collapsed .orbitz-quotation-nav-label,.orbitz-quotation-sidebar.is-collapsed .oq-brand-copy{display:none}
         .orbitz-quotation-sidebar.is-collapsed .orbitz-quotation-brand{padding:14px 4px;text-align:center}
+        .orbitz-quotation-sidebar.is-collapsed .orbitz-quotation-brand{width:100%;min-width:0;box-sizing:border-box;overflow:hidden;padding:12px 1px;text-align:center;}
+        .orbitz-quotation-sidebar.is-collapsed .orbitz-quotation-brand>div{display:block;width:100%;white-space:nowrap;font-family:Arial,Helvetica,sans-serif;font-size:11px!important;font-weight:900!important;letter-spacing:-.55px!important;line-height:1.2;transform:none!important;text-align:center;color:#ffffff;text-shadow:0 0 .35px rgba(255,255,255,.9);-webkit-font-smoothing:antialiased;}
         .orbitz-quotation-main{flex:1;min-width:0;max-width:100%;height:100vh;padding:20px 22px 28px;box-sizing:border-box;overflow:auto;background:radial-gradient(ellipse at top right,rgba(16,185,129,.10),transparent 38%),linear-gradient(145deg,#e5f2ec 0%,#f0f7f3 54%,#e6f1eb 100%)}
         .oq-quote-section-grid>hr{grid-column:1/-1}@media(max-width:760px){}
         .orbitz-quotation-content-surface{width:100%;min-height:calc(100% - 2px);box-sizing:border-box;background:rgba(255,255,255,.82);border:1px solid rgba(16,105,79,.13);border-radius:20px;padding:18px;box-shadow:0 12px 34px rgba(16,61,49,.09),0 2px 7px rgba(16,61,49,.045);backdrop-filter:blur(8px)}
@@ -4001,6 +4074,7 @@ return (
           event.preventDefault();
           event.stopPropagation();
           if (isDraftModified && !window.confirm("You have unsaved changes. Start a new quotation anyway?")) return;
+          closeQuotationWorkspacePanels();
           resetQuotation();
         }}>
           <span className="oq-icon">＋</span><span className="oq-label">New Quotation</span>
@@ -4008,16 +4082,20 @@ return (
         <button type="button" className="orbitz-quotation-action" title="PDF Preview" onClick={handlePdfPreview}>
           <span className="oq-icon">◉</span><span className="oq-label">PDF Preview</span>
         </button>
-        <button type="button" className="orbitz-quotation-action" title="Save Quotation" onClick={() => setShowSaveDestinationModal(true)}>
+        <button type="button" className="orbitz-quotation-action" title="Save Quotation" onClick={openSaveQuotationPanel}>
           <span className="oq-icon">▣</span><span className="oq-label">Save Quotation</span>
         </button>
         <button type="button" className="orbitz-quotation-action" title="Draft Library" onClick={handleOpenDraftLibrary}>
           <span className="oq-icon">▤</span><span className="oq-label">Draft Library</span>
         </button>
-        <button type="button" className="orbitz-quotation-action" title="Tax Invoice Library" onClick={() => setShowTaxInvoiceLibrary(true)}>
+        <button type="button" className="orbitz-quotation-action" title="Tax Invoice Library" onClick={openTaxInvoiceLibrary}>
           <span className="oq-icon">▧</span><span className="oq-label">Tax Invoice Library</span>
         </button>
-        <button type="button" className="orbitz-quotation-action" title="Itinerary Template Library" onClick={() => { setCommonData(prev => ({...prev, quoteMode:"itinerary"})); setOpenItineraryLibraryRequest(v => v + 1); }}>
+        <button type="button" className="orbitz-quotation-action" title="Itinerary Template Library" onClick={() => {
+            closeQuotationWorkspacePanels(false);
+            setCommonData(prev => ({...prev, quoteMode:"itinerary"}));
+            setOpenItineraryLibraryRequest(v => v + 1);
+          }}>
           <span className="oq-icon">▦</span><span className="oq-label">Itinerary Template Library</span>
         </button>
       </aside>
@@ -4321,9 +4399,7 @@ if (currentDraft) {
 
 <button
     type="button"
-    onClick={() =>
-        setShowSaveDestinationModal(true)
-    }
+    onClick={openSaveQuotationPanel}
     style={{
         background: "#7c3aed",
         color: "#fff",
@@ -4356,9 +4432,7 @@ if (currentDraft) {
 
 <button
     type="button"
-    onClick={() =>
-        setShowTaxInvoiceLibrary(true)
-    }
+    onClick={openTaxInvoiceLibrary}
     style={{
         background: "#17334F",
         color: "#fff",
@@ -4705,6 +4779,7 @@ loadingLeads={
 }
 
 openItineraryLibraryRequest={openItineraryLibraryRequest}
+closeItineraryLibraryRequest={closeItineraryLibraryRequest}
 
 />
 

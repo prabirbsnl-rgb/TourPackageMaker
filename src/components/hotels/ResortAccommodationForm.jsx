@@ -1,3 +1,4 @@
+import OrbitzSelect from "../OrbitzSelect.jsx";
 
 
 
@@ -456,7 +457,7 @@ style={{
 
                       <div style={fieldStyle}>
                         <label style={labelStyle}>Extra Bed Availability</label>
-                        <select
+                        <OrbitzSelect
                           value={room.extraBedAvailable || ""}
                           onChange={(e) =>
                             update(room.id, "extraBedAvailable", e.target.value)
@@ -467,12 +468,12 @@ style={{
                           <option value="Available">Available</option>
                           <option value="Not Available">Not Available</option>
                           <option value="On Request">On Request</option>
-                        </select>
+                        </OrbitzSelect>
                       </div>
 
                       <div style={fieldStyle}>
                         <label style={labelStyle}>Pool Access</label>
-                        <select
+                        <OrbitzSelect
                           value={room.poolAccess || ""}
                           onChange={(e) =>
                             update(room.id, "poolAccess", e.target.value)
@@ -485,7 +486,7 @@ style={{
                               {option}
                             </option>
                           ))}
-                        </select>
+                        </OrbitzSelect>
                       </div>
 
                       <div style={fieldStyle}>

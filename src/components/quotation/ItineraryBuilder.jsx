@@ -1,3 +1,4 @@
+import OrbitzSelect from "../OrbitzSelect.jsx";
 
 
 
@@ -1063,7 +1064,7 @@ const sightseeingOptions =
 
     {/* SELECT CITY */}
 
-    <select
+    <OrbitzSelect
       value={day.city || ""}
       onChange={(e) => {
 
@@ -1115,7 +1116,7 @@ const sightseeingOptions =
 
       ))}
 
-    </select>
+    </OrbitzSelect>
 
 
     {/* CUSTOM CITY */}
@@ -1180,7 +1181,7 @@ const sightseeingOptions =
         HOTEL TYPE
     ------------------------------------------------------- */}
 
-    <select
+    <OrbitzSelect
       value={day.hotelSource || "database"}
       onChange={(e) => {
 
@@ -1217,7 +1218,7 @@ const sightseeingOptions =
         Custom Hotel
       </option>
 
-    </select>
+    </OrbitzSelect>
 
 
     {/* -------------------------------------------------------
@@ -1226,7 +1227,7 @@ const sightseeingOptions =
 
     {day.hotelSource !== "custom" ? (
 
-      <select
+      <OrbitzSelect
         value={day.hotel || ""}
         onChange={(e) => {
 
@@ -1283,7 +1284,7 @@ const sightseeingOptions =
           )
         )}
 
-      </select>
+      </OrbitzSelect>
 
     ) : (
 
