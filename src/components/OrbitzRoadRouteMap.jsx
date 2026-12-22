@@ -82,31 +82,68 @@ export default function OrbitzRoadRouteMap({ origin, destination, height = 300 }
           throw new Error("No road route is available between these locations.");
         }
 
-        // Add a route only after receiving actual road geometry from OSRM.
-        map.addSource("orbitz-road-route", {
-          type: "geojson",
-          data: { type: "Feature", properties: {}, geometry }
-        });
-        map.addLayer({
-          id: "orbitz-road-route-casing",
-          type: "line",
-          source: "orbitz-road-route",
-          layout: { "line-join": "round", "line-cap": "round" },
-          paint: { "line-color": "#ffffff", "line-width": 9, "line-opacity": 0.95 }
-        });
-        map.addLayer({
-          id: "orbitz-road-route-line",
-          type: "line",
-          source: "orbitz-road-route",
-          layout: { "line-join": "round", "line-cap": "round" },
-          paint: { "line-color": "#078b83", "line-width": 5, "line-opacity": 1 }
-        });
+        // Add the returned OSRM road geometry as a GeoJSON line. Keep this
+        // operation guarded so a style/source error is surfaced instead of
+        // silently leaving the map with markers only.
+        if (!Array.isArray(geometry.coordinates) || geometry.coordinates.length < 2) {
+          throw new Error("The routing service returned incomplete road geometry.");
+        }
+        if (!map.isStyleLoaded()) {
+          await new Promise((resolve, reject) => {
+            const onStyleLoad = () => { cleanup(); resolve(); };
+            const onMapError = event => {
+              if (event?.error) { cleanup(); reject(event.error); }
+            };
+            const cleanup = () => {
+              map.off("style.load", onStyleLoad);
+              map.off("error", onMapError);
+            };
+            map.once("style.load", onStyleLoad);
+            map.on("error", onMapError);
+          });
+        }
+        if (cancelled) return;
+
+        const routeFeature = {
+          type: "Feature",
+          properties: { source: "OSRM" },
+          geometry
+        };
+        const existingSource = map.getSource("orbitz-road-route");
+        if (existingSource) {
+          existingSource.setData(routeFeature);
+        } else {
+          map.addSource("orbitz-road-route", { type: "geojson", data: routeFeature });
+        }
+        if (!map.getLayer("orbitz-road-route-casing")) {
+          map.addLayer({
+            id: "orbitz-road-route-casing",
+            type: "line",
+            source: "orbitz-road-route",
+            layout: { "line-join": "round", "line-cap": "round", visibility: "visible" },
+            paint: { "line-color": "#ffffff", "line-width": 10, "line-opacity": 1 }
+          });
+        }
+        if (!map.getLayer("orbitz-road-route-line")) {
+          map.addLayer({
+            id: "orbitz-road-route-line",
+            type: "line",
+            source: "orbitz-road-route",
+            layout: { "line-join": "round", "line-cap": "round", visibility: "visible" },
+            paint: { "line-color": "#078b83", "line-width": 6, "line-opacity": 1 }
+          });
+        }
+        map.setLayoutProperty("orbitz-road-route-casing", "visibility", "visible");
+        map.setLayoutProperty("orbitz-road-route-line", "visibility", "visible");
 
         const roadBounds = geometry.coordinates.reduce(
           (bounds, coordinate) => bounds.extend(coordinate),
           new LngLatBounds(geometry.coordinates[0], geometry.coordinates[0])
         );
+        roadBounds.extend([fromLon, fromLat]);
+        roadBounds.extend([toLon, toLat]);
         map.fitBounds(roadBounds, { padding: 48, maxZoom: 11, duration: 450 });
+        map.triggerRepaint();
         setRouteStatus("ready");
       } catch (error) {
         if (!cancelled) {
