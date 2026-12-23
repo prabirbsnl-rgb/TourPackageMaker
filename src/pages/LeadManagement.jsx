@@ -4993,6 +4993,12 @@ const handleConfirmExistingClientLink = async (client, mobileChoice = "unchanged
 
 const handleDeleteLead = async (lead) => {
 
+    // Deletion is an Admin-only action. Keep this guard even though the
+    // Delete control is hidden from Staff in the Lead Actions UI.
+    if (String(userProfile?.role || "").trim().toLowerCase() !== "admin") {
+        return;
+    }
+
     if (!lead?.id) {
         return;
     }
@@ -6217,21 +6223,25 @@ const getFollowUpDisplayLabel = (lead) => {
     >
         ✏️
     </button>
-    <button
-        type="button"
-        onClick={() => handleDeleteLead(lead)}
-        aria-label={`Delete ${lead.leadId || "Lead"}`}
-        title="Delete Lead"
-        style={{
-            width: "27px", height: "27px", display: "inline-flex",
-            alignItems: "center", justifyContent: "center",
-            border: "1px solid rgba(255,183,183,.5)", background: "rgba(255,183,183,.12)",
-            color: "#ffb7b7", borderRadius: "8px", cursor: "pointer",
-            fontSize: "15px", padding: 0
-        }}
-    >
-        🗑️
-    </button>
+    {String(userProfile?.role || "").trim().toLowerCase() === "admin" && (
+        <button
+            type="button"
+            onClick={() => handleDeleteLead(lead)}
+            aria-label={`Delete ${lead.leadId || "Lead"}`}
+            title="Delete Lead"
+            style={{
+                width: "27px", height: "27px", display: "inline-flex",
+                alignItems: "center", justifyContent: "center",
+                border: "1px solid #FCA5A5", background: "#DC2626",
+                color: "#FFFFFF", borderRadius: "8px", cursor: "pointer",
+                padding: 0, boxShadow: "0 0 0 1px rgba(220,38,38,.25)"
+            }}
+        >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M4 7h16M10 11v6m4-6v6M5 7l1 13h12l1-13M9 7V4h6v3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+        </button>
+    )}
 </div>
 
                                 </div>
