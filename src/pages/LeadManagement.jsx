@@ -74,9 +74,13 @@ const LeadDetailIcon = ({ name }) => {
         wallet: <><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M16 14h2"/></>,
         plane: <><path d="m2 16 20-8-8-5-3 7-5 2-4-1z"/><path d="m11 10 2 11"/></>,
         tag: <><path d="M20 13 13 20 3 10V4h6z"/><circle cx="7.5" cy="7.5" r="1"/></>,
-        file: <><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></>
+        file: <><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></>,
+        radio: <><path d="M5 12a7 7 0 0 1 14 0"/><path d="M2 8a11 11 0 0 1 20 0"/><circle cx="12" cy="16" r="2"/><path d="M12 18v3"/></>,
+        layers: <><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></>,
+        megaphone: <><path d="m3 11 17-6v14L3 13z"/><path d="m7 14 2 6h4l-2-5M20 10l2-2M20 14l2 2"/></>,
+        wallet: <><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M16 14h2"/></>
     };
-    return <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#75d9d5" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ display: "inline-block", verticalAlign: "-2px", marginRight: 5, flex: "0 0 auto" }}>{paths[name] || paths.file}</svg>;
+    return <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#FF2D9D" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ display: "inline-block", verticalAlign: "-2px", marginRight: 5, flex: "0 0 auto" }}>{paths[name] || paths.file}</svg>;
 };
 
 const LEAD_SOURCES = [
@@ -7019,7 +7023,7 @@ marginLeft: "10px",
                             <div className="orbitz-summary-source-cell">
 
                                 <div className="orbitz-summary-label orbitz-summary-source-label" style={{ ...labelStyle, color: "#a9e7e0", WebkitTextFillColor: "#a9e7e0", display: "flex", alignItems: "center", justifyContent: "flex-start", gap: "5px", textAlign: "left"}}>
-                                    <span className="orbitz-summary-label-icon" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", filter: "grayscale(1) sepia(1) saturate(9) hue-rotate(285deg) brightness(1.12)" }}>🗃️</span> Source
+                                    <LeadDetailIcon name="source" /> Source
                                 </div>
 
                                 <div className="orbitz-optional-value"
@@ -7038,7 +7042,7 @@ marginLeft: "10px",
                             <div className="orbitz-summary-metric">
 
                                 <div className="orbitz-summary-label orbitz-summary-status-label" style={{ ...labelStyle, color: "#a9e7e0", WebkitTextFillColor: "#a9e7e0", display: "flex", alignItems: "center", justifyContent: "flex-start", gap: "5px", textAlign: "left"}}>
-                                   <span className="orbitz-summary-label-icon" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", filter: "grayscale(1) sepia(1) saturate(9) hue-rotate(285deg) brightness(1.12)" }}>🏷️</span> Status
+                                   <LeadDetailIcon name="tag" /> Status
                                 </div>
 
                                 {(() => {
@@ -7070,7 +7074,7 @@ marginLeft: "10px",
                             </div>
 
                             <div className="orbitz-summary-metric">
-                                <div className="orbitz-summary-label orbitz-summary-client-status-label" style={{ ...labelStyle, color: "#a9e7e0", WebkitTextFillColor: "#a9e7e0", display: "flex", alignItems: "center", justifyContent: "flex-start", gap: "5px", textAlign: "left"}}><span className="orbitz-summary-label-icon" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", filter: "grayscale(1) sepia(1) saturate(9) hue-rotate(285deg) brightness(1.12)" }}>👤</span> Client Status</div>
+                                <div className="orbitz-summary-label orbitz-summary-client-status-label" style={{ ...labelStyle, color: "#a9e7e0", WebkitTextFillColor: "#a9e7e0", display: "flex", alignItems: "center", justifyContent: "flex-start", gap: "5px", textAlign: "left"}}><LeadDetailIcon name="person" /> Client Status</div>
                                 <div className="orbitz-summary-value">
                                     {selectedLead.clientRelationshipType === "created" || selectedLead.convertedToClient === true
                                         ? "Converted"
@@ -7081,7 +7085,7 @@ marginLeft: "10px",
                             </div>
 
                             <div className="orbitz-summary-metric">
-                                <div style={labelStyle}>💰 Quotation Value</div>
+                                <div style={{ ...labelStyle, display: "flex", alignItems: "center", gap: "5px" }}><LeadDetailIcon name="wallet" /> Quotation Value</div>
                                 <div className="orbitz-summary-value orbitz-optional-value">
                                     {(() => {
                                         const quotation = getQuotationForLead(selectedLead);
@@ -7096,7 +7100,7 @@ marginLeft: "10px",
                             </div>
 
                             {(isLeadFollowUpExempt(selectedLead) || selectedLead.nextFollowUp) && <div className="orbitz-summary-metric">
-                                <div className="orbitz-summary-label orbitz-summary-next-followup-label" style={{ ...labelStyle, color: "#a9e7e0", WebkitTextFillColor: "#a9e7e0", display: "flex", alignItems: "center", justifyContent: "flex-start", gap: "5px", textAlign: "left"}}><span className="orbitz-summary-label-icon" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", filter: "grayscale(1) sepia(1) saturate(9) hue-rotate(285deg) brightness(1.12)" }}>📅</span> Next Follow-up</div>
+                                <div className="orbitz-summary-label orbitz-summary-next-followup-label" style={{ ...labelStyle, color: "#a9e7e0", WebkitTextFillColor: "#a9e7e0", display: "flex", alignItems: "center", justifyContent: "flex-start", gap: "5px", textAlign: "left"}}><LeadDetailIcon name="calendar" /> Next Follow-up</div>
                                 <div className="orbitz-summary-value">
                                     {isLeadFollowUpExempt(selectedLead)
                                         ? (selectedLead.followUpStatus === "Service Completed"
@@ -7315,7 +7319,7 @@ alignItems: "center"
             color: "#a9d4d9"
         }}
     >
-        UTM Source: 
+        <LeadDetailIcon name="radio" /> UTM Source: 
     </div>
 
     <div className="orbitz-optional-value"
@@ -7350,7 +7354,7 @@ alignItems: "center"
             color: "#a9d4d9"
         }}
     >
-        UTM Medium: 
+        <LeadDetailIcon name="layers" /> UTM Medium: 
     </div>
 
     <div className="orbitz-optional-value"
@@ -7385,7 +7389,7 @@ alignItems: "center"
             color: "#a9d4d9"
         }}
     >
-        UTM Campaign: 
+        <LeadDetailIcon name="megaphone" /> UTM Campaign: 
     </div>
 
     <div className="orbitz-optional-value"
@@ -7742,7 +7746,7 @@ alignItems: "center"
                                                     {refreshingDestinationInformation ? "Refreshing destination…" : "↻ Refresh destination information"}
                                                 </button>}
                                                 <button type="button" onClick={refreshLeadAirportEstimate} disabled={refreshingAirportEstimate || isStale} style={{ border: "1px solid rgba(142,218,211,.55)", borderRadius: 18, padding: "5px 9px", background: "rgba(10,93,103,.42)", color: "#d8fffb", fontSize: 10, fontWeight: 950, letterSpacing: ".12px", textShadow: "none", filter: "none", WebkitFontSmoothing: "antialiased", cursor: refreshingAirportEstimate || isStale ? "not-allowed" : "pointer", opacity: refreshingAirportEstimate || isStale ? .72 : 1 }}>
-                                                    {refreshingAirportEstimate ? "Refreshing airport…" : airports ? "✈ Refresh airport estimate" : "↻ Get airport estimate"}
+                                                    {refreshingAirportEstimate ? "Refreshing airport…" : airports ? <><span style={{ color: "#FF2D9D" }}>✈</span> Refresh airport estimate</> : "↻ Get airport estimate"}
                                                 </button>
                                                 <span style={{ fontSize: 9, fontWeight: 850, borderRadius: 20, padding: "4px 8px", color: isStale ? "#ffe2a8" : "#b9f5e8", background: isStale ? "rgba(153,91,22,.34)" : "rgba(12,112,91,.32)", border: `1px solid ${isStale ? "rgba(245,190,95,.5)" : "rgba(117,210,202,.35)"}` }}>{isStale ? "OUTDATED · DESTINATION CHANGED" : "SAVED ENQUIRY SNAPSHOT"}</span>
                                             </div>
@@ -7768,11 +7772,11 @@ alignItems: "center"
                                             </div>
                                         </>}
                                         {snapshot.selectedOrigin && <div style={{ marginTop: 9, fontSize: 10, color: "#d8eef0" }}><strong style={{ color: "#a9e7e0" }}>Selected origin:</strong> {snapshot.selectedOrigin.displayName || snapshot.selectedOrigin.name}</div>}
-                                        {route && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 8, marginTop: 10 }}>
-                                            {route.straightLineKm != null && <div style={{ padding: "10px 12px", borderRadius: 10, background: "linear-gradient(135deg,rgba(37,112,151,.38),rgba(27,75,112,.48))", border: "0", boxShadow: "none" }}><small style={{ display: "block", color: "#bcecff", fontSize: 8, fontWeight: 900, letterSpacing: ".55px", marginBottom: 4 }}>STRAIGHT-LINE DISTANCE</small><strong style={{ color: "#fff", fontSize: 16, fontWeight: 950 }}>{Number(route.straightLineKm).toLocaleString("en-IN", { maximumFractionDigits: 1 })} km</strong></div>}
-                                            {route.distanceKm != null && <div style={{ padding: "10px 12px", borderRadius: 10, background: "linear-gradient(135deg,rgba(19,123,94,.38),rgba(12,83,70,.48))", border: "0", boxShadow: "none" }}><small style={{ display: "block", color: "#baf4dc", fontSize: 8, fontWeight: 900, letterSpacing: ".55px", marginBottom: 4 }}>ROAD DISTANCE</small><strong style={{ color: "#fff", fontSize: 16, fontWeight: 950 }}>{Number(route.distanceKm).toLocaleString("en-IN", { maximumFractionDigits: 1 })} km</strong></div>}
-                                            {route.durationHours != null && <div style={{ padding: "10px 12px", borderRadius: 10, background: "linear-gradient(135deg,rgba(105,72,145,.4),rgba(65,48,103,.52))", border: "0", boxShadow: "none" }}><small style={{ display: "block", color: "#e0d0ff", fontSize: 8, fontWeight: 900, letterSpacing: ".55px", marginBottom: 4 }}>ESTIMATED DRIVE</small><strong style={{ color: "#fff", fontSize: 16, fontWeight: 950 }}>{Math.floor(route.durationHours)}h {Math.round((route.durationHours % 1) * 60)}m</strong></div>}
-                                            {route.isInternational && <div style={{ padding: "10px 12px", borderRadius: 10, background: "rgba(42,91,119,.38)", border: "1px solid rgba(130,202,232,.32)", color: "#e8f7ff", fontSize: 10, fontWeight: 800 }}>International air-distance estimate</div>}
+                                        {route && <div style={{ display: "grid", gridTemplateColumns: route.isInternational ? "repeat(2,minmax(0,1fr))" : "repeat(auto-fit,minmax(145px,1fr))", gap: 10, marginTop: 10, background: "transparent", border: 0, boxShadow: "none" }}>
+                                            {route.straightLineKm != null && <div style={{ minWidth: 0, padding: "10px 12px", borderRadius: 10, background: "linear-gradient(135deg,rgba(37,112,151,.38),rgba(27,75,112,.48))", border: "1px solid rgba(255,255,255,.18)", boxShadow: "none" }}><small style={{ display: "block", color: "#e2f7ff", fontSize: 9, fontWeight: 950, letterSpacing: ".55px", marginBottom: 4 }}>STRAIGHT-LINE DISTANCE</small><strong style={{ color: "#fff", fontSize: 16, fontWeight: 950 }}>{Number(route.straightLineKm).toLocaleString("en-IN", { maximumFractionDigits: 1 })} km</strong></div>}
+                                            {route.distanceKm != null && <div style={{ padding: "10px 12px", borderRadius: 10, background: "linear-gradient(135deg,rgba(19,123,94,.38),rgba(12,83,70,.48))", border: "0", boxShadow: "none" }}><small style={{ display: "block", color: "#d9fff0", fontSize: 9, fontWeight: 950, letterSpacing: ".55px", marginBottom: 4 }}>ROAD DISTANCE</small><strong style={{ color: "#fff", fontSize: 16, fontWeight: 950 }}>{Number(route.distanceKm).toLocaleString("en-IN", { maximumFractionDigits: 1 })} km</strong></div>}
+                                            {route.durationHours != null && <div style={{ padding: "10px 12px", borderRadius: 10, background: "linear-gradient(135deg,rgba(105,72,145,.4),rgba(65,48,103,.52))", border: "0", boxShadow: "none" }}><small style={{ display: "block", color: "#f0e7ff", fontSize: 9, fontWeight: 950, letterSpacing: ".55px", marginBottom: 4 }}>ESTIMATED DRIVE</small><strong style={{ color: "#fff", fontSize: 16, fontWeight: 950 }}>{Math.floor(route.durationHours)}h {Math.round((route.durationHours % 1) * 60)}m</strong></div>}
+                                            {route.isInternational && <div style={{ minWidth: 0, padding: "10px 12px", borderRadius: 10, background: "linear-gradient(135deg,rgba(37,112,151,.38),rgba(27,75,112,.48))", border: "1px solid rgba(255,255,255,.18)", color: "#ffffff", boxShadow: "none" }}><small style={{ display: "block", color: "#d4f2ff", fontSize: 9, fontWeight: 950, letterSpacing: ".55px", marginBottom: 4 }}>INTERNATIONAL AIR-DISTANCE ESTIMATE</small><strong style={{ display: "block", color: "#ffffff", fontSize: 17, lineHeight: 1.2, fontWeight: 950 }}>{airports?.km != null ? `${Number(airports.km).toLocaleString("en-IN", { maximumFractionDigits: 1 })} km` : "Awaiting airport estimate"}</strong></div>}
                                         </div>}
                                         {route && !route.isInternational && Number.isFinite(Number(snapshot.selectedOrigin?.lat)) && Number.isFinite(Number(snapshot.selectedOrigin?.lon)) && Number.isFinite(Number(place.lat)) && Number.isFinite(Number(place.lon)) && <details style={{ marginTop: 9, fontSize: 10 }}>
                                             <summary style={{ color: "#9fe8df", fontWeight: 800, textDecoration: "underline", cursor: "pointer" }}>View road route map</summary>
@@ -7784,20 +7788,20 @@ alignItems: "center"
                                                 />
                                             </div>
                                         </details>}
-                                        {airports && <div style={{ marginTop: 8, padding: "8px 10px", borderRadius: 10, background: "linear-gradient(112deg,rgba(10,28,38,.08),rgba(25,48,55,.06))", border: "1px solid rgba(151,220,220,.18)", boxShadow: "none", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(10px)" }}>
+                                        {airports && <div style={{ marginTop: 8, padding: "8px 10px", borderRadius: 10, background: "linear-gradient(112deg,rgba(5,37,47,.88),rgba(8,61,65,.86))", border: "0", boxShadow: "0 3px 12px rgba(0,0,0,.18)" }}>
                                             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "nowrap", gap: 8, marginBottom: 7, minWidth: 0 }}>
-                                                <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0, whiteSpace: "nowrap", flex: "0 1 auto", padding: "4px 9px", borderRadius: 18, background: "rgba(83,169,164,.16)", border: "0", color: "#e5fffa", fontSize: 9, lineHeight: 1.2, fontWeight: 950, letterSpacing: ".25px", textShadow: "none", filter: "none", WebkitFontSmoothing: "antialiased" }}><span style={{ display: "inline-grid", flex: "0 0 15px", placeItems: "center", width: 15, height: 15, color: "#a9f0e4", fontSize: 12, lineHeight: 1 }}>✈</span><span>PRIMARY AIRPORT ESTIMATE</span></span>
-                                                <span style={{ flex: "0 0 auto", padding: "3px 7px", border: "0", borderRadius: 20, background: "rgba(87,167,164,.12)", color: "#e0f7f3", fontSize: 8, lineHeight: 1.2, fontWeight: 950, letterSpacing: ".18px", whiteSpace: "nowrap", textShadow: "none", filter: "none", WebkitFontSmoothing: "antialiased" }}>DIRECT AIR DISTANCE</span>
+                                                <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0, whiteSpace: "nowrap", flex: "0 1 auto", padding: "4px 9px", borderRadius: 18, background: "rgba(83,169,164,.16)", border: "0", color: "#ffffff", fontSize: 10, lineHeight: 1.25, fontWeight: 950, letterSpacing: ".25px", textShadow: "none", filter: "none", WebkitFontSmoothing: "antialiased" }}><span style={{ display: "inline-grid", flex: "0 0 15px", placeItems: "center", width: 15, height: 15, color: "#FF2D9D", fontSize: 12, lineHeight: 1 }}>✈</span><span>PRIMARY AIRPORT ESTIMATE</span></span>
+                                                <span style={{ flex: "0 0 auto", padding: "3px 7px", border: "0", borderRadius: 20, background: "rgba(87,167,164,.12)", color: "#ffffff", fontSize: 9, lineHeight: 1.25, fontWeight: 950, letterSpacing: ".18px", whiteSpace: "nowrap", textShadow: "none", filter: "none", WebkitFontSmoothing: "antialiased" }}>DIRECT AIR DISTANCE</span>
                                             </div>
                                             <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(108px,.48fr) minmax(0,1fr)", alignItems: "center", gap: 12 }}>
-                                                <div style={{ minWidth: 0 }}><small style={{ display: "block", color: "#a9d8d6", fontSize: 8, fontWeight: 900, letterSpacing: ".6px", marginBottom: 4 }}>ORIGIN AIRPORT</small><strong style={{ display: "block", color: "#fff", fontSize: 10, fontWeight: 850, lineHeight: 1.35, overflowWrap: "anywhere" }}>{airports.fromAirport?.name || airports.fromAirport?.iata || "Origin airport"}{airports.fromAirport?.iata ? ` (${airports.fromAirport.iata})` : ""}</strong></div>
-                                                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, minHeight: 52, padding: "5px 7px", borderRadius: 9, background: "rgba(87,166,164,.13)", border: "0", boxShadow: "none", textAlign: "center" }}><span style={{ color: "#a6eee3", fontSize: 13, lineHeight: 1 }}>✈</span><strong style={{ display: "block", color: "#fff", fontSize: 13, fontWeight: 950, whiteSpace: "nowrap" }}>{Number(airports.km).toLocaleString("en-IN")} km</strong><small style={{ color: "#d5f4ef", fontSize: 8, fontWeight: 950, letterSpacing: ".15px", textShadow: "none", filter: "none", WebkitFontSmoothing: "antialiased" }}>DIRECT DISTANCE</small></div>
-                                                <div style={{ minWidth: 0 }}><small style={{ display: "block", color: "#a9d8d6", fontSize: 8, fontWeight: 900, letterSpacing: ".6px", marginBottom: 4 }}>DESTINATION AIRPORT</small><strong style={{ display: "block", color: "#fff", fontSize: 10, fontWeight: 850, lineHeight: 1.35, overflowWrap: "anywhere" }}>{airports.toAirport?.name || airports.toAirport?.iata || "Destination airport"}{airports.toAirport?.iata ? ` (${airports.toAirport.iata})` : ""}</strong></div>
+                                                <div style={{ minWidth: 0 }}><small style={{ display: "block", color: "#d7f7f5", fontSize: 9, fontWeight: 950, letterSpacing: ".6px", marginBottom: 4 }}>ORIGIN AIRPORT</small><strong style={{ display: "block", color: "#ffffff", fontSize: 11, fontWeight: 400, lineHeight: 1.4, textShadow: "none", overflowWrap: "anywhere" }}>{airports.fromAirport?.name || airports.fromAirport?.iata || "Origin airport"}{airports.fromAirport?.iata ? ` (${airports.fromAirport.iata})` : ""}</strong></div>
+                                                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, minHeight: 52, padding: "5px 7px", borderRadius: 9, background: "rgba(87,166,164,.13)", border: "0", boxShadow: "none", textAlign: "center" }}><span style={{ color: "#FF2D9D", fontSize: 13, lineHeight: 1 }}>✈</span><strong style={{ display: "block", color: "#fff", fontSize: 13, fontWeight: 950, whiteSpace: "nowrap" }}>{Number(airports.km).toLocaleString("en-IN")} km</strong><small style={{ color: "#ffffff", fontSize: 9, fontWeight: 950, letterSpacing: ".15px", textShadow: "none", filter: "none", WebkitFontSmoothing: "antialiased" }}>DIRECT DISTANCE</small></div>
+                                                <div style={{ minWidth: 0 }}><small style={{ display: "block", color: "#d7f7f5", fontSize: 9, fontWeight: 950, letterSpacing: ".6px", marginBottom: 4 }}>DESTINATION AIRPORT</small><strong style={{ display: "block", color: "#ffffff", fontSize: 11, fontWeight: 400, lineHeight: 1.4, textShadow: "none", overflowWrap: "anywhere" }}>{airports.toAirport?.name || airports.toAirport?.iata || "Destination airport"}{airports.toAirport?.iata ? ` (${airports.toAirport.iata})` : ""}</strong></div>
                                             </div>
                                             {!!airports.toAirportAlternates?.length && <div style={{ marginTop: 10, paddingTop: 8, borderTop: "1px solid rgba(197,229,231,.14)", color: "#c2dce0", fontSize: 9 }}>Other passenger gateways: {airports.toAirportAlternates.map(airport => `${airport.name} (${airport.iata})`).join(" · ")}</div>}
                                         </div>}
                                         {!airports && !isStale && <div style={{ marginTop: 8, fontSize: 10, color: "#d8eef0" }}>Airport estimate has not been saved yet. Use “Get airport estimate” to look it up now.</div>}
-                                        <div style={{ marginTop: 8, color: "#a8cbd0", fontSize: 9 }}>Captured {snapshot.capturedAt ? new Date(snapshot.capturedAt).toLocaleString("en-IN") : "at enquiry creation"}. Map and distance values are the saved enquiry snapshot.</div>
+                                        <div style={{ marginTop: 8, color: "#e0f4f5", fontSize: 10, fontWeight: 700 }}>Captured {snapshot.capturedAt ? new Date(snapshot.capturedAt).toLocaleString("en-IN") : "at enquiry creation"}. Map and distance values are the saved enquiry snapshot.</div>
                                     </div>
                                 );
                             })()}
