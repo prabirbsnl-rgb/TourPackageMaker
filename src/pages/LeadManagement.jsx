@@ -7022,8 +7022,8 @@ marginLeft: "10px",
 
                             <div className="orbitz-summary-source-cell">
 
-                                <div className="orbitz-summary-label orbitz-summary-source-label" style={{ ...labelStyle, color: "#a9e7e0", WebkitTextFillColor: "#a9e7e0", display: "flex", alignItems: "center", justifyContent: "flex-start", gap: "5px", textAlign: "left"}}>
-                                    <LeadDetailIcon name="source" /> Source
+                                <div className="orbitz-summary-label orbitz-summary-source-label orbitz-primary-summary-label" style={{ ...labelStyle, fontSize: "11px", fontWeight: 700, color: "#facc15", WebkitTextFillColor: "#facc15", letterSpacing: "0.2px", lineHeight: 1.4, textShadow: "0 1px 3px rgba(0,0,0,.92)", display: "flex", alignItems: "center", justifyContent: "flex-start", gap: "5px", textAlign: "left"}}>
+                                    <LeadDetailIcon name="source" /> SOURCE
                                 </div>
 
                                 <div className="orbitz-optional-value"
@@ -7041,8 +7041,8 @@ marginLeft: "10px",
 
                             <div className="orbitz-summary-metric">
 
-                                <div className="orbitz-summary-label orbitz-summary-status-label" style={{ ...labelStyle, color: "#a9e7e0", WebkitTextFillColor: "#a9e7e0", display: "flex", alignItems: "center", justifyContent: "flex-start", gap: "5px", textAlign: "left"}}>
-                                   <LeadDetailIcon name="tag" /> Status
+                                <div className="orbitz-summary-label orbitz-summary-status-label orbitz-primary-summary-label" style={{ ...labelStyle, fontSize: "11px", fontWeight: 700, color: "#facc15", WebkitTextFillColor: "#facc15", letterSpacing: "0.2px", lineHeight: 1.4, textShadow: "0 1px 3px rgba(0,0,0,.92)", display: "flex", alignItems: "center", justifyContent: "flex-start", gap: "5px", textAlign: "left"}}>
+                                   <LeadDetailIcon name="tag" /> STATUS
                                 </div>
 
                                 {(() => {
@@ -7074,7 +7074,7 @@ marginLeft: "10px",
                             </div>
 
                             <div className="orbitz-summary-metric">
-                                <div className="orbitz-summary-label orbitz-summary-client-status-label" style={{ ...labelStyle, color: "#a9e7e0", WebkitTextFillColor: "#a9e7e0", display: "flex", alignItems: "center", justifyContent: "flex-start", gap: "5px", textAlign: "left"}}><LeadDetailIcon name="person" /> Client Status</div>
+                                <div className="orbitz-summary-label orbitz-summary-client-status-label orbitz-primary-summary-label" style={{ ...labelStyle, fontSize: "11px", fontWeight: 700, color: "#facc15", WebkitTextFillColor: "#facc15", letterSpacing: "0.2px", lineHeight: 1.4, textShadow: "0 1px 3px rgba(0,0,0,.92)", display: "flex", alignItems: "center", justifyContent: "flex-start", gap: "5px", textAlign: "left"}}><LeadDetailIcon name="person" /> CLIENT STATUS</div>
                                 <div className="orbitz-summary-value">
                                     {selectedLead.clientRelationshipType === "created" || selectedLead.convertedToClient === true
                                         ? "Converted"
@@ -7085,7 +7085,7 @@ marginLeft: "10px",
                             </div>
 
                             <div className="orbitz-summary-metric">
-                                <div style={{ ...labelStyle, display: "flex", alignItems: "center", gap: "5px" }}><LeadDetailIcon name="wallet" /> Quotation Value</div>
+                                <div className="orbitz-primary-summary-label" style={{ ...labelStyle, fontSize: "11px", fontWeight: 700, color: "#facc15", WebkitTextFillColor: "#facc15", letterSpacing: "0.2px", lineHeight: 1.4, textShadow: "0 1px 3px rgba(0,0,0,.92)", display: "flex", alignItems: "center", gap: "5px" }}><LeadDetailIcon name="wallet" /> QUOTATION VALUE</div>
                                 <div className="orbitz-summary-value orbitz-optional-value">
                                     {(() => {
                                         const quotation = getQuotationForLead(selectedLead);
@@ -7283,6 +7283,40 @@ marginLeft: "10px",
 
                         {/* MARKETING ATTRIBUTION */}
 
+<style>{`
+  html body .orbitz-lead-profile-card .orbitz-lead-overview-glass .orbitz-detail-marketing .orbitz-marketing-grid > div > .orbitz-utm-label {
+    color: #facc15 !important;
+    -webkit-text-fill-color: #facc15 !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.2px !important;
+    line-height: 1.4 !important;
+    text-shadow: 0 1px 3px rgba(0,0,0,.92) !important;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Stronger standalone journey-field glass tints; foreground colours remain unchanged. */
+  html body .orbitz-lead-profile-card .orbitz-lead-overview-glass .orbitz-overview-status-section .orbitz-lead-quick-summary > .orbitz-summary-source-cell {
+    background: rgba(23, 37, 84, 0.55) !important;
+    border: 1px solid rgba(129, 140, 248, 0.30) !important;
+  }
+  /* Match the full specificity of the shared travel-grid cell rule so the destination tint is not overridden. */
+  html body .orbitz-lead-profile-card .orbitz-lead-overview-glass .orbitz-overview-travel-section .orbitz-travel-grid > div:first-child {
+    background: rgba(80, 7, 36, 0.55) !important;
+    border: 1px solid rgba(251, 113, 133, 0.30) !important;
+  }
+
+  html body .orbitz-lead-profile-card .orbitz-lead-overview-glass .orbitz-overview-status-section .orbitz-summary-source-cell > .orbitz-primary-summary-label,
+  html body .orbitz-lead-profile-card .orbitz-lead-overview-glass .orbitz-overview-status-section .orbitz-summary-metric > .orbitz-primary-summary-label {
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.2px !important;
+    line-height: 1.4 !important;
+    text-shadow: 0 1px 3px rgba(0,0,0,.92) !important;
+    color: #facc15 !important;
+    -webkit-text-fill-color: #facc15 !important;
+  }
+`}</style>
+
 <div className="orbitz-detail-marketing"
     style={{ border: "0", borderRadius: 0, background: "transparent", padding: "0 4px", marginTop: "0", marginBottom: "0", overflow: "visible", boxShadow: "none" }}
 >
@@ -7312,14 +7346,21 @@ alignItems: "center"
         whiteSpace: "nowrap"
     }}
 >
-    <div
+    <div className="orbitz-utm-label"
         style={{
-            fontSize: "10px",
-            fontWeight: 800,
-            color: "#a9d4d9"
+            display: "flex",
+            alignItems: "center",
+            gap: "4px",
+            fontSize: "11px",
+            fontWeight: 650,
+            color: "#facc15",
+            WebkitTextFillColor: "#facc15",
+            letterSpacing: "0.2px",
+            lineHeight: 1.4,
+            textShadow: "0 1px 3px rgba(0,0,0,.92)"
         }}
     >
-        <LeadDetailIcon name="radio" /> UTM Source: 
+        <LeadDetailIcon name="radio" /> UTM SOURCE: 
     </div>
 
     <div className="orbitz-optional-value"
@@ -7347,14 +7388,21 @@ alignItems: "center"
         whiteSpace: "nowrap"
     }}
 >
-    <div
+    <div className="orbitz-utm-label"
         style={{
-            fontSize: "10px",
-            fontWeight: 800,
-            color: "#a9d4d9"
+            display: "flex",
+            alignItems: "center",
+            gap: "4px",
+            fontSize: "11px",
+            fontWeight: 650,
+            color: "#facc15",
+            WebkitTextFillColor: "#facc15",
+            letterSpacing: "0.2px",
+            lineHeight: 1.4,
+            textShadow: "0 1px 3px rgba(0,0,0,.92)"
         }}
     >
-        <LeadDetailIcon name="layers" /> UTM Medium: 
+        <LeadDetailIcon name="layers" /> UTM MEDIUM: 
     </div>
 
     <div className="orbitz-optional-value"
@@ -7382,14 +7430,21 @@ alignItems: "center"
         whiteSpace: "nowrap"
     }}
 >
-    <div
+    <div className="orbitz-utm-label"
         style={{
-            fontSize: "10px",
-            fontWeight: 800,
-            color: "#a9d4d9"
+            display: "flex",
+            alignItems: "center",
+            gap: "4px",
+            fontSize: "11px",
+            fontWeight: 650,
+            color: "#facc15",
+            WebkitTextFillColor: "#facc15",
+            letterSpacing: "0.2px",
+            lineHeight: 1.4,
+            textShadow: "0 1px 3px rgba(0,0,0,.92)"
         }}
     >
-        <LeadDetailIcon name="megaphone" /> UTM Campaign: 
+        <LeadDetailIcon name="megaphone" /> UTM CAMPAIGN: 
     </div>
 
     <div className="orbitz-optional-value"
