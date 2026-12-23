@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { backfillLeadLifecycleHistory, getLeadLifecycleEvents } from "../utils/leadStorage";
 
 const PHASES = {
@@ -87,148 +87,280 @@ export default function LeadLifecycleHistory({ leadId }) {
         return () => { active = false; };
     }, [leadId]);
 
-    const { orderedEvents, mainPhaseEvents } = useMemo(() => {
+    const { orderedEvents, lifecycleCycles, leadCreatedEvent, displayedEventCount } = useMemo(() => {
+        // Collapse duplicate audit writes that render as the same milestone.
+        // Some legacy writers differ by seconds, actor field or description even
+        // though the UI shows the same minute and same quotation. Those are one
+        // visible event; distinct minutes or quotation numbers remain separate.
+        const uniqueBySignature = new Map();
+        for (const event of events) {
+            const date = toDate(eventTimestamp(event));
+            const minuteBucket = date
+                ? Math.floor(date.getTime() / 60000)
+                : "no-time";
+            const rawType = String(event.eventType || "unknown").trim().toLowerCase();
+            const displayType = ({
+                follow_up_status_changed: "followup_status_changed",
+                quotation_saved: "quotation_created",
+                draft_saved: "quotation_created"
+            })[rawType] || rawType;
+            const displayTitle = PHASES[displayType]?.title
+                || String(event.title || displayType).trim().toLowerCase();
+            const quotation = String(event.quotationNo || event.quotationNumber || "").trim().toLowerCase();
+            const signature = [displayTitle, minuteBucket, quotation].join("|");
+            if (!uniqueBySignature.has(signature)) uniqueBySignature.set(signature, event);
+        }
+        const deduplicatedEvents = [...uniqueBySignature.values()];
+
+        // First order every event with a real timestamp. Historical backfill
+        // entries without timestamps are then inserted by canonical booking
+        // phase, rather than being incorrectly pushed to the very end.
         const phaseOrder = {
             lead_created: 0,
-            quotation_created: 1,
-            quotation_sent: 2,
-            quotation_confirmed: 3,
-            converted_to_client: 4,
-            service_completed: 5,
-            followup_status_changed: 6,
-            followup_date_changed: 7
+            quotation_created: 10,
+            quotation_sent: 20,
+            quotation_confirmed: 30,
+            converted_to_client: 40,
+            service_completed: 50,
+            followup_status_changed: 60,
+            follow_up_status_changed: 60,
+            followup_date_changed: 61
         };
-        const byPhase = [...events].sort((a, b) => {
-            const phaseDiff = (phaseOrder[a.eventType] ?? 99) - (phaseOrder[b.eventType] ?? 99);
-            if (phaseDiff !== 0) return phaseDiff;
-            const aDate = toDate(eventTimestamp(a))?.getTime() ?? -1;
-            const bDate = toDate(eventTimestamp(b))?.getTime() ?? -1;
-            return aDate - bDate;
-        });
-        const canonical = [
-            "lead_created", "quotation_created", "quotation_sent",
-            "quotation_confirmed", "converted_to_client", "service_completed"
-        ];
-        const latestByPhase = canonical.map(type => {
-            const matches = byPhase.filter(event => event.eventType === type);
-            if (!matches.length) return null;
-            // A real action event with a timestamp outranks an older null-timestamp
-            // backfill placeholder; among real occurrences, use the latest timestamp.
-            return matches.reduce((best, candidate) => {
-                const bestTime = toDate(eventTimestamp(best))?.getTime() ?? -1;
-                const candidateTime = toDate(eventTimestamp(candidate))?.getTime() ?? -1;
-                if (candidateTime > bestTime) return candidate;
-                if (candidateTime === bestTime && candidate.isHistoricalBackfill && !best.isHistoricalBackfill) return best;
-                return best;
-            });
-        }).filter(Boolean);
-        return { orderedEvents: byPhase, mainPhaseEvents: latestByPhase };
+        const phaseRank = (event) => {
+            const type = String(event.eventType || "").trim().toLowerCase();
+            if (phaseOrder[type] != null) return phaseOrder[type];
+            const title = String(event.title || "").toLowerCase();
+            if (title.includes("quotation") && title.includes("sent")) return 20;
+            if (title.includes("quotation") && title.includes("confirm")) return 30;
+            if (title.includes("converted")) return 40;
+            if (title.includes("service completed")) return 50;
+            return 45;
+        };
+        const datedEvents = deduplicatedEvents
+            .filter(event => toDate(eventTimestamp(event)))
+            .sort((a, b) => toDate(eventTimestamp(a)).getTime() - toDate(eventTimestamp(b)).getTime());
+        const undatedEvents = deduplicatedEvents
+            .filter(event => !toDate(eventTimestamp(event)))
+            .sort((a, b) => phaseRank(a) - phaseRank(b));
+
+        const chronological = [...datedEvents];
+        for (const event of undatedEvents) {
+            const rank = phaseRank(event);
+            // Insert before the first dated milestone that follows this
+            // undated milestone in the canonical booking sequence.
+            let insertAt = chronological.findIndex(existing => phaseRank(existing) > rank);
+            if (insertAt < 0) {
+                // If there is no later milestone, place it after the last
+                // dated milestone of the same/earlier phase, not after a later
+                // completion/closure event.
+                insertAt = chronological.length;
+            }
+            chronological.splice(insertAt, 0, event);
+        }
+
+        // A new booking lifecycle begins only after a previously confirmed
+        // booking is reset and a subsequent Draft quotation is created.
+        // Pre-confirmation revisions therefore remain in the same cycle.
+        const cycles = [];
+        let currentCycle = null;
+        let confirmedInCurrentCycle = false;
+        let leadCreated = null;
+
+        for (const event of chronological) {
+            if (event.eventType === "lead_created") {
+                if (!leadCreated) leadCreated = event;
+                continue;
+            }
+
+            const resetText = `${event.eventType || ""} ${event.title || ""} ${event.details || ""}`.toLowerCase();
+            const isConfirmedBookingReset = /quotation.{0,30}reopen|reopen.{0,30}quotation|status reset|reopened.{0,30}draft/.test(resetText);
+
+            // The explicit Reopened – Status Reset record is the authoritative
+            // boundary. Put that reset record at the head of the next cycle.
+            if (isConfirmedBookingReset && confirmedInCurrentCycle) {
+                currentCycle = null;
+                confirmedInCurrentCycle = false;
+            } else if (event.eventType === "quotation_created" && confirmedInCurrentCycle) {
+                // Compatibility fallback for older records where the reset audit
+                // record was not stored but a fresh Draft was recorded.
+                currentCycle = null;
+                confirmedInCurrentCycle = false;
+            }
+
+            if (!currentCycle) {
+                currentCycle = {
+                    id: `cycle-${cycles.length + 1}`,
+                    title: `Booking Lifecycle ${cycles.length + 1}`,
+                    events: []
+                };
+                cycles.push(currentCycle);
+            }
+
+            // Normalize the historical naming variants for display without
+            // changing stored Firestore records.
+            const normalizedEvent = event.eventType === "follow_up_status_changed"
+                ? { ...event, eventType: "followup_status_changed" }
+                : event;
+            currentCycle.events.push(normalizedEvent);
+
+            if (event.eventType === "quotation_confirmed") {
+                confirmedInCurrentCycle = true;
+            }
+        }
+
+        return {
+            orderedEvents: chronological,
+            lifecycleCycles: cycles,
+            leadCreatedEvent: leadCreated,
+            displayedEventCount: chronological.length
+        };
     }, [events]);
-    // The six canonical lifecycle milestones are represented once each. Historical
-    // backfill placeholders must not appear beside the real action record in the
-    // expanded view; keep non-canonical audit events intact.
-    const canonicalPhaseTypes = new Set([
-        "lead_created", "quotation_created", "quotation_sent",
-        "quotation_confirmed", "converted_to_client", "service_completed"
-    ]);
-    const visibleEvents = expanded
-        ? orderedEvents.filter(event => {
-            if (!canonicalPhaseTypes.has(event.eventType)) return true;
-            return mainPhaseEvents.includes(event);
-        })
-        : mainPhaseEvents;
+
     // FOLLOW-UP HISTORY is a separate audit view of every manual follow-up
     // status transition, including reversals such as Service Completed -> New.
-    const followUpEvents = events
+    const followUpEvents = orderedEvents
         .filter(event =>
-            event.eventType === "followup_status_changed" ||
+            (event.eventType === "followup_status_changed" || event.eventType === "follow_up_status_changed") ||
             (event.eventType === "service_completed" &&
                 (event.previousValue != null || event.newValue != null))
         )
         .sort((a, b) => {
-            const aTime = toDate(eventTimestamp(a))?.getTime() ?? 0;
-            const bTime = toDate(eventTimestamp(b))?.getTime() ?? 0;
-            return bTime - aTime;
+            // Follow-up history is an occurrence timeline: oldest first.
+            // Keep undated historical entries after dated entries without
+            // assigning them a fabricated timestamp.
+            const aDate = toDate(eventTimestamp(a));
+            const bDate = toDate(eventTimestamp(b));
+            const aTime = aDate ? aDate.getTime() : Number.MAX_SAFE_INTEGER;
+            const bTime = bDate ? bDate.getTime() : Number.MAX_SAFE_INTEGER;
+            return aTime - bTime;
         });
 
     return (
         <>
-        <section className="orbitz-lifecycle-glass-card" style={{ marginTop: 16, border: "1px solid #cfe1e9", borderRadius: 15, background: "rgba(5, 29, 43, 0.24)", boxShadow: "0 8px 24px rgba(0,18,32,.12)", overflow: "hidden" }}>
-            <header className="orbitz-lifecycle-glass-header" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 14, padding: "15px 18px", background: "linear-gradient(100deg,#e6f8f5 0%,#e2f6f3 55%,#d7f4ed 100%)", borderBottom: "1px solid #d8eee8" }}>
+        <section style={{ marginTop: 16, border: "1px solid rgba(151,224,222,.34)", borderRadius: 18, background: "transparent", boxShadow: "0 0 0 1px rgba(91,190,190,.07),0 8px 22px rgba(0,18,32,.10)", overflow: "hidden" }}>
+            <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 14, padding: "15px 18px", backgroundColor: "transparent", backgroundImage: "linear-gradient(90deg, rgba(4,75,91,.76) 0%, rgba(5,64,80,.54) 24%, rgba(5,54,70,.25) 48%, rgba(5,45,61,.055) 70%, rgba(5,45,61,0) 88%)", borderBottom: "1px solid rgba(139,218,216,.10)", backdropFilter: "none", WebkitBackdropFilter: "none" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 13, minWidth: 0 }}>
-                    <span aria-hidden="true" style={{ width: 40, height: 40, flex: "0 0 40px", display: "grid", placeItems: "center", borderRadius: "50%", color: "#087449", fontSize: 29, fontWeight: 800 }}>◴</span>
+                    <span aria-hidden="true" style={{ width: 40, height: 40, flex: "0 0 40px", display: "grid", placeItems: "center", borderRadius: "50%", color: "#8ee5d9", fontSize: 29, fontWeight: 800 }}>◴</span>
                     <div>
-                        <div style={{ color: "#10284b", fontSize: 17, fontWeight: 900, letterSpacing: ".015em", lineHeight: 1.2 }}>STATUS &amp; FOLLOW-UP HISTORY</div>
-                        <div style={{ marginTop: 5, color: "#24496a", fontSize: 11 }}>Complete Lead lifecycle&nbsp; · &nbsp;{events.length} recorded {events.length === 1 ? "event" : "events"}</div>
+                        <div style={{ color: "#f0ffff", fontSize: 17, fontWeight: 900, letterSpacing: ".015em", lineHeight: 1.2 }}>STATUS &amp; FOLLOW-UP HISTORY</div>
+                        <div style={{ marginTop: 5, color: "#b9dfe3", fontSize: 11 }}>Complete Lead lifecycle&nbsp; · &nbsp;{displayedEventCount} unique events</div>
                     </div>
                 </div>
-                <span style={{ flex: "0 0 auto", border: "1px solid #a5e7c2", borderRadius: 999, padding: "8px 13px", background: "linear-gradient(180deg,#e4fbe9,#c9f5d4)", color: "#08713d", fontSize: 11, fontWeight: 900, whiteSpace: "nowrap" }}>{events.length} EVENTS</span>
+                <span style={{ flex: "0 0 auto", border: "1px solid rgba(132,235,220,.58)", borderRadius: 999, padding: "9px 15px", background: "linear-gradient(135deg,rgba(24,139,137,.48),rgba(8,72,88,.66))", color: "#effffd", boxShadow: "0 3px 12px rgba(0,25,38,.18),inset 0 1px 0 rgba(255,255,255,.18)", fontSize: 11, fontWeight: 950, letterSpacing: ".035em", whiteSpace: "nowrap" }}>{displayedEventCount} EVENTS</span>
             </header>
 
             <div style={{ padding: "12px 17px 15px" }}>
                 {loading ? <div style={{ padding: 18, color: "#718397", fontSize: 12 }}>Loading lifecycle history…</div> :
                  loadError ? <div style={{ padding: 18, color: "#b42318", fontSize: 12 }}>{loadError}</div> :
                  orderedEvents.length === 0 ? <div style={{ padding: 18, color: "#718397", fontSize: 12 }}>No verifiable lifecycle events were found for this Lead.</div> : (
-                    <div style={{ display: "grid", gap: 9 }}>
-                        {visibleEvents.map((event, index) => {
-                            const phase = PHASES[event.eventType] || PHASES.followup_status_changed;
+                    <div style={{ display: "grid", gap: 16 }}>
+                        {leadCreatedEvent && (() => {
+                            const phase = PHASES.lead_created;
                             const tone = TONES[phase.tone];
-                            const title = phase.title;
-                            const detail = event.details || phase.description;
-                            const isLast = index === visibleEvents.length - 1;
                             return (
-                                <div className="orbitz-lifecycle-glass-row" key={event.id || `${event.eventType}-${index}`} style={{ position: "relative", display: "grid", gridTemplateColumns: "54px minmax(260px,1.45fr) minmax(220px,.85fr) auto", alignItems: "center", columnGap: 14, minHeight: 82, padding: "10px 14px", borderRadius: 19, background: tone.row, textAlign: "left" }}>
-                                    <div style={{ position: "relative", height: "100%", minHeight: 56, display: "flex", justifyContent: "center", alignItems: "center" }}>
-                                        <span style={{ width: 48, height: 48, borderRadius: "50%", display: "grid", placeItems: "center", color: "#fff", background: `linear-gradient(145deg,${tone.icon},${tone.icon}dd)`, boxShadow: `0 3px 8px ${tone.icon}44`, fontSize: 24, fontWeight: 900 }}>{phase.icon}</span>
-                                        {!isLast && <span aria-hidden="true" style={{ position: "absolute", top: "calc(50% + 25px)", left: "50%", transform: "translateX(-50%)", color: "#16843d", fontSize: 23, fontWeight: 900, lineHeight: 1, zIndex: 1 }}>↓</span>}
+                                <div key={leadCreatedEvent.id || "lead-created"} className="orbitz-lifecycle-glass-row" style={{ display: "grid", gridTemplateColumns: "54px minmax(0,1fr)", alignItems: "center", gap: 14, minHeight: 76, padding: "11px 14px", borderRadius: 16, background: "linear-gradient(90deg,rgba(7,91,103,.58) 0%,rgba(7,72,87,.36) 32%,rgba(7,55,72,.13) 58%,rgba(7,42,58,.02) 82%,rgba(7,42,58,0) 100%)", border: "0", borderLeft: "3px solid rgba(91,220,201,.72)", boxShadow: "none" }}>
+                                    <span style={{ width: 48, height: 48, borderRadius: "50%", display: "grid", placeItems: "center", color: "#fff", background: tone.icon, fontSize: 23, fontWeight: 900 }}>{phase.icon}</span>
+                                    <div style={{ minWidth: 0 }}>
+                                        <div style={{ color: "#f1ffff", fontSize: 14, fontWeight: 900 }}>{phase.title}</div>
+                                        <div style={{ color: "#c4e3e7", fontSize: 11, marginTop: 2 }}>{leadCreatedEvent.details || phase.description}</div>
+                                        <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "5px 12px", marginTop: 7, color: "#e4f5f6", fontSize: 10.5, fontWeight: 800 }}>
+                                            <span>{formatDate(eventTimestamp(leadCreatedEvent))}{toDate(eventTimestamp(leadCreatedEvent)) ? `, ${formatTime(eventTimestamp(leadCreatedEvent))}` : " · Timestamp unavailable"}</span>
+                                            <span style={{ color: "rgba(173,221,221,.65)" }}>•</span>
+                                            <span style={{ color: "#7fe0d5" }}>{leadCreatedEvent.actorName || "Staff member"}</span>
+                                        </div>
                                     </div>
-                                    <div style={{ minWidth: 0, padding: "2px 0" }}>
-                                        <div style={{ color: "#101f49", fontSize: 15, fontWeight: 900, lineHeight: 1.25 }}>{title}</div>
-                                        <div style={{ marginTop: 4, color: "#263e5d", fontSize: 11.5, lineHeight: 1.4 }}>{detail}</div>
-                                        {event.quotationNo && <div style={{ marginTop: 3, color: "#60768b", fontSize: 10 }}>Quotation: {event.quotationNo}</div>}
-                                    </div>
-                                    <div style={{ minWidth: 0, borderLeft: "2px solid #b5d7df", paddingLeft: 14, color: "#12233d", display: "grid", gap: 5 }}>
-                                        <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, fontWeight: 800 }}><span style={{ color: "#087b83", fontSize: 15 }}>▦</span><span>{formatDate(eventTimestamp(event))}{toDate(eventTimestamp(event)) ? `, ${formatTime(eventTimestamp(event))}` : ""}</span></div>
-                                        <div style={{ display: "flex", alignItems: "center", gap: 8, color: "#263e5d", fontSize: 11 }}><span style={{ color: "#28556a", fontSize: 15 }}>♙</span><span>{event.actorName || "Staff member"}</span></div>
-                                    </div>
-                                    <span style={{ justifySelf: "end", borderRadius: 999, padding: "9px 13px", minWidth: 78, textAlign: "center", background: tone.badgeBg, color: tone.badgeColor, fontSize: 10, fontWeight: 900, whiteSpace: "nowrap" }}>{phase.badge}</span>
                                 </div>
                             );
-                        })}
+                        })()}
+                        <div aria-label="Booking lifecycle journeys" style={{ display: "grid", gap: 15, width: "100%", minWidth: 0, padding: "2px 0 8px" }}>
+                            {lifecycleCycles.map((cycle, cycleIndex) => (
+                                <section key={cycle.id} style={{ width: "100%", minWidth: 0, padding: "9px 0 14px", borderBottom: cycleIndex < lifecycleCycles.length - 1 ? "1px solid rgba(111,207,204,.34)" : "0" }}>
+                                    <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "2px 4px 10px" }}>
+                                        <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+                                            <span style={{ minWidth: 30, height: 30, padding: "0 8px", display: "grid", placeItems: "center", borderRadius: 10, background: "linear-gradient(145deg,rgba(38,174,164,.42),rgba(9,91,107,.62))", border: "1px solid rgba(125,235,220,.56)", color: "#f0fffc", fontSize: 12, fontWeight: 950, boxShadow: "0 3px 10px rgba(0,20,32,.18)" }}>{cycleIndex + 1}</span>
+                                            <strong style={{ color: "#f0ffff", fontSize: 13, letterSpacing: ".025em" }}>{cycle.title}</strong>
+                                        </div>
+                                        <span style={{ color: "#e8fffc", background: "rgba(18,112,119,.38)", border: "1px solid rgba(130,224,215,.48)", borderRadius: 999, padding: "6px 11px", fontSize: 9.5, fontWeight: 950, letterSpacing: ".045em", boxShadow: "inset 0 1px 0 rgba(255,255,255,.10)" }}>{cycle.events.length} EVENTS</span>
+                                    </header>
+                                    <div style={{ display: "flex", alignItems: "stretch", gap: 0, width: "100%", minWidth: 0, overflowX: "auto", overflowY: "hidden", padding: "3px 2px 10px", scrollbarWidth: "thin" }}>
+                                        {cycle.events.map((event, index) => {
+                                            const phase = PHASES[event.eventType] || PHASES.followup_status_changed;
+                                            const tone = TONES[phase.tone];
+                                            const title = event.title || phase.title;
+                                            const detail = event.details || phase.description;
+                                            return (
+                                                <React.Fragment key={event.id || `${event.eventType}-${index}`}>
+                                                    <article className="orbitz-lifecycle-glass-row" style={{ flex: "0 0 226px", width: 226, minWidth: 0, alignSelf: "stretch", padding: "12px 13px", borderRadius: 12, background: "linear-gradient(145deg,rgba(7,35,51,.88),rgba(8,43,58,.82))", border: "1px solid rgba(160,219,222,.22)", borderTop: `3px solid ${tone.icon}`, boxShadow: "0 7px 18px rgba(0,18,32,.20),inset 0 1px 0 rgba(255,255,255,.07)", backdropFilter: "blur(5px)", WebkitBackdropFilter: "blur(5px)" }}>
+                                                        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                                                            <span style={{ width: 29, height: 29, flex: "0 0 29px", borderRadius: "50%", display: "grid", placeItems: "center", color: "#fff", background: tone.icon, fontSize: 15, fontWeight: 900 }}>{phase.icon}</span>
+                                                            <span style={{ color: "#f0fcfc", fontSize: 11.5, fontWeight: 900, lineHeight: 1.25 }}>{title}</span>
+                                                        </div>
+                                                        <div style={{ color: "#c4e0e4", fontSize: 10, lineHeight: 1.4, minHeight: 42 }}>{detail}</div>
+                                                        {event.quotationNo && <div style={{ marginTop: 5, color: "#9fcbd2", fontSize: 9 }}>Quotation: {event.quotationNo}</div>}
+                                                        <div style={{ marginTop: 9, color: "#e4f5f6", fontSize: 10, fontWeight: 800 }}>
+                                                            {formatDate(eventTimestamp(event))}{toDate(eventTimestamp(event)) ? `, ${formatTime(eventTimestamp(event))}` : ""}
+                                                        </div>
+                                                        <div style={{ marginTop: 3, color: "#7fe0d5", fontSize: 10, fontWeight: 800 }}>{event.actorName || "Staff member"}</div>
+                                                        <span style={{ display: "inline-block", marginTop: 7, borderRadius: 999, padding: "4px 8px", background: tone.badgeBg, color: tone.badgeColor, fontSize: 8.5, fontWeight: 900 }}>{phase.badge}</span>
+                                                    </article>
+                                                    {index < cycle.events.length - 1 && (
+                                                        <div aria-hidden="true" style={{ flex: "0 0 50px", width: 50, display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
+                                                            <div style={{ width: 32, height: 26, flex: "0 0 32px", borderRadius: 999, display: "flex", alignItems: "center", justifyContent: "center", position: "relative", background: "linear-gradient(145deg,rgba(7,25,42,.96),rgba(17,35,54,.94))", border: "1px solid rgba(190,92,121,.42)", boxShadow: "0 3px 9px rgba(0,10,24,.28),inset 0 1px 0 rgba(255,255,255,.09)" }}>
+                                                                <span style={{ width: 15, height: 2, background: "linear-gradient(90deg,#9F1239,#F04470)", boxShadow: "0 0 5px rgba(240,68,112,.42)" }} />
+                                                                <span style={{ position: "absolute", right: 8, width: 7, height: 7, borderTop: "2px solid #F04470", borderRight: "2px solid #F04470", transform: "rotate(45deg)", filter: "drop-shadow(0 0 2px rgba(240,68,112,.55))" }} />
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                </React.Fragment>
+                                            );
+                                        })}
+                                    </div>
+                                </section>
+                            ))}
+                        </div>
                     </div>
                 )}
             </div>
-            {!loading && orderedEvents.length > mainPhaseEvents.length && <div style={{ padding: "0 18px 13px", textAlign: "right" }}><button type="button" onClick={() => setExpanded(value => !value)} style={{ border: "1px solid #c8dce6", background: "#f5fafb", color: "#24516e", borderRadius: 8, padding: "7px 12px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}>{expanded ? "Show First 6 Phases" : "View Full History"}</button></div>}
         
-        <div className="orbitz-followup-history-subsection" style={{ marginTop: 14, paddingTop: 13, borderTop: "1px solid rgba(157,222,224,.22)" }}>
-            <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "3px 2px 10px" }}>
+        <div className="orbitz-followup-history-subsection" style={{ marginTop: 18, padding: "14px 14px 13px", border: "1px solid rgba(183,164,244,.28)", borderLeft: "3px solid rgba(174,145,244,.78)", borderRadius: 14, background: "linear-gradient(105deg,rgba(46,35,91,.34),rgba(35,31,75,.18) 58%,rgba(28,29,62,.055))", boxShadow: "0 5px 16px rgba(0,18,32,.08)" }}>
+            <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "2px 1px 10px" }}>
                 <div>
-                    <div style={{ color: "#e8fbfc", fontSize: 13, fontWeight: 900, letterSpacing: ".035em" }}>FOLLOW-UP HISTORY</div>
-                    <div style={{ marginTop: 3, color: "#b5d6dc", fontSize: 10.5 }}>Every manual follow-up status change, including reversals</div>
+                    <div style={{ color: "#f0ffff", fontSize: 13, fontWeight: 950, letterSpacing: ".04em" }}>FOLLOW-UP HISTORY</div>
+                    <div style={{ marginTop: 4, color: "#c6e5e8", fontSize: 10.5 }}>Every manual follow-up status change, including reversals</div>
                 </div>
-                <span style={{ borderRadius: 999, padding: "6px 10px", background: "rgba(26,133,132,.22)", border: "1px solid rgba(132,220,211,.28)", color: "#c7f6ed", fontSize: 10, fontWeight: 900, whiteSpace: "nowrap" }}>{followUpEvents.length} CHANGES</span>
+                <span style={{ borderRadius: 999, padding: "7px 12px", background: "linear-gradient(135deg,rgba(117,91,190,.58),rgba(48,42,104,.78))", border: "1px solid rgba(205,188,255,.56)", color: "#f6f1ff", boxShadow: "0 3px 10px rgba(0,20,32,.18)", fontSize: 10.5, fontWeight: 950, letterSpacing: ".035em", whiteSpace: "nowrap" }}>{followUpEvents.length} CHANGES</span>
             </header>
-            <div style={{ padding: "2px 0 3px" }}>
-                {loading ? <div style={{ padding: 10, color: "#b5d6dc", fontSize: 12 }}>Loading follow-up history…</div> :
+            <div style={{ padding: "3px 0 4px" }}>
+                {loading ? <div style={{ padding: 10, color: "#d4c9f4", fontSize: 12 }}>Loading follow-up history…</div> :
                  loadError ? <div style={{ padding: 10, color: "#ffc5bd", fontSize: 12 }}>{loadError}</div> :
-                 followUpEvents.length === 0 ? <div style={{ padding: 10, color: "#c1d8dc", fontSize: 11 }}>No follow-up status changes have been recorded yet.</div> : (
-                    <div style={{ display: "grid", gap: 7 }}>
+                 followUpEvents.length === 0 ? <div style={{ padding: 10, color: "#d4c9f4", fontSize: 11 }}>No follow-up status changes have been recorded yet.</div> : (
+                    <div style={{ display: "flex", alignItems: "stretch", gap: 0, width: "100%", minWidth: 0, overflowX: "auto", overflowY: "hidden", padding: "3px 2px 10px", scrollbarWidth: "thin" }}>
                         {followUpEvents.map((event, index) => {
                             const previous = String(event.previousValue || "New");
                             const next = String(event.newValue || (event.eventType === "service_completed" ? "Service Completed" : "Updated"));
                             const reverted = ["New", "Follow-up"].includes(next) && !["New", "Follow-up"].includes(previous);
                             return (
-                                <div key={`followup-${event.id || index}`} className="orbitz-followup-history-row" style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(190px,auto)", alignItems: "center", gap: 12, padding: "10px 12px", borderRadius: 10, background: reverted ? "rgba(145,91,34,.18)" : "rgba(128,190,199,.10)", border: `1px solid ${reverted ? "rgba(238,184,111,.32)" : "rgba(151,218,222,.20)"}` }}>
-                                    <div style={{ minWidth: 0 }}>
-                                        <div style={{ color: "#f0fbfc", fontSize: 12, fontWeight: 850 }}>{previous} <span style={{ color: "#8fe1d5", padding: "0 5px" }}>→</span> {next}</div>
-                                        <div style={{ marginTop: 3, color: "#c0dce0", fontSize: 10 }}>{reverted ? "Status reverted" : "Status changed"} · {event.actorName || "Staff member"}</div>
-                                    </div>
-                                    <div style={{ color: "#d8edf0", fontSize: 11, fontWeight: 750, textAlign: "right" }}>{formatDate(eventTimestamp(event))}{toDate(eventTimestamp(event)) ? `, ${formatTime(eventTimestamp(event))}` : " · Timestamp unavailable"}</div>
-                                </div>
+                                <React.Fragment key={`followup-${event.id || index}`}>
+                                    <article className="orbitz-followup-history-row" style={{ flex: "0 0 224px", width: 224, minWidth: 0, alignSelf: "stretch", padding: "13px 13px 12px", borderRadius: 12, background: reverted ? "linear-gradient(145deg,rgba(91,65,111,.92),rgba(54,42,79,.88))" : "linear-gradient(145deg,rgba(54,45,101,.91),rgba(35,38,78,.87))", border: "1px solid rgba(198,180,246,.30)", borderTop: `3px solid ${reverted ? "rgba(239,185,113,.95)" : "rgba(178,151,246,.92)"}`, boxShadow: "0 7px 17px rgba(0,12,28,.20),inset 0 1px 0 rgba(255,255,255,.09)", backdropFilter: "blur(5px)", WebkitBackdropFilter: "blur(5px)" }}>
+                                        <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
+                                            <span style={{ width: 25, height: 25, flex: "0 0 25px", display: "grid", placeItems: "center", borderRadius: "50%", background: reverted ? "rgba(193,129,63,.34)" : "rgba(153,127,224,.38)", border: "1px solid rgba(224,211,255,.35)", color: "#fff5ff", fontSize: 10, fontWeight: 950 }}>{index + 1}</span>
+                                            <div style={{ color: "#fbf8ff", fontSize: 11.5, fontWeight: 900, lineHeight: 1.35 }}>{previous} <span style={{ color: reverted ? "#f2c18c" : "#c8b5ff", padding: "0 3px" }}>→</span> {next}</div>
+                                        </div>
+                                        <div style={{ marginTop: 9, color: "#ded5f5", fontSize: 10, lineHeight: 1.35 }}>{reverted ? "Status reverted" : "Status changed"}</div>
+                                        <div style={{ marginTop: 7, color: "#b9f0e5", fontSize: 10, fontWeight: 800 }}>{event.actorName || event.actorEmail || "Staff member"}</div>
+                                        <div style={{ marginTop: 9, paddingTop: 8, borderTop: "1px solid rgba(213,200,248,.17)", color: "#f1eaff", fontSize: 10.5, fontWeight: 850 }}>{formatDate(eventTimestamp(event))}{toDate(eventTimestamp(event)) ? `, ${formatTime(eventTimestamp(event))}` : " · Timestamp unavailable"}</div>
+                                    </article>
+                                    {index < followUpEvents.length - 1 && (
+                                        <div aria-hidden="true" style={{ flex: "0 0 28px", width: 28, display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
+                                            <span style={{ width: 20, height: 2, background: "linear-gradient(90deg,rgba(180,155,245,.48),rgba(204,187,255,.86))" }} />
+                                            <span style={{ position: "absolute", right: 3, width: 7, height: 7, borderTop: "2px solid #d0bdff", borderRight: "2px solid #d0bdff", transform: "rotate(45deg)" }} />
+                                        </div>
+                                    )}
+                                </React.Fragment>
                             );
                         })}
                     </div>
-                )}
+                 )}
             </div>
         </div>
         </section>

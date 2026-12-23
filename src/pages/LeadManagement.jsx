@@ -13,7 +13,8 @@ import {
     getAllLeads,
     updateLead,
     deleteLead,
-    appendLeadLifecycleEvent
+    appendLeadLifecycleEvent,
+    getLeadLifecycleEvents
 } from "../utils/leadStorage";
 
 
@@ -209,6 +210,55 @@ const getLeadFollowUpLabel = (lead) => {
     if (lead?.status === "Confirmed") return "Confirmed";
     if (lead?.status === "Service Completed" || lead?.status === "Tour Completed") return "Service Completed";
     return lead?.nextFollowUp ? formatLeadDateDisplay(lead.nextFollowUp) : "Set date";
+};
+
+const getLeadFollowUpStatusDateLabel = (lead) => {
+    const normalizeStatus = value => String(value || "").trim().toLowerCase().replace(/[_-]+/g, " ");
+    const currentFollowUpStatus = normalizeStatus(
+        lead?.followUpStatus || lead?.status
+    );
+    if (!currentFollowUpStatus) return "";
+
+    const toDate = raw => {
+        if (!raw) return null;
+        let value = raw;
+        if (typeof raw?.toDate === "function") value = raw.toDate();
+        else if (typeof raw === "object" && typeof raw.seconds === "number") value = new Date(raw.seconds * 1000);
+        else if (!(raw instanceof Date)) value = new Date(raw);
+        return value instanceof Date && !Number.isNaN(value.getTime()) ? value : null;
+    };
+
+    const lifecycleEvents = Array.isArray(lead?.lifecycleEvents) ? lead.lifecycleEvents : [];
+    const matchingEvents = lifecycleEvents.filter(event => {
+        const eventType = String(event?.eventType || "").trim().toLowerCase();
+        const newStatus = normalizeStatus(
+            event?.newValue || event?.newStatus || event?.toStatus || event?.status
+        );
+
+        if (currentFollowUpStatus === "confirmed" || currentFollowUpStatus === "booking confirmed") {
+            return eventType === "quotation_confirmed" ||
+                (eventType === "follow_up_status_changed" &&
+                    (newStatus === "confirmed" || newStatus === "booking confirmed"));
+        }
+        if (currentFollowUpStatus === "service completed" || currentFollowUpStatus === "tour completed") {
+            return eventType === "service_completed" ||
+                (eventType === "follow_up_status_changed" &&
+                    (newStatus === "service completed" || newStatus === "tour completed"));
+        }
+        return eventType === "follow_up_status_changed" && newStatus === currentFollowUpStatus;
+    }).map(event => ({ event, date: toDate(event?.occurredAt) }))
+      .filter(item => item.date)
+      .sort((a, b) => b.date.getTime() - a.date.getTime());
+
+    // Prefer the dedicated completion timestamp for Service Completed; otherwise
+    // use the original lifecycle transition timestamp for the current status.
+    const directCompletionDate = currentFollowUpStatus === "service completed" ||
+        currentFollowUpStatus === "tour completed"
+        ? toDate(lead?.serviceCompletedAtISO || lead?.serviceCompletedAt)
+        : null;
+    const selectedDate = directCompletionDate || matchingEvents[0]?.date;
+    if (!selectedDate) return "";
+    return `${String(selectedDate.getDate()).padStart(2, "0")}-${String(selectedDate.getMonth() + 1).padStart(2, "0")}-${selectedDate.getFullYear()}`;
 };
 
 const LEAD_STATUSES = [
@@ -4643,10 +4693,24 @@ const handleConfirmExistingClientLink = async (client, mobileChoice = "unchanged
             setLoading(true);
             setError("");
 
-            const data =
-                await getAllLeads();
+            const data = await getAllLeads();
 
-            setLeads(data);
+            // Attach the authoritative Service Completed lifecycle event to each
+            // lead so cards can show historical completion dates as well as
+            // dates stored directly on the lead document.
+            const leadsWithLifecycleEvents = await Promise.all(
+                (Array.isArray(data) ? data : []).map(async lead => {
+                    try {
+                        const lifecycleEvents = await getLeadLifecycleEvents(lead.id);
+                        return { ...lead, lifecycleEvents };
+                    } catch (lifecycleError) {
+                        console.warn("Lead lifecycle events could not be loaded:", lead.id, lifecycleError);
+                        return lead;
+                    }
+                })
+            );
+
+            setLeads(leadsWithLifecycleEvents);
 
         } catch (err) {
 
@@ -6079,6 +6143,7 @@ const getFollowUpDisplayLabel = (lead) => {
     </div>
     <div style={{ marginTop:"3px", color:"#36796d", fontSize:8, fontWeight:900, letterSpacing:".45px", textTransform:"uppercase", lineHeight:1.2 }}>FOLLOW-UP</div>
     {isLeadFollowUpExempt(lead) ? (
+        <>
         <span
             style={{
                 display: "inline-flex",
@@ -6109,6 +6174,12 @@ const getFollowUpDisplayLabel = (lead) => {
                 ? <><span aria-hidden="true" style={{ marginRight: "3px" }}>✓</span>Service Completed</>
                 : "Confirmed"}
         </span>
+        {getLeadFollowUpStatusDateLabel(lead) ? (
+            <div style={{ marginTop: "3px", color: "#0f766e", fontSize: "10px", fontWeight: 800, lineHeight: 1.2 }}>
+                on {getLeadFollowUpStatusDateLabel(lead)}
+            </div>
+        ) : null}
+        </>
     ) : (
         <>
             {lead.nextFollowUp ? (
